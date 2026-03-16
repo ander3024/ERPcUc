@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
+import speakeasy from 'speakeasy';
 import { prisma } from '../../config/database';
 import { redis } from '../../config/redis';
 import { authMiddleware, AuthRequest } from '../../middleware/auth';
@@ -12,6 +13,7 @@ const router = Router();
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
+  twoFactorCode: z.string().optional(),
 });
 
 // POST /auth/login
@@ -30,6 +32,26 @@ router.post('/login', async (req: Request, res: Response) => {
     const passwordValid = await bcrypt.compare(password, usuario.password);
     if (!passwordValid) {
       return res.status(401).json({ error: 'Credenciales incorrectas' });
+    }
+
+    // Check 2FA
+    if (usuario.twoFactorEnabled && usuario.twoFactorSecret) {
+      const { twoFactorCode } = req.body;
+      if (!twoFactorCode) {
+        return res.status(200).json({
+          requiresTwoFactor: true,
+          message: 'Se requiere código 2FA',
+        });
+      }
+      const verified = speakeasy.totp.verify({
+        secret: usuario.twoFactorSecret,
+        encoding: 'base32',
+        token: twoFactorCode,
+        window: 2,
+      });
+      if (!verified) {
+        return res.status(401).json({ error: 'Código 2FA incorrecto' });
+      }
     }
 
     // Generar tokens

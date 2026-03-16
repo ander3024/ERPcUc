@@ -1,5 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Users, MapPin } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { SkeletonTable } from '../../components/ui/Skeleton';
+import { Avatar } from '../../components/ui/Avatar';
+import { CopyButton } from '../../components/ui/CopyButton';
 
 const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
@@ -112,6 +118,7 @@ export default function ClientesPage() {
       const d = await res.json();
       if (!res.ok) { setError(d.error || 'Error al guardar'); return; }
       setModal(false);
+      toast.success('Cliente creado correctamente');
       fetchData(1);
     } catch { setError('Error de conexión'); } finally { setSaving(false); }
   };
@@ -182,28 +189,52 @@ export default function ClientesPage() {
             </tr>
           </thead>
           <tbody>
-            {loading ? Array.from({ length: 8 }).map((_, i) => (
-              <tr key={i} className="border-b border-slate-800/50">
-                {Array.from({ length: 9 }).map((_, j) => (
-                  <td key={j} className="px-4 py-3"><div className="h-4 bg-slate-800 rounded animate-pulse" /></td>
-                ))}
-              </tr>
-            )) : data.length === 0 ? (
-              <tr><td colSpan={9} className="py-16 text-center">
-                <p className="text-slate-500">No hay clientes{search ? ' con ese criterio' : ''}</p>
-                {!search && <button onClick={openModal} className="mt-3 text-sm text-blue-400 hover:text-blue-300">+ Crear el primer cliente</button>}
+            {loading ? (
+              <tr><td colSpan={9}><SkeletonTable rows={8} cols={9} /></td></tr>
+            ) : data.length === 0 ? (
+              <tr><td colSpan={9}>
+                <EmptyState
+                  icon={<Users className="w-8 h-8 text-blue-400" />}
+                  title="Sin clientes todavia"
+                  description={search ? 'No hay clientes con ese criterio de busqueda.' : 'Anade tu primer cliente para empezar a trabajar.'}
+                  action={!search ? { label: '+ Nuevo cliente', onClick: openModal } : undefined}
+                />
               </td></tr>
             ) : data.map(c => (
               <tr key={c.id} onClick={() => navigate(`/clientes/${c.id}`)}
                 className="border-b border-slate-800/50 hover:bg-slate-800/30 cursor-pointer transition-colors">
                 <td className="px-4 py-3 font-mono text-xs text-blue-400">{c.codigo || '—'}</td>
                 <td className="px-4 py-3">
-                  <p className="text-sm font-medium text-white">{c.nombre}</p>
-                  {c.nombreComercial && c.nombreComercial !== c.nombre && <p className="text-xs text-slate-500">{c.nombreComercial}</p>}
+                  <div className="flex items-center gap-2.5">
+                    <Avatar name={c.nombre} size="sm" />
+                    <div>
+                      <p className="text-sm font-medium text-white">{c.nombre}</p>
+                      {c.nombreComercial && c.nombreComercial !== c.nombre && <p className="text-xs text-slate-500">{c.nombreComercial}</p>}
+                    </div>
+                  </div>
                 </td>
-                <td className="px-4 py-3 font-mono text-xs text-slate-400">{c.cifNif || '—'}</td>
-                <td className="px-4 py-3 text-sm text-slate-400">{c.telefono || '—'}</td>
-                <td className="px-4 py-3 text-sm text-slate-400">{c.ciudad || '—'}</td>
+                <td className="px-4 py-3">
+                  <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-400">
+                    {c.cifNif || '—'}
+                    {c.cifNif && <CopyButton text={c.cifNif} label="CIF/NIF" />}
+                  </span>
+                </td>
+                <td className="px-4 py-3 text-sm text-slate-400">
+                  {c.telefono ? <a href={`tel:${c.telefono}`} onClick={e => e.stopPropagation()} className="inline-flex items-center gap-1 text-blue-400 hover:underline transition-colors">{c.telefono}</a> : '—'}
+                </td>
+                <td className="px-4 py-3 text-sm text-slate-400">
+                  {c.ciudad ? (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([c.direccion, c.codigoPostal, c.ciudad, c.provincia, c.pais].filter(Boolean).join(', '))}`}
+                      target="_blank" rel="noopener noreferrer"
+                      onClick={e => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 hover:text-blue-400 transition-colors"
+                      title="Ver en Google Maps"
+                    >
+                      <MapPin className="w-3.5 h-3.5" />{c.ciudad}
+                    </a>
+                  ) : '—'}
+                </td>
                 <td className="px-4 py-3 text-sm text-slate-400">{c.tipoIva != null ? `${c.tipoIva}%` : '—'}</td>
                 <td className="px-4 py-3 text-xs text-slate-400">{c.formaPago?.nombre || '—'}</td>
                 <td className="px-4 py-3 text-sm text-center text-slate-400">{c._count?.facturas ?? 0}</td>

@@ -58,7 +58,7 @@ export async function sincronizarVencimientosConCobros(facturaId: string) {
   });
 
   const cobros = await prisma.cobro.findMany({
-    where: { facturaId },
+    where: { facturaId, estado: 'PAGADO' },
     orderBy: { fecha: 'asc' }
   });
 

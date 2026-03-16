@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40">
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <polygon points="20,2 35,11 35,29 20,38 5,29 5,11" fill="url(#g)" rx="3"/>
+  <text x="20" y="27" font-family="Inter,Arial,sans-serif" font-size="18" font-weight="800" fill="white" text-anchor="middle">N</text>
+</svg>

@@ -39,8 +39,10 @@ export const getCobro = async (req: Request, res: Response) => {
       include: {
         factura: {
           select: {
-            numeroCompleto: true, total: true, totalPagado: true,
-            cliente: { select: { nombre: true, cifNif: true } }
+            id: true, numeroCompleto: true, total: true, totalPagado: true, estado: true,
+            fechaVencimiento: true,
+            cliente: { select: { nombre: true, cifNif: true, email: true, telefono: true } },
+            vencimientos: { select: { id: true, numero: true, importe: true, estado: true, fechaVencimiento: true, importePagado: true }, orderBy: { numero: 'asc' } }
           }
         },
         cliente: { select: { nombre: true } }
@@ -64,13 +66,13 @@ export const getCobrosPendientes = async (_req: Request, res: Response) => {
       where: { estado: { in: ['EMITIDA', 'VENCIDA', 'PARCIALMENTE_COBRADA'] } },
       include: {
         cliente: { select: { nombre: true } },
-        cobros: { select: { importe: true } }
+        cobros: { select: { importe: true, estado: true } }
       },
       orderBy: { fechaVencimiento: 'asc' }
     });
 
     const pendientes = facturas.map(f => {
-      const cobrado = f.cobros.reduce((s, c) => s + Number(c.importe), 0);
+      const cobrado = f.cobros.filter(c => c.estado === 'PAGADO').reduce((s, c) => s + Number(c.importe), 0);
       const pendiente = Number(f.total) - cobrado;
       return { ...f, numero: f.numeroCompleto, cobrado, pendiente };
     }).filter(f => f.pendiente > 0.01);
@@ -107,7 +109,7 @@ export const createCobro = async (req: Request, res: Response) => {
     });
     if (!factura) return res.status(404).json({ error: 'Factura no encontrada' });
 
-    const cobrado = factura.cobros.reduce((s, c) => s + Number(c.importe), 0);
+    const cobrado = factura.cobros.filter(c => c.estado === 'PAGADO').reduce((s, c) => s + Number(c.importe), 0);
     const nuevoCobrado = cobrado + Number(importe);
     const total = Number(factura.total);
 
@@ -118,10 +120,11 @@ export const createCobro = async (req: Request, res: Response) => {
     const cobro = await prisma.cobro.create({
       data: {
         facturaId,
-        clienteId: factura.clienteId, // requerido por schema
+        clienteId: factura.clienteId,
         importe: Number(importe),
         fecha: fecha ? new Date(fecha) : new Date(),
         formaPago: formaPago || 'Transferencia',
+        estado: 'PAGADO',
         observaciones
       }
     });
@@ -131,6 +134,17 @@ export const createCobro = async (req: Request, res: Response) => {
       await prisma.factura.update({ where: { id: facturaId }, data: { estado: 'COBRADA', totalPagado: total } });
     } else {
       await prisma.factura.update({ where: { id: facturaId }, data: { estado: 'PARCIALMENTE_COBRADA', totalPagado: nuevoCobrado } });
+    }
+
+    // Actualizar cobro PENDIENTE: reducir importe restante
+    const cobroPendiente = factura.cobros.find(c => c.estado === 'PENDIENTE');
+    if (cobroPendiente) {
+      const restante = Math.round((Number(cobroPendiente.importe) - Number(importe)) * 100) / 100;
+      if (restante <= 0.01) {
+        await prisma.cobro.update({ where: { id: cobroPendiente.id }, data: { estado: 'PAGADO', importe: 0 } });
+      } else {
+        await prisma.cobro.update({ where: { id: cobroPendiente.id }, data: { importe: restante } });
+      }
     }
 
     // Sincronizar vencimientos con cobros
@@ -159,8 +173,8 @@ export const updateCobro = async (req: Request, res: Response) => {
 
     const updated = await prisma.cobro.update({ where: { id: req.params.id }, data });
 
-    // Recalculate factura totals
-    const cobros = await prisma.cobro.findMany({ where: { facturaId: cobro.facturaId } });
+    // Recalculate factura totals (solo cobros PAGADO)
+    const cobros = await prisma.cobro.findMany({ where: { facturaId: cobro.facturaId, estado: 'PAGADO' } });
     const totalPagado = cobros.reduce((s, c) => s + Number(c.importe), 0);
     const factura = await prisma.factura.findUnique({ where: { id: cobro.facturaId } });
     const estado = totalPagado <= 0 ? 'EMITIDA' : totalPagado < Number(factura?.total) ? 'PARCIALMENTE_COBRADA' : 'COBRADA';
@@ -177,10 +191,19 @@ export const deleteCobro = async (req: Request, res: Response) => {
   try {
     const cobro = await prisma.cobro.findUnique({ where: { id: req.params.id } });
     if (!cobro) return res.status(404).json({ error: 'No encontrado' });
+
+    // Si se borra un PAGADO cobro, restaurar el PENDIENTE
+    if (cobro.estado === 'PAGADO' && Number(cobro.importe) > 0) {
+      const pendiente = await prisma.cobro.findFirst({ where: { facturaId: cobro.facturaId, estado: 'PENDIENTE' } });
+      if (pendiente) {
+        await prisma.cobro.update({ where: { id: pendiente.id }, data: { importe: Number(pendiente.importe) + Number(cobro.importe) } });
+      }
+    }
+
     await prisma.cobro.delete({ where: { id: req.params.id } });
 
-    // Recalcular totalPagado y estado
-    const cobros = await prisma.cobro.findMany({ where: { facturaId: cobro.facturaId } });
+    // Recalcular totalPagado y estado (solo cobros PAGADO)
+    const cobros = await prisma.cobro.findMany({ where: { facturaId: cobro.facturaId, estado: 'PAGADO' } });
     const totalPagado = cobros.reduce((s, c) => s + Number(c.importe), 0);
     const factura = await prisma.factura.findUnique({ where: { id: cobro.facturaId } });
     const estado = totalPagado <= 0 ? 'EMITIDA' : totalPagado < Number(factura?.total) ? 'PARCIALMENTE_COBRADA' : 'COBRADA';

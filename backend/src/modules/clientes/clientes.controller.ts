@@ -242,13 +242,12 @@ export const getFacturasCliente = async (req: Request, res: Response) => {
     const facturas = await prisma.factura.findMany({
       where: { clienteId: req.params.id },
       orderBy: { fecha: 'desc' },
-      include: { cobros: { select: { importe: true } } }
+      include: { cobros: { select: { importe: true, estado: true } } }
     });
-    const data = facturas.map(f => ({
-      ...f,
-      cobrado: f.cobros.reduce((s, c) => s + Number(c.importe), 0),
-      pendiente: Number(f.total) - f.cobros.reduce((s, c) => s + Number(c.importe), 0),
-    }));
+    const data = facturas.map(f => {
+      const cobrado = f.cobros.filter(c => c.estado === 'PAGADO').reduce((s, c) => s + Number(c.importe), 0);
+      return { ...f, cobrado, pendiente: Number(f.total) - cobrado };
+    });
     res.json(data);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 };

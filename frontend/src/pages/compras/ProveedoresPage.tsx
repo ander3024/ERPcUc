@@ -1,4 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
+import hotToast from 'react-hot-toast';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
+import { Avatar } from '../../components/ui/Avatar';
 
 const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
@@ -53,7 +57,7 @@ export default function ProveedoresPage() {
     try {
       const r = await fetch(`${API}/compras/proveedores/${selected.id}`, { method: 'PUT', headers, body: JSON.stringify(form) });
       const d = await r.json();
-      if (r.ok) { showToast('✅ Guardado'); setSelected(d); setForm(d); setEditMode(false); cargar(pagination.page); }
+      if (r.ok) { showToast('✅ Guardado'); hotToast.success('Proveedor guardado'); setSelected(d); setForm(d); setEditMode(false); cargar(pagination.page); }
       else showToast(d.error || 'Error');
     } catch { showToast('Error'); } finally { setSaving(false); }
   };
@@ -64,7 +68,7 @@ export default function ProveedoresPage() {
     try {
       const r = await fetch(`${API}/compras/proveedores`, { method: 'POST', headers, body: JSON.stringify(newForm) });
       const d = await r.json();
-      if (r.ok) { showToast('✅ Proveedor creado'); setShowNew(false); setNewForm({ nombre: '', cifNif: '', email: '', telefono: '', direccion: '', observaciones: '' }); cargar(1); }
+      if (r.ok) { showToast('✅ Proveedor creado'); hotToast.success('Proveedor creado'); setShowNew(false); setNewForm({ nombre: '', cifNif: '', email: '', telefono: '', direccion: '', observaciones: '' }); cargar(1); }
       else showToast(d.error || 'Error');
     } catch { showToast('Error'); } finally { setSaving(false); }
   };
@@ -72,7 +76,7 @@ export default function ProveedoresPage() {
   const eliminar = async () => {
     try {
       const r = await fetch(`${API}/compras/proveedores/${selected.id}`, { method: 'DELETE', headers });
-      if (r.ok) { showToast('Eliminado'); setSelected(null); setData(prev => prev.filter(p => p.id !== selected.id)); cargar(1); }
+      if (r.ok) { showToast('Eliminado'); hotToast.success('Proveedor eliminado'); setSelected(null); setData(prev => prev.filter(p => p.id !== selected.id)); cargar(1); }
       else { const d = await r.json(); showToast(d.error || 'No se puede eliminar'); }
     } catch { showToast('Error'); } finally { setConfirm(''); }
   };
@@ -93,8 +97,8 @@ export default function ProveedoresPage() {
         className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500" />
 
       <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-        {loading ? <div className="flex items-center justify-center py-16"><div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>
-        : data.length === 0 ? <div className="text-center py-16 text-slate-500">No hay proveedores{search ? ' con ese criterio' : ''}</div>
+        {loading ? <SkeletonTable rows={8} cols={5} />
+        : data.length === 0 ? <EmptyState icon={<svg className="w-7 h-7 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" /></svg>} title="Sin proveedores todavia" description="Anade tu primer proveedor" />
         : <>
           <table className="w-full">
             <thead><tr className="border-b border-slate-800">
@@ -107,7 +111,7 @@ export default function ProveedoresPage() {
             <tbody>
               {data.map((p: any) => (
                 <tr key={p.id} onClick={() => cargarDetalle(p.id)} className="border-b border-slate-800/50 hover:bg-slate-800/30 cursor-pointer transition-colors">
-                  <td className="px-4 py-3 font-medium text-white text-sm">{p.nombre}</td>
+                  <td className="px-4 py-3 font-medium text-white text-sm"><div className="flex items-center gap-2"><Avatar name={p.nombre} size="sm" />{p.nombre}</div></td>
                   <td className="px-4 py-3 text-sm font-mono text-slate-400">{p.cifNif || '—'}</td>
                   <td className="px-4 py-3 text-sm text-slate-400">{p.email || '—'}</td>
                   <td className="px-4 py-3 text-sm text-slate-400">{p.telefono || '—'}</td>

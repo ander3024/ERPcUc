@@ -14,7 +14,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, twoFactorCode?: string) => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -40,8 +40,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const { data } = await api.post('/auth/login', { email, password });
+  const login = async (email: string, password: string, twoFactorCode?: string) => {
+    const { data } = await api.post('/auth/login', { email, password, twoFactorCode });
+    if (data.requiresTwoFactor) {
+      throw { requiresTwoFactor: true };
+    }
     localStorage.setItem('accessToken', data.accessToken);
     localStorage.setItem('refreshToken', data.refreshToken);
     api.defaults.headers.common.Authorization = `Bearer ${data.accessToken}`;

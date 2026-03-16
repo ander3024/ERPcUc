@@ -1,13 +1,243 @@
-import { Router, Response } from 'express';
-import { prisma } from '../../config/database';
-import { AuthRequest } from '../../middleware/auth';
+import { Router, Request, Response } from 'express';
+import { PrismaClient } from '@prisma/client';
 
+const prisma = new PrismaClient();
 const router = Router();
 
 // ============================================
-// GET /notificaciones - Notificaciones dinámicas
+// NOTIFICACIONES PERSISTENTES (nuevas rutas)
 // ============================================
-router.get('/', async (req: AuthRequest, res: Response) => {
+
+// GET /persistentes - list Notificacion model entries for the user
+router.get('/persistentes', async (req: any, res: Response) => {
+  try {
+    const where: any = { usuarioId: req.user.id };
+    if (req.query.leida !== undefined) {
+      where.leida = req.query.leida === 'true';
+    }
+    const notificaciones = await prisma.notificacion.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(notificaciones);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /no-leidas - count of unread Notificacion for user
+router.get('/no-leidas', async (req: any, res: Response) => {
+  try {
+    const count = await prisma.notificacion.count({
+      where: { usuarioId: req.user.id, leida: false },
+    });
+    res.json({ count });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// PUT /leer-todas - mark all Notificacion for user as leida=true
+router.put('/leer-todas', async (req: any, res: Response) => {
+  try {
+    await prisma.notificacion.updateMany({
+      where: { usuarioId: req.user.id, leida: false },
+      data: { leida: true },
+    });
+    res.json({ ok: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST / - create new Notificacion
+router.post('/', async (req: any, res: Response) => {
+  try {
+    const { tipo, titulo, mensaje, enlace, usuarioId } = req.body;
+    const notificacion = await prisma.notificacion.create({
+      data: { tipo, titulo, mensaje, enlace, usuarioId },
+    });
+    res.status(201).json(notificacion);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// PUT /:id/leer - mark Notificacion as leida=true
+router.put('/:id/leer', async (req: any, res: Response) => {
+  try {
+    const notificacion = await prisma.notificacion.update({
+      where: { id: req.params.id },
+      data: { leida: true },
+    });
+    res.json(notificacion);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================
+// GET /notificaciones/busqueda - Busqueda global
+// ============================================
+router.get('/busqueda', async (req: any, res: Response) => {
+  try {
+    const q = (req.query.q as string || '').trim();
+
+    if (q.length < 2) {
+      return res.json({ clientes: [], articulos: [], facturas: [], proveedores: [], presupuestos: [], empleados: [], total: 0 });
+    }
+
+    const [clientes, articulos, facturas, proveedores, presupuestos, empleados] = await Promise.all([
+      // Clientes
+      prisma.cliente.findMany({
+        where: {
+          activo: true,
+          OR: [
+            { nombre: { contains: q, mode: 'insensitive' } },
+            { cifNif: { contains: q, mode: 'insensitive' } },
+          ],
+        },
+        select: { id: true, nombre: true, cifNif: true },
+        take: 5,
+      }),
+
+      // Articulos
+      prisma.articulo.findMany({
+        where: {
+          activo: true,
+          OR: [
+            { nombre: { contains: q, mode: 'insensitive' } },
+            { referencia: { contains: q, mode: 'insensitive' } },
+          ],
+        },
+        select: { id: true, nombre: true, referencia: true },
+        take: 5,
+      }),
+
+      // Facturas
+      prisma.factura.findMany({
+        where: {
+          OR: [
+            { numeroCompleto: { contains: q, mode: 'insensitive' } },
+            { cliente: { nombre: { contains: q, mode: 'insensitive' } } },
+          ],
+        },
+        include: { cliente: { select: { nombre: true } } },
+        take: 5,
+      }).catch(() => []),
+
+      // Proveedores
+      prisma.proveedor.findMany({
+        where: {
+          activo: true,
+          nombre: { contains: q, mode: 'insensitive' },
+        },
+        select: { id: true, nombre: true },
+        take: 5,
+      }),
+
+      // Presupuestos
+      prisma.presupuesto.findMany({
+        where: {
+          OR: [
+            { numero: { contains: q, mode: 'insensitive' } },
+            { cliente: { nombre: { contains: q, mode: 'insensitive' } } },
+          ],
+        },
+        include: { cliente: { select: { nombre: true } } },
+        take: 5,
+      }).catch(() => []),
+
+      // Empleados
+      prisma.empleado.findMany({
+        where: {
+          OR: [
+            { nombre: { contains: q, mode: 'insensitive' } },
+            { apellidos: { contains: q, mode: 'insensitive' } },
+            { nif: { contains: q, mode: 'insensitive' } },
+          ],
+        },
+        select: { id: true, nombre: true, apellidos: true, nif: true },
+        take: 5,
+      }).catch(() => []),
+    ]);
+
+    const clientesResult = clientes.map(c => ({
+      id: c.id,
+      nombre: c.nombre,
+      cifNif: c.cifNif,
+      tipo: 'cliente' as const,
+      link: `/clientes/${c.id}`,
+    }));
+
+    const articulosResult = articulos.map(a => ({
+      id: a.id,
+      nombre: a.nombre,
+      referencia: a.referencia,
+      tipo: 'articulo' as const,
+      link: `/almacen/articulos/${a.id}`,
+    }));
+
+    const facturasResult = (facturas as any[]).map(f => ({
+      id: f.id,
+      numero: f.numeroCompleto,
+      clienteNombre: f.cliente?.nombre,
+      total: f.total,
+      tipo: 'factura' as const,
+      link: `/facturas/${f.id}`,
+    }));
+
+    const proveedoresResult = proveedores.map(p => ({
+      id: p.id,
+      nombre: p.nombre,
+      tipo: 'proveedor' as const,
+      link: '/compras/proveedores',
+    }));
+
+    const presupuestosResult = (presupuestos as any[]).map(p => ({
+      id: p.id,
+      numero: p.numero,
+      clienteNombre: p.cliente?.nombre,
+      total: p.total,
+      tipo: 'presupuesto' as const,
+      link: `/ventas/presupuestos`,
+    }));
+
+    const empleadosResult = (empleados as any[]).map(e => ({
+      id: e.id,
+      nombre: `${e.nombre} ${e.apellidos}`,
+      nif: e.nif,
+      tipo: 'empleado' as const,
+      link: `/rrhh`,
+    }));
+
+    const total =
+      clientesResult.length +
+      articulosResult.length +
+      facturasResult.length +
+      proveedoresResult.length +
+      presupuestosResult.length +
+      empleadosResult.length;
+
+    res.json({
+      clientes: clientesResult,
+      articulos: articulosResult,
+      facturas: facturasResult,
+      proveedores: proveedoresResult,
+      presupuestos: presupuestosResult,
+      empleados: empleadosResult,
+      total,
+    });
+  } catch (error) {
+    console.error('Error en busqueda global:', error);
+    res.status(500).json({ error: 'Error en busqueda' });
+  }
+});
+
+// ============================================
+// GET /notificaciones - Notificaciones dinamicas
+// ============================================
+router.get('/', async (req: any, res: Response) => {
   try {
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
@@ -35,7 +265,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
           take: 50,
         }),
 
-        // 2. Facturas compra próximas a vencer (5 días)
+        // 2. Facturas compra proximas a vencer (5 dias)
         prisma.facturaCompra.findMany({
           where: {
             estado: { not: 'COBRADA' },
@@ -46,7 +276,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
           take: 50,
         }),
 
-        // 3. Stock bajo mínimos
+        // 3. Stock bajo minimos
         prisma.articulo.findMany({
           where: {
             controlStock: true,
@@ -83,7 +313,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
           take: 50,
         }).catch(() => []),
 
-        // 5. Cobros del día
+        // 5. Cobros del dia
         prisma.cobro.findMany({
           where: {
             fecha: { gte: hoy, lte: finHoy },
@@ -96,7 +326,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         }),
       ]);
 
-    type Notificacion = {
+    type NotificacionDinamica = {
       id: string;
       tipo: string;
       severity: 'alta' | 'media' | 'info';
@@ -104,7 +334,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       link: string;
     };
 
-    const notificaciones: Notificacion[] = [];
+    const notificaciones: NotificacionDinamica[] = [];
 
     // Facturas vencidas -> severity alta
     for (const f of facturasVencidas) {
@@ -118,7 +348,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       });
     }
 
-    // Facturas compra próximas a vencer -> severity media
+    // Facturas compra proximas a vencer -> severity media
     for (const fc of facturasCompraPorVencer) {
       const dias = Math.ceil(
         (new Date(fc.fechaVencimiento!).getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24)
@@ -127,12 +357,12 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         id: fc.id,
         tipo: 'pago_proximo',
         severity: 'media',
-        mensaje: `Pago a ${fc.proveedor.nombre} vence en ${dias} días - ${fc.total.toFixed(2)}\u20AC`,
+        mensaje: `Pago a ${fc.proveedor.nombre} vence en ${dias} dias - ${fc.total.toFixed(2)}\u20AC`,
         link: '/compras/facturas',
       });
     }
 
-    // Stock bajo mínimos -> severity media
+    // Stock bajo minimos -> severity media
     for (const a of stockBajo) {
       notificaciones.push({
         id: a.id,
@@ -154,7 +384,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       });
     }
 
-    // Cobros del día -> severity info
+    // Cobros del dia -> severity info
     for (const c of cobrosDelDia) {
       notificaciones.push({
         id: c.id,
@@ -180,115 +410,6 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error('Error obteniendo notificaciones:', error);
     res.status(500).json({ error: 'Error obteniendo notificaciones' });
-  }
-});
-
-// ============================================
-// GET /notificaciones/busqueda - Búsqueda global
-// ============================================
-router.get('/busqueda', async (req: AuthRequest, res: Response) => {
-  try {
-    const q = (req.query.q as string || '').trim();
-
-    if (q.length < 2) {
-      return res.json({ clientes: [], articulos: [], facturas: [], proveedores: [], total: 0 });
-    }
-
-    const [clientes, articulos, facturas, proveedores] = await Promise.all([
-      // Clientes
-      prisma.cliente.findMany({
-        where: {
-          activo: true,
-          OR: [
-            { nombre: { contains: q, mode: 'insensitive' } },
-            { cifNif: { contains: q, mode: 'insensitive' } },
-          ],
-        },
-        select: { id: true, nombre: true, cifNif: true },
-        take: 5,
-      }),
-
-      // Artículos
-      prisma.articulo.findMany({
-        where: {
-          activo: true,
-          OR: [
-            { nombre: { contains: q, mode: 'insensitive' } },
-            { referencia: { contains: q, mode: 'insensitive' } },
-          ],
-        },
-        select: { id: true, nombre: true, referencia: true },
-        take: 5,
-      }),
-
-      // Facturas
-      prisma.factura.findMany({
-        where: {
-          numeroCompleto: { contains: q, mode: 'insensitive' },
-        },
-        include: { cliente: { select: { nombre: true } } },
-        take: 5,
-      }).catch(() => []),
-
-      // Proveedores
-      prisma.proveedor.findMany({
-        where: {
-          activo: true,
-          nombre: { contains: q, mode: 'insensitive' },
-        },
-        select: { id: true, nombre: true },
-        take: 5,
-      }),
-    ]);
-
-    const clientesResult = clientes.map(c => ({
-      id: c.id,
-      nombre: c.nombre,
-      cifNif: c.cifNif,
-      tipo: 'cliente' as const,
-      link: `/clientes/${c.id}`,
-    }));
-
-    const articulosResult = articulos.map(a => ({
-      id: a.id,
-      nombre: a.nombre,
-      referencia: a.referencia,
-      tipo: 'articulo' as const,
-      link: `/almacen/articulos/${a.id}`,
-    }));
-
-    const facturasResult = (facturas as any[]).map(f => ({
-      id: f.id,
-      numero: f.numeroCompleto,
-      clienteNombre: f.cliente?.nombre,
-      total: f.total,
-      tipo: 'factura' as const,
-      link: `/facturas/${f.id}`,
-    }));
-
-    const proveedoresResult = proveedores.map(p => ({
-      id: p.id,
-      nombre: p.nombre,
-      tipo: 'proveedor' as const,
-      link: '/compras/proveedores',
-    }));
-
-    const total =
-      clientesResult.length +
-      articulosResult.length +
-      facturasResult.length +
-      proveedoresResult.length;
-
-    res.json({
-      clientes: clientesResult,
-      articulos: articulosResult,
-      facturas: facturasResult,
-      proveedores: proveedoresResult,
-      total,
-    });
-  } catch (error) {
-    console.error('Error en búsqueda global:', error);
-    res.status(500).json({ error: 'Error en búsqueda' });
   }
 });
 

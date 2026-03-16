@@ -1,7 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Search, Plus, RefreshCw, FileText, TrendingUp, CheckCircle, ChevronRight, X, Edit2, Trash2, ArrowRight, AlertTriangle, Printer, Mail, Send, Loader2 } from 'lucide-react';
+import { Search, Plus, RefreshCw, FileText, TrendingUp, CheckCircle, ChevronRight, X, Edit2, Trash2, ArrowRight, AlertTriangle, Printer, Mail, Send, Loader2, Eye, Copy } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
+import { ConfirmModal } from '../../components/ui/ConfirmModal';
+import { Avatar } from '../../components/ui/Avatar';
+import { relativeDate } from '../../utils/format';
 import { printDoc, getEmailDefaults } from '../../utils/printUtils';
+import { Tooltip } from '../../components/ui/Tooltip';
+import { ESTADO_TOOLTIPS } from '../../utils/estadoTooltips';
+import { addRecentItem } from '../../hooks/useRecentlyVisited';
 
 const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
@@ -35,6 +44,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     try {
       const d = await fetch(API + '/ventas/presupuestos/' + id, { headers: headers() }).then(r => r.json());
       setDoc(d);
+      addRecentItem({ id: d.id, tipo: 'presupuesto', titulo: d.numeroCompleto || d.numero, subtitulo: d.cliente?.nombre || d.nombreCliente || '', estado: d.estado, link: '/ventas/presupuestos' });
       setEnviarEmail(d.cliente?.email || '');
     } catch { setMsg({type:'error', text:'Error cargando presupuesto'}); }
     setLoading(false);
@@ -51,6 +61,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
       });
       if (!r.ok) throw new Error(await r.text());
       setMsg({type:'ok', text:'Estado actualizado a ' + ESTADO[nuevoEstado]?.label});
+      toast.success('Estado actualizado a ' + ESTADO[nuevoEstado]?.label);
       cargar(); onRefresh();
       setTimeout(() => setMsg(null), 3000);
     } catch (e: any) { setMsg({type:'error', text: e.message}); }
@@ -62,6 +73,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     try {
       const r = await fetch(API + '/ventas/presupuestos/' + id, { method: 'DELETE', headers: headers() });
       if (!r.ok) throw new Error(await r.text());
+      toast.success('Presupuesto eliminado');
       onRefresh(); onClose();
     } catch (e: any) { setMsg({type:'error', text: e.message}); setSaving(false); }
   };
@@ -85,6 +97,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Error al enviar');
       setMsg({ type: 'ok', text: d.message || 'Presupuesto enviado por email' });
+      toast.success(d.message || 'Presupuesto enviado por email');
       setShowEnviar(false);
       setTimeout(() => setMsg(null), 5000);
     } catch (e: any) { setMsg({ type: 'error', text: e.message }); }
@@ -98,17 +111,14 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
       if (!r.ok) throw new Error(await r.text());
       const nuevo = await r.json();
       setMsg({type:'ok', text:'Convertido a pedido ' + (nuevo.numeroCompleto || '')});
+      toast.success('Convertido a pedido ' + (nuevo.numeroCompleto || ''));
       cargar(); onRefresh();
       setTimeout(() => setMsg(null), 4000);
     } catch (e: any) { setMsg({type:'error', text: e.message}); }
     setSaving(false);
   };
 
-  if (loading) return (
-    <div className="flex items-center justify-center h-40">
-      <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"/>
-    </div>
-  );
+  if (loading) return <SkeletonPanel />;
   if (!doc) return null;
 
   return (
@@ -118,11 +128,22 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-lg font-bold text-white font-mono">{doc.numeroCompleto || doc.numero}</span>
-            <span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[doc.estado]?.color || '')}>{ESTADO[doc.estado]?.label}</span>
+            <Tooltip text={ESTADO_TOOLTIPS[doc.estado] || doc.estado}><span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[doc.estado]?.color || '')}>{ESTADO[doc.estado]?.label}</span></Tooltip>
           </div>
           <div className="text-sm text-slate-400">{doc.cliente?.nombre || doc.nombreCliente}</div>
         </div>
         <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg text-slate-400 hover:text-white"><X className="w-5 h-5"/></button>
+      </div>
+
+      {/* Breadcrumb flujo */}
+      <div className="px-5 py-2 border-b border-slate-700/50 flex items-center gap-2 text-xs shrink-0">
+        <span className="px-2 py-1 rounded bg-blue-600 text-white font-medium">Presupuesto</span>
+        <span className="text-slate-600">→</span>
+        <span className={`px-2 py-1 rounded ${doc.pedidos?.length ? 'bg-slate-700 text-slate-300' : 'bg-slate-800 text-slate-600'}`}>Pedido</span>
+        <span className="text-slate-600">→</span>
+        <span className="px-2 py-1 rounded bg-slate-800 text-slate-600">Albaran</span>
+        <span className="text-slate-600">→</span>
+        <span className="px-2 py-1 rounded bg-slate-800 text-slate-600">Factura</span>
       </div>
 
       {/* Notificacion */}
@@ -222,6 +243,26 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
           <Printer className="w-4 h-4"/>Imprimir
         </button>
 
+        <button onClick={async () => {
+          setSaving(true);
+          try {
+            const r = await fetch(API + '/ventas/presupuestos/' + id + '/duplicar', { method: 'POST', headers: headers() });
+            if (!r.ok) throw new Error(await r.text());
+            const nuevo = await r.json();
+            toast.success('Presupuesto duplicado: ' + (nuevo.numero || ''));
+            onRefresh();
+          } catch (e: any) { toast.error(e.message); }
+          setSaving(false);
+        }}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-amber-600/80 hover:bg-amber-600 text-white rounded-lg text-sm font-medium transition-colors">
+          <Copy className="w-4 h-4" />Duplicar presupuesto
+        </button>
+
+        <button onClick={() => window.open('/api/config/documentos/preview/presupuesto/' + id + '?token=' + token(), '_blank')}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">
+          <Eye className="w-4 h-4"/>Vista previa
+        </button>
+
         {!showEnviar && (
           <button onClick={abrirEnviar}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-emerald-600/80 hover:bg-emerald-600 text-white rounded-lg text-sm font-medium transition-colors">
@@ -267,15 +308,19 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
             <button onClick={() => navigate('/ventas/nuevo/presupuesto?edit=' + id)} className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors">
               <Edit2 className="w-4 h-4"/>Editar presupuesto
             </button>
-            {!confirmDelete ? (
-              <button onClick={() => setConfirmDelete(true)} className="flex items-center justify-center gap-1.5 px-3 py-2 bg-red-600/20 hover:bg-red-600/40 text-red-400 rounded-lg text-sm transition-colors">
+            <button onClick={() => setConfirmDelete(true)} className="flex items-center justify-center gap-1.5 px-3 py-2 bg-red-600/20 hover:bg-red-600/40 text-red-400 rounded-lg text-sm transition-colors">
                 <Trash2 className="w-4 h-4"/>
               </button>
-            ) : (
-              <button onClick={eliminar} disabled={saving} className="flex items-center justify-center gap-1.5 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm transition-colors">
-                <AlertTriangle className="w-4 h-4"/>Confirmar borrado
-              </button>
-            )}
+            <ConfirmModal
+              open={confirmDelete}
+              title="Eliminar presupuesto"
+              message={"¿Seguro que quieres eliminar el presupuesto " + (doc.numeroCompleto || doc.numero) + "? Esta accion no se puede deshacer."}
+              confirmLabel="Eliminar"
+              variant="danger"
+              loading={saving}
+              onConfirm={eliminar}
+              onCancel={() => setConfirmDelete(false)}
+            />
           </div>
         ) : doc.estado === 'ACEPTADO' ? (
           <div className="p-3 bg-orange-500/10 border border-orange-500/30 rounded-lg text-xs text-orange-300 flex items-start gap-2">
@@ -369,14 +414,14 @@ export default function PresupuestosPage() {
           </div>
 
           {loading ? (
-            <div className="p-12 text-center text-slate-400">
-              <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"/>Cargando...
-            </div>
+            <SkeletonTable rows={8} cols={7} />
           ) : data.length === 0 ? (
-            <div className="p-12 text-center text-slate-400">
-              <FileText className="w-12 h-12 mx-auto mb-3 opacity-30"/>
-              <p>No hay presupuestos</p>
-            </div>
+            <EmptyState
+              icon={<FileText className="w-8 h-8 text-blue-400" />}
+              title="Aun no tienes presupuestos"
+              description="¿Empezamos con un presupuesto? Crea uno y enviaselo a tu cliente."
+              action={{ label: '+ Nuevo presupuesto', onClick: () => navigate('/ventas/nuevo/presupuesto') }}
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -390,16 +435,21 @@ export default function PresupuestosPage() {
                     className={"border-b border-slate-700/50 hover:bg-slate-700/30 cursor-pointer transition-colors group " + (p.id === selectedId ? 'bg-blue-500/10 border-l-2 border-l-blue-500' : '')}>
                     <td className="px-4 py-3 text-sm font-mono text-blue-400 font-medium">{p.numeroCompleto || p.numero}</td>
                     <td className="px-4 py-3">
-                      <div className="text-sm text-white font-medium">{p.cliente?.nombre || p.nombreCliente || '-'}</div>
-                      {p.cifNif && <div className="text-xs text-slate-500">{p.cifNif}</div>}
+                      <div className="flex items-center gap-2">
+                        <Avatar name={p.cliente?.nombre || p.nombreCliente || '-'} size="sm" />
+                        <div>
+                          <div className="text-sm text-white font-medium">{p.cliente?.nombre || p.nombreCliente || '-'}</div>
+                          {p.cifNif && <div className="text-xs text-slate-500">{p.cifNif}</div>}
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-sm text-slate-400">{fmtDate(p.fecha || p.createdAt)}</td>
                     <td className="px-4 py-3 text-sm text-slate-400">{p.fechaValidez ? fmtDate(p.fechaValidez) : '-'}</td>
                     <td className="px-4 py-3 text-sm font-semibold text-white">{fmt(p.total)}</td>
                     <td className="px-4 py-3">
-                      <span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[p.estado]?.color || 'bg-slate-600 text-slate-300')}>
+                      <Tooltip text={ESTADO_TOOLTIPS[p.estado] || p.estado}><span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[p.estado]?.color || 'bg-slate-600 text-slate-300')}>
                         {ESTADO[p.estado]?.label || p.estado}
-                      </span>
+                      </span></Tooltip>
                     </td>
                     <td className="px-4 py-3"><ChevronRight className={"w-4 h-4 transition-transform " + (p.id===selectedId ? 'rotate-90 text-blue-400' : 'text-slate-500 group-hover:text-slate-300')}/></td>
                   </tr>

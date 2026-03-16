@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Plus, Trash2, Search, Save, FileText, Package } from 'lucide-react'
+import { useNavigate, useParams, useSearchParams, useBlocker } from 'react-router-dom'
+import { ArrowLeft, Plus, Trash2, Search, Save, FileText, Package, AlertTriangle } from 'lucide-react'
 
 const API = import.meta.env.VITE_API_URL || '/api'
 
@@ -77,6 +77,8 @@ export default function NuevoDocumentoVentaPage() {
   const [formaPagoId, setFormaPagoId] = useState('')
   const [retencion, setRetencion] = useState(0)
   const [formasPago, setFormasPago] = useState<FormaPago[]>([])
+  const [monedas, setMonedas] = useState<any[]>([])
+  const [monedaId, setMonedaId] = useState('')
 
   const [lineas, setLineas] = useState<LineaDoc[]>([])
   const [guardando, setGuardando] = useState(false)
@@ -84,6 +86,25 @@ export default function NuevoDocumentoVentaPage() {
   const [editando, setEditando] = useState(false)
 
   const [tarifaLineas, setTarifaLineas] = useState<Record<string, { precio: number | null; descuento: number }>>({})
+  const [isDirty, setIsDirty] = useState(false)
+  const [showExitModal, setShowExitModal] = useState(false)
+
+  // Track form changes
+  useEffect(() => {
+    if (clienteSeleccionado || lineas.length > 0 || observaciones) setIsDirty(true);
+  }, [clienteSeleccionado, lineas, observaciones]);
+
+  // Browser close/refresh warning
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => { if (isDirty) { e.preventDefault(); } };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [isDirty]);
+
+  // React Router navigation blocking
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    isDirty && currentLocation.pathname !== nextLocation.pathname
+  );
 
   useEffect(() => {
     if (!editId) return
@@ -132,6 +153,17 @@ export default function NuevoDocumentoVentaPage() {
     })
       .then(r => r.json())
       .then(d => setFormasPago(Array.isArray(d) ? d : []))
+      .catch(() => {})
+    fetch(`${API}/config/monedas`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(r => r.json())
+      .then(d => {
+        const arr = Array.isArray(d) ? d : [];
+        setMonedas(arr);
+        const eur = arr.find((m: any) => m.codigo === 'EUR');
+        if (eur) setMonedaId(eur.id);
+      })
       .catch(() => {})
   }, [])
 
@@ -281,6 +313,11 @@ export default function NuevoDocumentoVentaPage() {
       }
       if (formaPagoId) body.formaPagoId = formaPagoId
       if (retencion > 0) body.retencion = retencion
+      if (monedaId) {
+        body.monedaId = monedaId;
+        const m = monedas.find(x => x.id === monedaId);
+        if (m) { body.monedaCodigo = m.codigo; body.tasaCambio = m.tasaCambio; }
+      }
       if (clienteSeleccionado.agenteId) body.agenteId = clienteSeleccionado.agenteId
       const url = editId ? API + cfg.endpoint + '/' + editId : API + cfg.endpoint
       const method = editId ? 'PUT' : 'POST'
@@ -293,6 +330,7 @@ export default function NuevoDocumentoVentaPage() {
         const err = await res.json().catch(() => ({}))
         throw new Error(err.error || err.message || 'Error al guardar')
       }
+      setIsDirty(false)
       navigate(cfg.redirect)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Error desconocido')
@@ -303,6 +341,30 @@ export default function NuevoDocumentoVentaPage() {
 
   return (
     <div className="min-h-screen bg-slate-950">
+      {/* Unsaved changes modal */}
+      {blocker.state === 'blocked' && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md shadow-2xl">
+            <div className="flex items-start gap-4 p-6">
+              <div className="shrink-0 w-10 h-10 rounded-full bg-orange-500/20 flex items-center justify-center">
+                <AlertTriangle className="w-5 h-5 text-orange-400" />
+              </div>
+              <div>
+                <h3 className="text-white font-semibold text-base mb-1">¿Salir sin guardar?</h3>
+                <p className="text-slate-400 text-sm">Perderas los cambios realizados en este documento.</p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 px-6 pb-6">
+              <button onClick={() => blocker.reset?.()} className="px-4 py-2 text-sm text-slate-400 hover:text-white border border-slate-700 rounded-lg hover:border-slate-600">
+                Seguir editando
+              </button>
+              <button onClick={() => blocker.proceed?.()} className="px-4 py-2 text-sm font-medium text-white bg-orange-600 hover:bg-orange-700 rounded-lg">
+                Salir sin guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Header */}
       <div className="bg-slate-900 border-b border-slate-700 px-6 py-4">
         <div className="max-w-6xl mx-auto flex items-center gap-4">
@@ -392,6 +454,20 @@ export default function NuevoDocumentoVentaPage() {
                 <option value="">-- Sin especificar --</option>
                 {formasPago.map(fp => (
                   <option key={fp.id} value={fp.id}>{fp.nombre}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Moneda */}
+            <div>
+              <label className="block text-sm font-medium text-slate-400 mb-1">Moneda</label>
+              <select
+                value={monedaId}
+                onChange={e => setMonedaId(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:ring-2 focus:ring-blue-500"
+              >
+                {monedas.filter(m => m.activa).map(m => (
+                  <option key={m.id} value={m.id}>{m.simbolo} {m.codigo} - {m.nombre}</option>
                 ))}
               </select>
             </div>

@@ -1,7 +1,18 @@
 import { useNavigate } from 'react-router-dom'
 import { useState, useEffect, useCallback } from 'react';
-import { Search, RefreshCw, FileText, Euro, AlertCircle, CheckCircle, ChevronRight, X, Edit2, Trash2, Save, AlertTriangle, Plus, CreditCard, Copy, Send, Mail, Loader2, Download, ArrowUpDown, ArrowUp, ArrowDown, Printer, CheckSquare, Square, MinusSquare, Clock, CalendarClock } from 'lucide-react';
+import { Search, RefreshCw, FileText, Euro, AlertCircle, CheckCircle, ChevronRight, X, Edit2, Trash2, Save, AlertTriangle, Plus, CreditCard, Copy, Send, Mail, Loader2, Download, ArrowUpDown, ArrowUp, ArrowDown, Printer, CheckSquare, Square, MinusSquare, Clock, CalendarClock, Eye, ShieldCheck } from 'lucide-react';
 import { imprimirDocumento, getEmailDefaults } from '../../utils/printUtils';
+import toast from 'react-hot-toast';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
+import { ConfirmModal } from '../../components/ui/ConfirmModal';
+import { Tooltip } from '../../components/ui/Tooltip';
+import { CopyButton } from '../../components/ui/CopyButton';
+import { Avatar } from '../../components/ui/Avatar';
+import { relativeDate, getDaysOverdue } from '../../utils/format';
+import { ESTADO_TOOLTIPS } from '../../utils/estadoTooltips';
+import { addRecentItem } from '../../hooks/useRecentlyVisited';
+import { useColumnConfig, ColumnConfigButton } from '../../components/ui/ColumnConfig';
 
 const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
@@ -32,7 +43,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const [doc, setDoc] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [showCobro, setShowCobro] = useState(false);
   const [cobroForm, setCobroForm] = useState({ importe: '', formaPago: 'TRANSFERENCIA', referencia: '', fecha: new Date().toISOString().slice(0,10) });
   const [msg, setMsg] = useState<{type: string; text: string} | null>(null);
@@ -46,6 +57,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const [enviarMensaje, setEnviarMensaje] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [recordatorios, setRecordatorios] = useState<any[]>([]);
+  const [verifactuLoading, setVerifactuLoading] = useState(false);
 
   const cargar = async () => {
     setLoading(true);
@@ -55,6 +67,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
       const d = await r.json();
       if (d.error) throw new Error(d.error);
       setDoc(d);
+      addRecentItem({ id: d.id, tipo: 'factura', titulo: d.numeroCompleto || d.numero, subtitulo: d.cliente?.nombre || d.nombreCliente || '', estado: d.estado, link: '/ventas/facturas' });
       setCobroForm(prev => ({ ...prev, importe: String(d.pendiente || d.total || '') }));
       // Fetch recordatorios
       fetch(API + '/ventas/recordatorios?facturaId=' + id, { headers: headers() })
@@ -72,7 +85,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     setSaving(true);
     try {
       await fetch(API + '/ventas/facturas/' + id, { method: 'PUT', headers: headers(), body: JSON.stringify({ estado: s }) });
-      setMsg({type:'ok', text:'Estado: ' + ESTADO[s]?.label}); cargar(); onRefresh();
+      setMsg({type:'ok', text:'Estado: ' + ESTADO[s]?.label}); toast.success('Estado: ' + ESTADO[s]?.label); cargar(); onRefresh();
       setTimeout(() => setMsg(null), 3000);
     } catch (e: any) { setMsg({type:'error', text: String(e.message)}); }
     setSaving(false);
@@ -84,7 +97,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
       const body = { facturaId: id, clienteId: doc.clienteId, importe: parseFloat(cobroForm.importe), formaPago: cobroForm.formaPago, referencia: cobroForm.referencia || undefined, fecha: cobroForm.fecha };
       const r = await fetch(API + '/ventas/cobros', { method: 'POST', headers: headers(), body: JSON.stringify(body) });
       if (!r.ok) throw new Error(await r.text());
-      setMsg({type:'ok', text:'Cobro registrado: ' + fmt(body.importe)}); setShowCobro(false); cargar(); onRefresh();
+      setMsg({type:'ok', text:'Cobro registrado: ' + fmt(body.importe)}); toast.success('Cobro registrado: ' + fmt(body.importe)); setShowCobro(false); cargar(); onRefresh();
       setTimeout(() => setMsg(null), 3000);
     } catch (e: any) { setMsg({type:'error', text: String(e.message)}); }
     setSaving(false);
@@ -94,6 +107,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     setSaving(true);
     try {
       await fetch(API + '/ventas/facturas/' + id, { method: 'DELETE', headers: headers() });
+      toast.success('Factura eliminada');
       onRefresh(); onClose();
     } catch (e: any) { setMsg({type:'error', text: String(e.message)}); setSaving(false); }
   };
@@ -118,6 +132,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Error al enviar');
       setMsg({ type: 'ok', text: d.message || 'Factura enviada por email' });
+      toast.success(d.message || 'Factura enviada por email');
       setShowEnviar(false);
       setTimeout(() => setMsg(null), 5000);
     } catch (e: any) { setMsg({ type: 'error', text: e.message }); }
@@ -177,7 +192,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
 
   const isVencida = doc && doc.fechaVencimiento && new Date(doc.fechaVencimiento) < new Date() && doc.estado !== 'COBRADA' && doc.estado !== 'ANULADA';
 
-  if (loading) return <div className="flex items-center justify-center h-40"><div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"/></div>;
+  if (loading) return <SkeletonPanel />;
   if (!doc) return null;
 
   return (
@@ -186,7 +201,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-lg font-bold text-white font-mono">{doc.numeroCompleto || doc.serie + doc.numero}</span>
-            <span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[doc.estado]?.color || '')}>{ESTADO[doc.estado]?.label}</span>
+            <Tooltip text={ESTADO_TOOLTIPS[doc.estado] || doc.estado}><span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[doc.estado]?.color || '')}>{ESTADO[doc.estado]?.label}</span></Tooltip>
             {isVencida && <span className="text-xs px-2 py-1 rounded-full bg-red-600/30 text-red-300 border border-red-600/40 font-medium">Vencida</span>}
           </div>
           <div className="text-sm text-slate-400">{doc.cliente?.nombre || doc.nombreCliente}</div>
@@ -203,7 +218,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
             <div className="text-xs text-slate-500 mb-1">Vencimiento</div>
             <div className={"text-sm font-medium " + (isVencida ? 'text-red-400' : 'text-white')}>{fmtDate(doc.fechaVencimiento)}</div>
           </div>
-          <div className="bg-slate-700/50 rounded-lg p-3"><div className="text-xs text-slate-500 mb-1">CIF/NIF</div><div className="text-sm text-white">{doc.cliente?.cifNif || doc.cifNif || '-'}</div></div>
+          <div className="bg-slate-700/50 rounded-lg p-3"><div className="text-xs text-slate-500 mb-1">CIF/NIF</div><div className="text-sm text-white flex items-center gap-1">{doc.cliente?.cifNif || doc.cifNif || '-'}{(doc.cliente?.cifNif || doc.cifNif) && <CopyButton text={doc.cliente?.cifNif || doc.cifNif} />}</div></div>
           <div className="bg-slate-700/50 rounded-lg p-3"><div className="text-xs text-slate-500 mb-1">Forma de pago</div><div className="text-sm text-white">{doc.formaPago?.nombre || '-'}</div></div>
         </div>
 
@@ -335,6 +350,85 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
           </div>
         )}
 
+        {/* VeriFactu section */}
+        <div className="mt-4 p-3 bg-slate-800/50 rounded-lg border border-slate-700/50">
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="text-xs font-semibold text-slate-400 uppercase flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5" /> VeriFactu
+            </h4>
+          </div>
+          {doc.verifactuEstado === 'GENERADO' ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-green-500/20 text-green-400 border border-green-500/30">VF</span>
+                <span className="text-xs text-green-400">Registrado</span>
+              </div>
+              {doc.verifactuHash && (
+                <div className="text-xs text-slate-500">
+                  <span className="text-slate-400">Hash:</span> {doc.verifactuHash.substring(0, 16)}...
+                </div>
+              )}
+              {doc.verifactuFechaEnvio && (
+                <div className="text-xs text-slate-500">
+                  <span className="text-slate-400">Fecha registro:</span> {fmtDate(doc.verifactuFechaEnvio)}
+                </div>
+              )}
+              {doc.verifactuQR && (
+                <div className="mt-2">
+                  <img src={API + '/ventas/facturas/' + id + '/verifactu-qr?t=' + Date.now()} alt="QR VeriFactu" className="w-32 h-32 rounded bg-white p-1" />
+                </div>
+              )}
+              {doc.verifactuQR && (
+                <button
+                  onClick={async (e) => {
+                    e.stopPropagation();
+                    try {
+                      const r = await fetch(API + '/ventas/facturas/' + id + '/verifactu-qr', { headers: headers() });
+                      if (!r.ok) throw new Error('Error descargando QR');
+                      const blob = await r.blob();
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = 'verifactu-qr-' + (doc.numeroCompleto || id) + '.png';
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    } catch (err: any) { toast.error(err.message || 'Error descargando QR'); }
+                  }}
+                  className="flex items-center gap-1.5 px-2 py-1 text-xs bg-slate-700 hover:bg-slate-600 text-slate-300 rounded transition-colors"
+                >
+                  <Download size={12} /> Descargar QR
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-orange-500/20 text-orange-400 border border-orange-500/30">VF</span>
+                <span className="text-xs text-orange-400">Pendiente</span>
+              </div>
+              <button
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  setVerifactuLoading(true);
+                  try {
+                    const r = await fetch(API + '/ventas/facturas/' + id + '/verifactu', { method: 'POST', headers: headers() });
+                    if (!r.ok) { const err = await r.json().catch(() => ({})); throw new Error(err.error || 'Error generando VeriFactu'); }
+                    toast.success('VeriFactu generado correctamente');
+                    cargar();
+                    onRefresh();
+                  } catch (err: any) { toast.error(err.message || 'Error generando VeriFactu'); }
+                  setVerifactuLoading(false);
+                }}
+                disabled={verifactuLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-indigo-600 hover:bg-indigo-500 text-white rounded transition-colors disabled:opacity-50"
+              >
+                {verifactuLoading ? <Loader2 size={12} className="animate-spin" /> : <ShieldCheck size={12} />}
+                Generar VeriFactu
+              </button>
+            </div>
+          )}
+        </div>
+
         {showCobro && (
           <div className="bg-slate-700/50 rounded-xl p-4 space-y-3 border border-indigo-500/30">
             <div className="text-xs font-medium text-indigo-400 uppercase tracking-wide">Registrar cobro</div>
@@ -425,6 +519,11 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
             <FileText className="w-4 h-4"/>Imprimir
           </button>
 
+          <button onClick={() => window.open('/api/config/documentos/preview/factura/' + id + '?token=' + token(), '_blank')}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">
+            <Eye className="w-4 h-4"/>Vista previa
+          </button>
+
           {/* Editar factura - reglas por estado */}
           {doc.estado !== 'ANULADA' && (() => {
             const hasCobros = (doc.cobros?.length || 0) > 0;
@@ -459,6 +558,21 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
             <Copy className="w-4 h-4" />Copiar factura
           </button>
 
+          <button onClick={async () => {
+            setSaving(true);
+            try {
+              const r = await fetch(API + '/ventas/facturas/' + id + '/duplicar', { method: 'POST', headers: headers() });
+              if (!r.ok) throw new Error(await r.text());
+              const nuevo = await r.json();
+              toast.success('Factura duplicada: ' + (nuevo.numeroCompleto || ''));
+              onRefresh();
+            } catch (e: any) { toast.error(e.message); }
+            setSaving(false);
+          }}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-amber-600/80 hover:bg-amber-600 text-white rounded-lg text-sm font-medium transition-colors">
+            <Copy className="w-4 h-4" />Duplicar factura
+          </button>
+
           {showCopiar && (
             <div className="bg-slate-700/50 rounded-xl p-4 space-y-3 border border-violet-500/30">
               <div className="text-xs font-medium text-violet-400 uppercase tracking-wide">Copiar a otro cliente</div>
@@ -488,14 +602,18 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
           )}
 
           <div className="flex gap-2">
-            {!confirmDelete ? (
-              <button onClick={() => setConfirmDelete(true)} className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-red-600/20 hover:bg-red-600/40 text-red-400 rounded-lg text-sm">
-                <Trash2 className="w-4 h-4"/>Eliminar
-              </button>
-            ) : (
-              <button onClick={eliminar} disabled={saving} className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-red-600 text-white rounded-lg text-sm font-medium">
-                <AlertTriangle className="w-4 h-4"/>Confirmar borrado
-              </button>
+            <button onClick={() => setShowConfirmDelete(true)} className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-red-600/20 hover:bg-red-600/40 text-red-400 rounded-lg text-sm">
+              <Trash2 className="w-4 h-4"/>Eliminar
+            </button>
+            {showConfirmDelete && (
+              <ConfirmModal
+                title="Eliminar factura"
+                message={`¿Eliminar la factura ${doc.numeroCompleto || ''} de ${doc.cliente?.nombre || ''} por ${fmt(doc.total)}? Esta accion no se puede deshacer.`}
+                confirmLabel="Eliminar factura"
+                onConfirm={() => { setShowConfirmDelete(false); eliminar(); }}
+                onCancel={() => setShowConfirmDelete(false)}
+                loading={saving}
+              />
             )}
           </div>
         </div>
@@ -504,8 +622,21 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   );
 }
 
+const FACTURA_COLUMNS = [
+  { key: 'numero', label: 'Número' },
+  { key: 'cliente', label: 'Cliente' },
+  { key: 'fecha', label: 'Fecha' },
+  { key: 'vencimiento', label: 'Vencimiento', default: false },
+  { key: 'formaPago', label: 'Forma de pago', default: false },
+  { key: 'base', label: 'Base imp.', default: false },
+  { key: 'total', label: 'Total' },
+  { key: 'verifactu', label: 'VeriFactu', default: true },
+  { key: 'estado', label: 'Estado' },
+];
+
 export default function FacturasVentaPage() {
   const navigate = useNavigate()
+  const [visibleCols, setVisibleCols] = useColumnConfig('facturas-venta', FACTURA_COLUMNS);
   const [data, setData] = useState<any[]>([]);
   const [stats, setStats] = useState<any>({});
   const [loading, setLoading] = useState(true);
@@ -682,7 +813,17 @@ export default function FacturasVentaPage() {
               <option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
             </select>
             <button onClick={exportCSV} className="p-2 text-slate-400 hover:text-green-400 hover:bg-slate-700 rounded-lg" title="Exportar CSV"><Download className="w-4 h-4"/></button>
+            <ColumnConfigButton storageKey="facturas-venta" columns={FACTURA_COLUMNS} visibleColumns={visibleCols} onChange={setVisibleCols} />
             <button onClick={() => cargar(1)} className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg"><RefreshCw className="w-4 h-4"/></button>
+          </div>
+
+          <div className="px-4 py-2 border-b border-slate-700/50 flex items-center gap-2 flex-wrap">
+            {[{ key: '', label: 'Todas' }, ...Object.entries(ESTADO).map(([k, v]) => ({ key: k, label: v.label }))].map(e => (
+              <button key={e.key} onClick={() => setEstadoFilter(e.key)}
+                className={"text-xs px-3 py-1 rounded-full border font-medium transition-all " + (estadoFilter === e.key ? (e.key ? ESTADO[e.key]?.color || '' : 'bg-white/10 text-white border-white/20') : 'border-slate-700 text-slate-500 hover:border-slate-500 hover:text-slate-300')}>
+                {e.label}
+              </button>
+            ))}
           </div>
 
           {/* Bulk actions toolbar */}
@@ -718,9 +859,14 @@ export default function FacturasVentaPage() {
           )}
 
           {loading ? (
-            <div className="p-12 text-center text-slate-400"><div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"/>Cargando...</div>
+            <SkeletonTable rows={8} cols={9} />
           ) : data.length === 0 ? (
-            <div className="p-12 text-center text-slate-400"><FileText className="w-12 h-12 mx-auto mb-3 opacity-30"/><p>No hay facturas</p></div>
+            <EmptyState
+              icon={<FileText className="w-8 h-8 text-indigo-400" />}
+              title="Sin facturas todavia"
+              description="Crea tu primera factura para empezar a facturar a tus clientes."
+              action={{ label: '+ Nueva factura', onClick: () => navigate('/ventas/nuevo/factura') }}
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -731,21 +877,22 @@ export default function FacturasVentaPage() {
                     </button>
                   </th>
                   {[
-                    { key: 'numeroCompleto', label: 'Numero' },
-                    { key: 'nombreCliente', label: 'Cliente' },
-                    { key: 'fecha', label: 'Fecha' },
-                    { key: 'fechaVencimiento', label: 'Vencimiento' },
-                    { key: 'baseImponible', label: 'Base' },
-                    { key: 'totalIva', label: 'IVA' },
-                    { key: 'total', label: 'Total' },
-                    { key: 'estado', label: 'Estado' },
-                    { key: '', label: '' },
-                  ].map(h => (
-                    <th key={h.label || '_'} onClick={() => h.key && toggleSort(h.key)}
+                    { key: 'numeroCompleto', label: 'Numero', col: 'numero' },
+                    { key: 'nombreCliente', label: 'Cliente', col: 'cliente' },
+                    { key: 'fecha', label: 'Fecha', col: 'fecha' },
+                    { key: 'fechaVencimiento', label: 'Vencimiento', col: 'vencimiento' },
+                    { key: '', label: 'Forma de pago', col: 'formaPago' },
+                    { key: 'baseImponible', label: 'Base imp.', col: 'base' },
+                    { key: 'total', label: 'Total', col: 'total' },
+                    { key: '', label: 'VF', col: 'verifactu' },
+                    { key: 'estado', label: 'Estado', col: 'estado' },
+                  ].filter(h => visibleCols.includes(h.col)).map(h => (
+                    <th key={h.col} onClick={() => h.key && toggleSort(h.key)}
                       className={"text-left text-slate-400 text-xs font-medium px-4 py-3 uppercase tracking-wide " + (h.key ? 'cursor-pointer hover:text-white select-none' : '')}>
                       <span className="flex items-center gap-1">{h.label}{h.key && <SortIcon col={h.key} />}</span>
                     </th>
                   ))}
+                  <th className="text-left text-slate-400 text-xs font-medium px-4 py-3"></th>
                 </tr></thead>
                 <tbody>{sortedData.map(f => (
                   <tr key={f.id}
@@ -753,19 +900,32 @@ export default function FacturasVentaPage() {
                     <td className="px-3 py-3 w-10" onClick={e => { e.stopPropagation(); toggleCheck(f.id); }}>
                       {checkedIds.has(f.id) ? <CheckSquare className="w-4 h-4 text-indigo-400" /> : <Square className="w-4 h-4 text-slate-500 group-hover:text-slate-300" />}
                     </td>
-                    <td className="px-4 py-3 text-sm font-mono text-indigo-400 font-medium" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{f.numeroCompleto || (f.serie + f.numero)}</td>
-                    <td className="px-4 py-3" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>
-                      <div className="text-sm text-white font-medium truncate max-w-32">{f.cliente?.nombre || f.nombreCliente || '-'}</div>
-                      {f.cliente?.cifNif && <div className="text-xs text-slate-500">{f.cliente.cifNif}</div>}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-slate-400" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{fmtDate(f.fecha)}</td>
-                    <td className={"px-4 py-3 text-sm " + (isVencida(f) ? 'text-red-400 font-medium' : 'text-slate-400')} onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{fmtDate(f.fechaVencimiento)}</td>
-                    <td className="px-4 py-3 text-sm text-slate-300" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{fmt(f.baseImponible)}</td>
-                    <td className="px-4 py-3 text-sm text-slate-400" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{fmt(f.totalIva)}</td>
-                    <td className="px-4 py-3 text-sm font-semibold text-white" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{fmt(f.total)}</td>
-                    <td className="px-4 py-3" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>
-                      <span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[f.estado]?.color || 'bg-slate-600 text-slate-300')}>{ESTADO[f.estado]?.label || f.estado}</span>
-                    </td>
+                    {visibleCols.includes('numero') && <td className="px-4 py-3 text-sm font-mono text-indigo-400 font-medium" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{f.numeroCompleto || (f.serie + f.numero)}</td>}
+                    {visibleCols.includes('cliente') && <td className="px-4 py-3" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>
+                      <div className="flex items-center gap-2">
+                        <Avatar name={f.cliente?.nombre || f.nombreCliente || '-'} size="sm" />
+                        <div>
+                          <div className="text-sm text-white font-medium truncate max-w-32">{f.cliente?.nombre || f.nombreCliente || '-'}</div>
+                          {f.cliente?.cifNif && <div className="text-xs text-slate-500">{f.cliente.cifNif}</div>}
+                        </div>
+                      </div>
+                    </td>}
+                    {visibleCols.includes('fecha') && <td className="px-4 py-3 text-sm text-slate-400" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)} title={fmtDate(f.fecha)}>{relativeDate(f.fecha).isRelative ? relativeDate(f.fecha).text : fmtDate(f.fecha)}</td>}
+                    {visibleCols.includes('vencimiento') && <td className={"px-4 py-3 text-sm " + (isVencida(f) ? 'text-red-400 font-medium' : 'text-slate-400')} onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{fmtDate(f.fechaVencimiento)}</td>}
+                    {visibleCols.includes('formaPago') && <td className="px-4 py-3 text-sm text-slate-400" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{f.formaPago?.nombre || '-'}</td>}
+                    {visibleCols.includes('base') && <td className="px-4 py-3 text-sm text-slate-300" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{fmt(f.baseImponible)}</td>}
+                    {visibleCols.includes('total') && <td className="px-4 py-3 text-sm font-semibold text-white" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{fmt(f.total)}</td>}
+                    {visibleCols.includes('verifactu') && <td className="px-4 py-3" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>
+                      <Tooltip text={f.verifactuEstado === 'GENERADO' ? 'VeriFactu generado' : 'VeriFactu pendiente'}>
+                        <span className={"text-[10px] px-1.5 py-0.5 rounded font-bold " + (f.verifactuEstado === 'GENERADO' ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-orange-500/20 text-orange-400 border border-orange-500/30')}>VF</span>
+                      </Tooltip>
+                    </td>}
+                    {visibleCols.includes('estado') && <td className="px-4 py-3" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>
+                      <Tooltip text={ESTADO_TOOLTIPS[f.estado] || f.estado}><span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[f.estado]?.color || 'bg-slate-600 text-slate-300')}>{ESTADO[f.estado]?.label || f.estado}</span></Tooltip>
+                      {(f.estado === 'VENCIDA' || (f.fechaVencimiento && isVencida(f))) && getDaysOverdue(f.fechaVencimiento) > 0 && (
+                        <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 font-medium animate-pulse">{getDaysOverdue(f.fechaVencimiento)}d</span>
+                      )}
+                    </td>}
                     <td className="px-4 py-3" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}><ChevronRight className={"w-4 h-4 transition-transform " + (f.id===selectedId ? 'rotate-90 text-indigo-400' : 'text-slate-500 group-hover:text-slate-300')}/></td>
                   </tr>
                 ))}</tbody>

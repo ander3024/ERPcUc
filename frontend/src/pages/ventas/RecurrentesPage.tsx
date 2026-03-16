@@ -172,15 +172,15 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
         )}
 
         {/* Last 5 generated invoices */}
-        {doc.facturasGeneradas && doc.facturasGeneradas.length > 0 && (
+        {doc.facturas && doc.facturas.length > 0 && (
           <div>
             <p className="text-slate-400 text-xs font-medium mb-2 uppercase tracking-wide">Últimas facturas generadas</p>
             <div className="space-y-1">
-              {doc.facturasGeneradas.slice(0, 5).map((f: any) => (
+              {doc.facturas.slice(0, 5).map((f: any) => (
                 <div key={f.id} className="flex items-center justify-between px-3 py-2 bg-slate-800/50 rounded text-sm cursor-pointer hover:bg-slate-800" onClick={() => navigate('/ventas/facturas?id=' + f.id)}>
                   <div className="flex items-center gap-2">
                     <FileText className="w-3.5 h-3.5 text-slate-500" />
-                    <span className="text-slate-300">{f.numero || f.serie + '/' + f.numero}</span>
+                    <span className="text-slate-300">{f.numeroCompleto || '-'}</span>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-slate-400">{fmtDate(f.fecha)}</span>

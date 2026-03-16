@@ -1,7 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Search, Plus, RefreshCw, ShoppingBag, TrendingUp, Clock, Truck, ChevronRight, X, Edit2, Trash2, ArrowRight, AlertTriangle, FileText, Download, ArrowUpDown, ArrowUp, ArrowDown, CheckSquare, Square, MinusSquare, Printer, Mail, Send, Loader2 } from 'lucide-react';
+import { Search, Plus, RefreshCw, ShoppingBag, TrendingUp, Clock, Truck, ChevronRight, X, Edit2, Trash2, ArrowRight, AlertTriangle, FileText, Download, ArrowUpDown, ArrowUp, ArrowDown, CheckSquare, Square, MinusSquare, Printer, Mail, Send, Loader2, Eye, Copy } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
+import { ConfirmModal } from '../../components/ui/ConfirmModal';
+import { Avatar } from '../../components/ui/Avatar';
 import { printDoc, getEmailDefaults } from '../../utils/printUtils';
+import { Tooltip } from '../../components/ui/Tooltip';
+import { ESTADO_TOOLTIPS } from '../../utils/estadoTooltips';
+import { addRecentItem } from '../../hooks/useRecentlyVisited';
 
 const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
@@ -113,6 +121,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     try {
       const d = await fetch(API + '/ventas/pedidos/' + id, { headers: headers() }).then(r => r.json());
       setDoc(d);
+      addRecentItem({ id: d.id, tipo: 'pedido', titulo: d.numeroCompleto || d.numero, subtitulo: d.cliente?.nombre || d.nombreCliente || '', estado: d.estado, link: '/ventas/pedidos' });
     } catch { } finally { setLoading(false); }
   };
 
@@ -122,7 +131,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     setSaving(true);
     try {
       await fetch(API + '/ventas/pedidos/' + id, { method: 'PUT', headers: headers(), body: JSON.stringify({ estado: s }) });
-      setMsg({type:'ok', text:'Estado: ' + ESTADO[s]?.label}); cargar(); onRefresh();
+      setMsg({type:'ok', text:'Estado: ' + ESTADO[s]?.label}); toast.success('Estado: ' + ESTADO[s]?.label); cargar(); onRefresh();
       setTimeout(() => setMsg(null), 3000);
     } catch (e: any) { setMsg({type:'error', text: e.message}); }
     setSaving(false);
@@ -132,6 +141,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     setSaving(true);
     try {
       await fetch(API + '/ventas/pedidos/' + id, { method: 'DELETE', headers: headers() });
+      toast.success('Pedido eliminado');
       onRefresh(); onClose();
     } catch (e: any) { setMsg({type:'error', text: e.message}); setSaving(false); }
   };
@@ -155,6 +165,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Error al enviar');
       setMsg({ type: 'ok', text: d.message || 'Pedido enviado por email' });
+      toast.success(d.message || 'Pedido enviado por email');
       setShowEnviar(false);
       setTimeout(() => setMsg(null), 5000);
     } catch (e: any) { setMsg({ type: 'error', text: e.message }); }
@@ -169,12 +180,13 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
       if (!r.ok) throw new Error(await r.text());
       const nuevo = await r.json();
       setMsg({type:'ok', text:'Convertido: ' + (nuevo.numeroCompleto || nuevo.numero || '')});
+      toast.success('Convertido: ' + (nuevo.numeroCompleto || nuevo.numero || ''));
       cargar(); onRefresh(); setTimeout(() => setMsg(null), 4000);
     } catch (e: any) { setMsg({type:'error', text: e.message}); }
     setSaving(false);
   };
 
-  if (loading) return <div className="flex items-center justify-center h-40"><div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"/></div>;
+  if (loading) return <SkeletonPanel />;
   if (!doc) return null;
 
   return (
@@ -183,11 +195,22 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-lg font-bold text-white font-mono">{doc.numeroCompleto || doc.numero}</span>
-            <span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[doc.estado]?.color || '')}>{ESTADO[doc.estado]?.label}</span>
+            <Tooltip text={ESTADO_TOOLTIPS[doc.estado] || doc.estado}><span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[doc.estado]?.color || '')}>{ESTADO[doc.estado]?.label}</span></Tooltip>
           </div>
           <div className="text-sm text-slate-400">{doc.cliente?.nombre || doc.nombreCliente}</div>
         </div>
         <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg text-slate-400"><X className="w-5 h-5"/></button>
+      </div>
+
+      {/* Breadcrumb flujo */}
+      <div className="px-5 py-2 border-b border-slate-700/50 flex items-center gap-2 text-xs shrink-0">
+        <span className={`px-2 py-1 rounded ${doc.presupuestoId ? 'bg-slate-700 text-slate-300' : 'bg-slate-800 text-slate-600'}`}>Presupuesto</span>
+        <span className="text-slate-600">→</span>
+        <span className="px-2 py-1 rounded bg-blue-600 text-white font-medium">Pedido</span>
+        <span className="text-slate-600">→</span>
+        <span className={`px-2 py-1 rounded ${doc.albaranes?.length ? 'bg-slate-700 text-slate-300' : 'bg-slate-800 text-slate-600'}`}>Albaran</span>
+        <span className="text-slate-600">→</span>
+        <span className="px-2 py-1 rounded bg-slate-800 text-slate-600">Factura</span>
       </div>
 
       {msg && <div className={"mx-5 mt-3 px-3 py-2 rounded-lg text-sm font-medium " + (msg.type==='ok' ? 'bg-green-500/20 text-green-300' : 'bg-red-500/20 text-red-300')}>{msg.text}</div>}
@@ -291,6 +314,26 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
           <Printer className="w-4 h-4"/>Imprimir
         </button>
 
+        <button onClick={async () => {
+          setSaving(true);
+          try {
+            const r = await fetch(API + '/ventas/pedidos/' + id + '/duplicar', { method: 'POST', headers: headers() });
+            if (!r.ok) throw new Error(await r.text());
+            const nuevo = await r.json();
+            toast.success('Pedido duplicado: ' + (nuevo.numero || ''));
+            onRefresh();
+          } catch (e: any) { toast.error(e.message); }
+          setSaving(false);
+        }}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-amber-600/80 hover:bg-amber-600 text-white rounded-lg text-sm font-medium transition-colors">
+          <Copy className="w-4 h-4" />Duplicar pedido
+        </button>
+
+        <button onClick={() => window.open('/api/config/documentos/preview/pedido/' + id + '?token=' + token(), '_blank')}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">
+          <Eye className="w-4 h-4"/>Vista previa
+        </button>
+
         {!showEnviar && (
           <button onClick={abrirEnviar}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-emerald-600/80 hover:bg-emerald-600 text-white rounded-lg text-sm font-medium transition-colors">
@@ -336,15 +379,19 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
             <button onClick={() => navigate('/ventas/nuevo/pedido?edit=' + id)} className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors">
               <Edit2 className="w-4 h-4"/>Editar pedido
             </button>
-            {!confirmDelete ? (
-              <button onClick={() => setConfirmDelete(true)} className="px-3 py-2 bg-red-600/20 hover:bg-red-600/40 text-red-400 rounded-lg text-sm">
+            <button onClick={() => setConfirmDelete(true)} className="px-3 py-2 bg-red-600/20 hover:bg-red-600/40 text-red-400 rounded-lg text-sm">
                 <Trash2 className="w-4 h-4"/>
               </button>
-            ) : (
-              <button onClick={eliminar} disabled={saving} className="px-3 py-2 bg-red-600 text-white rounded-lg text-sm font-medium">
-                <AlertTriangle className="w-4 h-4"/>Confirmar
-              </button>
-            )}
+            <ConfirmModal
+              open={confirmDelete}
+              title="Eliminar pedido"
+              message={"¿Seguro que quieres eliminar el pedido " + (doc.numeroCompleto || doc.numero) + "? Esta accion no se puede deshacer."}
+              confirmLabel="Eliminar"
+              variant="danger"
+              loading={saving}
+              onConfirm={eliminar}
+              onCancel={() => setConfirmDelete(false)}
+            />
           </div>
         ) : (doc.estado === 'PARCIALMENTE_SERVIDO' || doc.estado === 'SERVIDO' || doc.estado === 'FACTURADO') ? (
           <div className="p-3 bg-orange-500/10 border border-orange-500/30 rounded-lg text-xs text-orange-300 flex items-start gap-2">
@@ -537,9 +584,14 @@ export default function PedidosVentaPage() {
           )}
 
           {loading ? (
-            <div className="p-12 text-center text-slate-400"><div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"/>Cargando...</div>
+            <SkeletonTable rows={8} cols={9} />
           ) : data.length === 0 ? (
-            <div className="p-12 text-center text-slate-400"><ShoppingBag className="w-12 h-12 mx-auto mb-3 opacity-30"/><p>No hay pedidos</p></div>
+            <EmptyState
+              icon={<ShoppingBag className="w-8 h-8 text-emerald-400" />}
+              title="Sin pedidos todavia"
+              description="Crea un pedido nuevo o convierte un presupuesto aceptado."
+              action={{ label: '+ Nuevo pedido', onClick: () => navigate('/ventas/nuevo/pedido') }}
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -576,15 +628,20 @@ export default function PedidosVentaPage() {
                     </td>
                     <td className="px-4 py-3 text-sm font-mono text-emerald-400 font-medium" onClick={() => setSelectedId(p.id === selectedId ? null : p.id)}>{p.numeroCompleto || p.numero}</td>
                     <td className="px-4 py-3" onClick={() => setSelectedId(p.id === selectedId ? null : p.id)}>
-                      <div className="text-sm text-white font-medium">{p.cliente?.nombre || p.nombreCliente || '-'}</div>
-                      {p.cifNif && <div className="text-xs text-slate-500">{p.cifNif}</div>}
+                      <div className="flex items-center gap-2">
+                        <Avatar name={p.cliente?.nombre || p.nombreCliente || '-'} size="sm" />
+                        <div>
+                          <div className="text-sm text-white font-medium">{p.cliente?.nombre || p.nombreCliente || '-'}</div>
+                          {p.cifNif && <div className="text-xs text-slate-500">{p.cifNif}</div>}
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-sm text-slate-400" onClick={() => setSelectedId(p.id === selectedId ? null : p.id)}>{fmtDate(p.fecha || p.createdAt)}</td>
                     <td className="px-4 py-3 text-sm text-slate-400" onClick={() => setSelectedId(p.id === selectedId ? null : p.id)}>{p.fechaEntrega ? fmtDate(p.fechaEntrega) : '-'}</td>
                     <td className="px-4 py-3 text-sm text-slate-300" onClick={() => setSelectedId(p.id === selectedId ? null : p.id)}>{fmt(p.baseImponible)}</td>
                     <td className="px-4 py-3 text-sm font-semibold text-white" onClick={() => setSelectedId(p.id === selectedId ? null : p.id)}>{fmt(p.total)}</td>
                     <td className="px-4 py-3" onClick={() => setSelectedId(p.id === selectedId ? null : p.id)}>
-                      <span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[p.estado]?.color || 'bg-slate-600 text-slate-300')}>{ESTADO[p.estado]?.label || p.estado}</span>
+                      <Tooltip text={ESTADO_TOOLTIPS[p.estado] || p.estado}><span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[p.estado]?.color || 'bg-slate-600 text-slate-300')}>{ESTADO[p.estado]?.label || p.estado}</span></Tooltip>
                     </td>
                     <td className="px-4 py-3" onClick={() => setSelectedId(p.id === selectedId ? null : p.id)}><ChevronRight className={"w-4 h-4 transition-transform " + (p.id===selectedId ? 'rotate-90 text-emerald-400' : 'text-slate-500 group-hover:text-slate-300')}/></td>
                   </tr>

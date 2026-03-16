@@ -1048,4 +1048,120 @@ router.get('/organigrama', async (req: any, res: Response) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// ============================================================
+// GASTOS DE EMPLEADOS
+// ============================================================
+
+router.get('/gastos', async (req: any, res: Response) => {
+  try {
+    const { page = '1', limit = '20', empleadoId, estado, mes } = req.query;
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const where: any = {};
+    if (empleadoId) where.empleadoId = empleadoId;
+    if (estado) where.estado = estado;
+    if (mes) {
+      const [y, m] = mes.split('-').map(Number);
+      where.fecha = { gte: new Date(y, m - 1, 1), lt: new Date(y, m, 1) };
+    }
+    const [data, total] = await Promise.all([
+      prisma.gastoEmpleado.findMany({
+        where, skip, take: parseInt(limit), orderBy: { fecha: 'desc' },
+        include: {
+          empleado: { select: { nombre: true, apellidos: true } },
+          aprobadoPor: { select: { nombre: true, apellidos: true } },
+        },
+      }),
+      prisma.gastoEmpleado.count({ where }),
+    ]);
+    res.json({ data, pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / parseInt(limit)) } });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/gastos/stats', async (_req: any, res: Response) => {
+  try {
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+    const [total, pendientes, aprobados] = await Promise.all([
+      prisma.gastoEmpleado.aggregate({ _sum: { importe: true }, where: { fecha: { gte: startOfMonth, lte: endOfMonth } } }),
+      prisma.gastoEmpleado.count({ where: { estado: 'PENDIENTE' } }),
+      prisma.gastoEmpleado.aggregate({ _sum: { importe: true }, where: { estado: 'APROBADO', fecha: { gte: startOfMonth, lte: endOfMonth } } }),
+    ]);
+    res.json({
+      totalMes: total._sum.importe || 0,
+      pendientes,
+      aprobadoMes: aprobados._sum.importe || 0,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post('/gastos', async (req: any, res: Response) => {
+  try {
+    const { empleadoId, concepto, importe, fecha, categoria, notas, adjunto } = req.body;
+    const gasto = await prisma.gastoEmpleado.create({
+      data: {
+        empleadoId, concepto, importe: Number(importe),
+        fecha: fecha ? new Date(fecha) : new Date(),
+        categoria: categoria || 'OTRO', notas, adjunto,
+      },
+      include: { empleado: { select: { nombre: true, apellidos: true } } },
+    });
+    res.status(201).json(gasto);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.put('/gastos/:id', async (req: any, res: Response) => {
+  try {
+    const { concepto, importe, categoria, notas } = req.body;
+    const gasto = await prisma.gastoEmpleado.update({
+      where: { id: req.params.id },
+      data: { concepto, importe: Number(importe), categoria, notas },
+    });
+    res.json(gasto);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch('/gastos/:id/estado', async (req: any, res: Response) => {
+  try {
+    const { estado, aprobadoPorId } = req.body;
+    const data: any = { estado };
+    if (aprobadoPorId) data.aprobadoPorId = aprobadoPorId;
+    const gasto = await prisma.gastoEmpleado.update({
+      where: { id: req.params.id }, data,
+      include: { empleado: { select: { nombre: true, apellidos: true } } },
+    });
+    res.json(gasto);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.delete('/gastos/:id', async (req: any, res: Response) => {
+  try {
+    await prisma.gastoEmpleado.delete({ where: { id: req.params.id } });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/gastos/export-csv', async (req: any, res: Response) => {
+  try {
+    const { empleadoId, mes } = req.query;
+    const where: any = {};
+    if (empleadoId) where.empleadoId = empleadoId;
+    if (mes) {
+      const [y, m] = mes.split('-').map(Number);
+      where.fecha = { gte: new Date(y, m - 1, 1), lt: new Date(y, m, 1) };
+    }
+    const gastos = await prisma.gastoEmpleado.findMany({
+      where, orderBy: { fecha: 'desc' },
+      include: { empleado: { select: { nombre: true, apellidos: true } } },
+    });
+    const header = 'Empleado,Concepto,Importe,Fecha,Categoria,Estado\n';
+    const rows = gastos.map(g =>
+      `"${g.empleado.nombre} ${g.empleado.apellidos}","${g.concepto}",${g.importe},${g.fecha.toISOString().split('T')[0]},${g.categoria},${g.estado}`
+    ).join('\n');
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename=gastos.csv');
+    res.send(header + rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 export default router;

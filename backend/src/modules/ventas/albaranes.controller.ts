@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { generarVencimientos } from '../../services/vencimientos.service';
 
 const prisma = new PrismaClient();
 
@@ -191,6 +192,17 @@ export const convertirAFactura = async (req: Request, res: Response) => {
 
     await prisma.facturaAlbaran.create({ data: { facturaId: factura.id, albaranId: albaran.id } });
     await prisma.albaranVenta.update({ where: { id: req.params.id }, data: { estado: 'FACTURADO', facturado: true } });
+
+    // Generar vencimientos y cobro PENDIENTE
+    await generarVencimientos(factura.id);
+    await prisma.cobro.create({
+      data: {
+        facturaId: factura.id, clienteId: albaran.clienteId,
+        importe: Number(albaran.total), fecha: vencimiento,
+        formaPago: 'Transferencia', estado: 'PENDIENTE',
+        observaciones: 'Cobro pendiente generado automaticamente'
+      }
+    });
 
     res.json({ factura, message: `Factura ${numeroCompleto} creada correctamente` });
   } catch (e: any) { res.status(500).json({ error: e.message }); }

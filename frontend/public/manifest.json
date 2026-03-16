@@ -1,0 +1,12 @@
+{
+  "name": "NEXO",
+  "short_name": "NEXO",
+  "description": "NEXO - Sistema de Gestion Empresarial",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#3b82f6",
+  "icons": [
+    {"src": "/logo.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}

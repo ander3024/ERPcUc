@@ -5,8 +5,10 @@ import {
   BookOpen, Monitor, UserCheck, Settings, Target,
   ChevronDown, ChevronRight, LogOut, Bell, Menu,
   BarChart3, FileBarChart, Warehouse, Building2, Search, TruckIcon,
-  Package, X, AlertTriangle, Info, Sun, Moon, Star, Keyboard, Plug, Calendar
+  Package, X, AlertTriangle, Info, Sun, Moon, Star, Keyboard, Plug, Calendar, Clock,
+  Wallet, FolderKanban, Factory, Zap, ShieldCheck, Mail, Check, Plus
 } from 'lucide-react';
+import AIAssistantDrawer from '../AIAssistant/AIAssistantDrawer';
 import { useAuth } from '../../hooks/useAuth';
 import { useAlerts } from '../../hooks/useAlerts';
 import { useTheme } from '../../hooks/useTheme';
@@ -47,6 +49,7 @@ interface SearchResult {
   numero?: string;
   clienteNombre?: string;
   total?: number;
+  nif?: string;
   tipo: string;
   link: string;
 }
@@ -56,17 +59,53 @@ interface SearchResponse {
   articulos: SearchResult[];
   facturas: SearchResult[];
   proveedores: SearchResult[];
+  presupuestos: SearchResult[];
+  empleados: SearchResult[];
   total: number;
+}
+
+interface GlobalSearchResult {
+  tipo: string;
+  id: string;
+  titulo: string;
+  subtitulo: string;
+  url: string;
+  icono: string;
+}
+
+interface GlobalSearchAction {
+  label: string;
+  url: string;
+  icono: string;
+}
+
+interface GlobalSearchResponse {
+  resultados: GlobalSearchResult[];
+  acciones: GlobalSearchAction[];
 }
 
 // ============================================
 // NAV_ITEMS - Exact same structure
 // ============================================
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
-  { label: 'Clientes', icon: Users, path: '/clientes' },
+  {
+    label: 'Dashboard', icon: LayoutDashboard,
+    children: [
+      { label: 'General', path: '/dashboard' },
+      { label: 'Mi KPI', path: '/dashboard/kpi' },
+    ],
+  },
+  {
+    label: 'Clientes', icon: Users,
+    roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL', 'CONTABLE'],
+    children: [
+      { label: 'Listado', path: '/clientes' },
+      { label: 'Mapa de clientes', path: '/clientes/mapa' },
+    ],
+  },
   {
     label: 'Ventas', icon: BarChart3,
+    roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'],
     children: [
       { label: 'Presupuestos', path: '/ventas/presupuestos' },
       { label: 'Pedidos', path: '/ventas/pedidos' },
@@ -74,11 +113,12 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Facturas', path: '/ventas/facturas' },
       { label: 'Cobros', path: '/ventas/cobros' },
       { label: 'Recurrentes', path: '/ventas/recurrentes' },
+      { label: 'Contratos', path: '/ventas/contratos' },
     ],
   },
-  { label: 'Facturacion', icon: FileText, path: '/facturas' },
   {
     label: 'Almacen', icon: Warehouse,
+    roles: ['SUPERADMIN', 'ADMIN', 'ALMACEN'],
     children: [
       { label: 'Articulos', path: '/almacen' },
       { label: 'Tarifas', path: '/almacen/tarifas' },
@@ -87,16 +127,19 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Lotes/Series', path: '/almacen/lotes' },
       { label: 'Familias', path: '/almacen?tab=familias' },
       { label: 'Movimientos', path: '/almacen?tab=movimientos' },
+      { label: 'Fabricacion', path: '/fabricacion' },
     ],
   },
   {
     label: 'Compras', icon: TruckIcon,
+    roles: ['SUPERADMIN', 'ADMIN', 'ALMACEN'],
     children: [
       { label: 'Proveedores', path: '/compras/proveedores' },
       { label: 'Pedidos', path: '/compras/pedidos' },
       { label: 'Albaranes', path: '/compras/albaranes' },
       { label: 'Facturas', path: '/compras/facturas' },
       { label: 'Pagos', path: '/compras/pagos' },
+      { label: 'Captura de gastos', path: '/gastos/captura' },
     ],
   },
   {
@@ -108,17 +151,36 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'IVA Trimestral', path: '/informes?tab=iva' },
       { label: 'Vencimientos', path: '/informes?tab=vencimientos' },
       { label: 'Cartera cobros', path: '/informes?tab=cartera' },
+      { label: 'Constructor BI', path: '/informes/bi' },
     ],
   },
   {
-    label: 'Contabilidad', icon: BookOpen, path: '/contabilidad',
+    label: 'Contabilidad', icon: BookOpen,
     roles: ['SUPERADMIN', 'ADMIN', 'CONTABLE'],
+    children: [
+      { label: 'Plan contable', path: '/contabilidad' },
+      { label: 'Cash Flow', path: '/tesoreria/cashflow' },
+    ],
   },
-  { label: 'CRM', icon: Target, path: '/crm' },
+  { label: 'Proyectos', icon: FolderKanban, path: '/proyectos', roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'] },
+  {
+    label: 'CRM', icon: Target,
+    roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'],
+    children: [
+      { label: 'Pipeline', path: '/crm' },
+      { label: 'Email', path: '/email' },
+      { label: 'Recordatorios', path: '/crm/recordatorios' },
+    ],
+  },
+  { label: 'Calendario', icon: Calendar, path: '/calendario' },
   { label: 'TPV', icon: Monitor, path: '/tpv' },
   {
-    label: 'RRHH', icon: UserCheck, path: '/rrhh',
-    roles: ['SUPERADMIN', 'ADMIN'],
+    label: 'RRHH', icon: UserCheck,
+    roles: ['SUPERADMIN', 'ADMIN', 'RRHH'],
+    children: [
+      { label: 'General', path: '/rrhh' },
+      { label: 'Control Horario', path: '/rrhh/fichaje' },
+    ],
   },
   {
     label: 'Configuracion', icon: Settings,
@@ -127,14 +189,28 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Usuarios', path: '/config/usuarios' },
       { label: 'Agentes', path: '/config/agentes' },
       { label: 'Formas de Pago', path: '/config/formas-pago' },
+      { label: 'Series Facturacion', path: '/config/series' },
       { label: 'Email / SMTP', path: '/config/email' },
       { label: 'Plantillas', path: '/config/plantillas' },
+      { label: 'Comisiones', path: '/config/comisiones' },
+      { label: 'Automatizaciones', path: '/config/automatizaciones' },
+      { label: 'NEXO Autopilot', path: '/config/autopilot' },
+      { label: 'Seguridad 2FA', path: '/config/2fa' },
+      { label: 'Mis empresas', path: '/config/empresas' },
+      { label: 'Importar datos', path: '/importacion' },
+      { label: 'Notificaciones', path: '/notificaciones' },
+      { label: 'Documentos', path: '/documentos' },
+      { label: 'WhatsApp Business', path: '/config/whatsapp' },
     ],
     roles: ['SUPERADMIN', 'ADMIN'],
   },
   {
-    label: 'Integraciones', icon: Plug, path: '/integraciones',
+    label: 'Integraciones', icon: Plug,
     roles: ['SUPERADMIN', 'ADMIN'],
+    children: [
+      { label: 'General', path: '/integraciones' },
+      { label: 'eCommerce', path: '/integraciones/ecommerce' },
+    ],
   },
 ];
 
@@ -155,10 +231,38 @@ const severityBgHover: Record<string, string> = {
 
 const CATEGORY_CONFIG: Record<string, { label: string; icon: any }> = {
   clientes: { label: 'Clientes', icon: Users },
-  articulos: { label: 'Artículos', icon: Package },
+  articulos: { label: 'Articulos', icon: Package },
   facturas: { label: 'Facturas', icon: FileText },
   proveedores: { label: 'Proveedores', icon: TruckIcon },
+  presupuestos: { label: 'Presupuestos', icon: FileBarChart },
+  empleados: { label: 'Empleados', icon: UserCheck },
 };
+
+const SEARCH_CATEGORY_STYLE: Record<string, { bg: string; text: string; label: string }> = {
+  cliente: { bg: 'bg-blue-500/15', text: 'text-blue-400', label: 'Clientes' },
+  factura: { bg: 'bg-green-500/15', text: 'text-green-400', label: 'Facturas' },
+  articulo: { bg: 'bg-orange-500/15', text: 'text-orange-400', label: 'Articulos' },
+  presupuesto: { bg: 'bg-purple-500/15', text: 'text-purple-400', label: 'Presupuestos' },
+  pedido: { bg: 'bg-cyan-500/15', text: 'text-cyan-400', label: 'Pedidos' },
+  proyecto: { bg: 'bg-yellow-500/15', text: 'text-yellow-400', label: 'Proyectos' },
+};
+
+const SEARCH_CATEGORY_EMOJI: Record<string, string> = {
+  cliente: '\uD83D\uDC64',
+  factura: '\uD83E\uDDFE',
+  articulo: '\uD83D\uDCE6',
+  presupuesto: '\uD83D\uDCCB',
+  pedido: '\uD83D\uDED2',
+  proyecto: '\uD83D\uDCC1',
+};
+
+const QUICK_ACTIONS = [
+  { label: 'Nueva factura', path: '/ventas/nuevo/factura', icon: FileText },
+  { label: 'Nuevo cliente', path: '/clientes', icon: Users },
+  { label: 'Nuevo articulo', path: '/almacen', icon: Package },
+  { label: 'Nuevo presupuesto', path: '/ventas/nuevo/presupuesto', icon: FileBarChart },
+  { label: 'Nuevo pedido', path: '/ventas/nuevo/pedido', icon: ShoppingCart },
+];
 
 // ============================================
 // AppLayout
@@ -189,8 +293,15 @@ export function AppLayout() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResponse | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [globalResults, setGlobalResults] = useState<GlobalSearchResponse | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Empresa selector state
+  const [empresaActiva, setEmpresaActiva] = useState<any>(null);
+  const [empresas, setEmpresas] = useState<any[]>([]);
+  const [empresaOpen, setEmpresaOpen] = useState(false);
+  const empresaRef = useRef<HTMLDivElement>(null);
 
   // ---- Sidebar auto-expand ----
   useEffect(() => {
@@ -200,6 +311,23 @@ export function AppLayout() {
       }
     });
   }, [location.pathname]);
+
+  // ---- Fetch empresas ----
+  useEffect(() => {
+    api.get('/empresas/activa').then(r => setEmpresaActiva(r.data)).catch(() => {});
+    api.get('/empresas/mis-empresas').then(r => setEmpresas(r.data)).catch(() => {});
+  }, []);
+
+  // ---- Close empresa dropdown on outside click ----
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (empresaRef.current && !empresaRef.current.contains(e.target as Node)) {
+        setEmpresaOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, []);
 
   const toggleExpand = (label: string) => {
     setExpandedItems(prev =>
@@ -231,6 +359,32 @@ export function AppLayout() {
       return next;
     });
   }, [fetchNotificaciones]);
+
+  // Track recent pages
+  useEffect(() => {
+    const pathMap: Record<string, string> = {
+      '/dashboard': 'Dashboard',
+      '/clientes': 'Clientes',
+      '/almacen': 'Almacen',
+      '/ventas/facturas': 'Facturas',
+      '/ventas/presupuestos': 'Presupuestos',
+      '/ventas/pedidos': 'Pedidos',
+      '/compras': 'Compras',
+      '/contabilidad': 'Contabilidad',
+      '/proyectos': 'Proyectos',
+      '/tpv': 'TPV',
+      '/crm': 'CRM',
+      '/rrhh': 'RRHH',
+    };
+    const label = pathMap[location.pathname];
+    if (label) {
+      try {
+        const recent = JSON.parse(localStorage.getItem('nexo_recent') || '[]') as { label: string; path: string }[];
+        const updated = [{ label, path: location.pathname }, ...recent.filter(r => r.path !== location.pathname)].slice(0, 10);
+        localStorage.setItem('nexo_recent', JSON.stringify(updated));
+      } catch {}
+    }
+  }, [location.pathname]);
 
   // Close notification panel on click outside
   useEffect(() => {
@@ -278,6 +432,7 @@ export function AppLayout() {
     } else {
       setSearchQuery('');
       setSearchResults(null);
+      setGlobalResults(null);
     }
   }, [searchOpen]);
 
@@ -294,10 +449,15 @@ export function AppLayout() {
     setSearchLoading(true);
     debounceRef.current = setTimeout(async () => {
       try {
-        const { data } = await api.get(`/notificaciones/busqueda?q=${encodeURIComponent(searchQuery)}`);
-        setSearchResults(data);
+        const [legacy, global] = await Promise.allSettled([
+          api.get(`/notificaciones/busqueda?q=${encodeURIComponent(searchQuery)}`),
+          api.get(`/busqueda?q=${encodeURIComponent(searchQuery)}`),
+        ]);
+        if (legacy.status === 'fulfilled') setSearchResults(legacy.value.data);
+        if (global.status === 'fulfilled') setGlobalResults(global.value.data);
+        else setGlobalResults(null);
       } catch (err) {
-        console.error('Error en búsqueda:', err);
+        console.error('Error en busqueda:', err);
       } finally {
         setSearchLoading(false);
       }
@@ -309,6 +469,13 @@ export function AppLayout() {
   }, [searchQuery]);
 
   const handleSearchNavigate = (link: string) => {
+    if (searchQuery.length >= 2) {
+      try {
+        const history = JSON.parse(localStorage.getItem('searchHistory') || '[]') as string[];
+        const updated = [searchQuery, ...history.filter(h => h !== searchQuery)].slice(0, 10);
+        localStorage.setItem('searchHistory', JSON.stringify(updated));
+      } catch {}
+    }
     navigate(link);
     setSearchOpen(false);
   };
@@ -322,10 +489,32 @@ export function AppLayout() {
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+
+      // Escape closes modals/panels
+      if (e.key === 'Escape') {
+        if (searchOpen) { setSearchOpen(false); e.preventDefault(); return; }
+        if (notifOpen) { setNotifOpen(false); e.preventDefault(); return; }
+        if (showShortcuts) { setShowShortcuts(false); e.preventDefault(); return; }
+        return;
+      }
+
+      // Ctrl+N: new document based on current page
+      if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
+        e.preventDefault();
+        const path = location.pathname;
+        if (path.includes('/ventas/facturas')) navigate('/ventas/nuevo/factura');
+        else if (path.includes('/ventas/presupuestos')) navigate('/ventas/nuevo/presupuesto');
+        else if (path.includes('/ventas/pedidos')) navigate('/ventas/nuevo/pedido');
+        else if (path.includes('/ventas/albaranes')) navigate('/ventas/nuevo/albaran');
+        else if (path.includes('/compras')) navigate('/compras/nuevo/pedido');
+        else navigate('/ventas/nuevo/factura');
+        return;
+      }
+
       if (!e.altKey) return;
       const map: Record<string, string> = {
         d: '/dashboard', c: '/clientes', v: '/ventas/presupuestos', a: '/almacen',
-        f: '/facturas', p: '/compras/pedidos', i: '/informes', t: '/tpv',
+        f: '/ventas/facturas', p: '/compras/pedidos', i: '/informes', t: '/tpv',
         r: '/crm', h: '/rrhh', s: '/config',
       };
       const path = map[e.key.toLowerCase()];
@@ -334,28 +523,27 @@ export function AppLayout() {
     };
     document.addEventListener('keydown', handleShortcut);
     return () => document.removeEventListener('keydown', handleShortcut);
-  }, [navigate]);
+  }, [navigate, searchOpen, notifOpen, showShortcuts]);
 
   // ---- SidebarContent ----
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
-      <div className="flex items-center gap-3 px-4 py-5 border-b border-slate-700/50">
-        <div className="w-8 h-8 rounded-lg bg-blue-500 flex items-center justify-center shrink-0">
-          <Building2 size={18} className="text-white" />
-        </div>
-        {sidebarOpen && (
-          <div>
-            <p className="text-sm font-bold text-white leading-none">ERP Web</p>
-            <p className="text-xs text-slate-400 mt-0.5">Sistema de Gestión</p>
-          </div>
+      <div className="flex items-center gap-3 px-4 py-5 border-b border-slate-200 dark:border-slate-700/50">
+        {sidebarOpen ? (
+          <>
+            <img src="/logo-full.svg" alt="NEXO" className="h-10 hidden dark:block" />
+            <img src="/logo-full-dark.svg" alt="NEXO" className="h-10 block dark:hidden" />
+          </>
+        ) : (
+          <img src="/logo.svg" alt="NEXO" className="w-8 h-8 shrink-0" />
         )}
       </div>
 
       <nav className="flex-1 py-3 px-2 overflow-y-auto">
         {/* Favoritos */}
         {sidebarOpen && favoritos.length > 0 && (
-          <div className="mb-2 pb-2 border-b border-slate-700/30">
-            <p className="px-3 py-1 text-xs font-semibold text-slate-600 uppercase tracking-wider">Favoritos</p>
+          <div className="mb-2 pb-2 border-b border-slate-200 dark:border-slate-700">
+            <p className="px-3 py-1 text-xs font-semibold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Favoritos</p>
             {favoritos.map(fav => {
               const item = NAV_ITEMS.find(n => n.path === fav);
               if (!item) return null;
@@ -363,7 +551,7 @@ export function AppLayout() {
                 <NavLink key={fav} to={fav}
                   className={({ isActive }) => clsx(
                     'flex items-center gap-3 px-3 py-1.5 rounded-lg mb-0.5 text-sm transition-all',
-                    isActive ? 'bg-yellow-500/10 text-yellow-400' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                    isActive ? 'bg-yellow-500/10 text-yellow-400' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white'
                   )}
                   onClick={() => setMobileOpen(false)}
                 >
@@ -384,7 +572,7 @@ export function AppLayout() {
                     'flex-1 flex items-center gap-3 px-3 py-2 rounded-lg mb-0.5 text-sm transition-all',
                     isActive
                       ? 'bg-blue-600 text-white'
-                      : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white'
                   )}
                   onClick={() => setMobileOpen(false)}
                 >
@@ -393,7 +581,7 @@ export function AppLayout() {
                 </NavLink>
                 {sidebarOpen && (
                   <button onClick={() => toggleFav(item.path!)} className="p-1 opacity-0 group-hover:opacity-100 transition-opacity" title="Favorito">
-                    <Star size={12} className={isFav(item.path!) ? 'text-yellow-400 fill-yellow-400' : 'text-slate-600'} />
+                    <Star size={12} className={isFav(item.path!) ? 'text-yellow-400 fill-yellow-400' : 'text-slate-300 dark:text-slate-600'} />
                   </button>
                 )}
               </div>
@@ -404,8 +592,8 @@ export function AppLayout() {
                   className={clsx(
                     'w-full flex items-center gap-3 px-3 py-2 rounded-lg mb-0.5 text-sm transition-all',
                     item.children?.some(c => location.pathname.startsWith(c.path.split('?')[0]))
-                      ? 'text-white bg-slate-800'
-                      : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                      ? 'text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 font-semibold'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white'
                   )}
                 >
                   <item.icon size={17} className="shrink-0" />
@@ -413,14 +601,14 @@ export function AppLayout() {
                     <>
                       <span className="flex-1 font-medium text-left">{item.label}</span>
                       {expandedItems.includes(item.label)
-                        ? <ChevronDown size={14} className="text-slate-500" />
-                        : <ChevronRight size={14} className="text-slate-500" />
+                        ? <ChevronDown size={14} className="text-slate-400 dark:text-slate-400" />
+                        : <ChevronRight size={14} className="text-slate-400 dark:text-slate-400" />
                       }
                     </>
                   )}
                 </button>
                 {sidebarOpen && expandedItems.includes(item.label) && (
-                  <div className="ml-3 pl-3 border-l border-slate-700/50 mb-1 mt-0.5">
+                  <div className="ml-3 pl-3 border-l border-slate-200 dark:border-slate-700 mb-1 mt-0.5">
                     {item.children!.map(child => {
                       const [childPath, childQuery] = child.path.split('?');
                       const childActive = childQuery
@@ -433,12 +621,12 @@ export function AppLayout() {
                           className={clsx(
                             'flex items-center gap-2 px-3 py-1.5 rounded-lg mb-0.5 text-sm transition-all',
                             childActive
-                              ? 'text-blue-400 bg-blue-500/10 font-medium'
-                              : 'text-slate-500 hover:text-slate-200 hover:bg-slate-800'
+                              ? 'text-blue-600 dark:text-white bg-blue-50 dark:bg-blue-500/15 font-medium'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700'
                           )}
                           onClick={() => setMobileOpen(false)}
                         >
-                          <span className="w-1 h-1 rounded-full bg-current opacity-60 shrink-0" />
+                          <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', childActive ? 'bg-blue-500 dark:bg-blue-400' : 'bg-slate-300 dark:bg-slate-400')} />
                           {child.label}
                         </NavLink>
                       );
@@ -451,7 +639,7 @@ export function AppLayout() {
         ))}
       </nav>
 
-      <div className="border-t border-slate-700/50 p-3">
+      <div className="border-t border-slate-200 dark:border-slate-700/50 p-3">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white text-xs font-bold shrink-0">
             {user?.nombre?.[0]?.toUpperCase()}
@@ -459,12 +647,12 @@ export function AppLayout() {
           {sidebarOpen && (
             <>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-white truncate">{user?.nombre}</p>
-                <p className="text-xs text-slate-500 truncate">{user?.rol}</p>
+                <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{user?.nombre}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{user?.rol}</p>
               </div>
               <button onClick={logout}
-                className="p-1.5 text-slate-500 hover:text-red-400 rounded transition-colors"
-                title="Cerrar sesión">
+                className="p-1.5 text-slate-400 dark:text-slate-400 hover:text-red-400 rounded transition-colors"
+                title="Cerrar sesion">
                 <LogOut size={16} />
               </button>
             </>
@@ -476,10 +664,10 @@ export function AppLayout() {
 
   // ---- Render ----
   return (
-    <div className="flex h-screen bg-slate-950 overflow-hidden">
+    <div className="flex h-screen bg-slate-100 dark:bg-slate-950 overflow-hidden">
       {/* Desktop sidebar */}
       <aside className={clsx(
-        'hidden lg:flex flex-col bg-slate-900 border-r border-slate-800 transition-all duration-300 shrink-0',
+        'hidden lg:flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-all duration-300 shrink-0',
         sidebarOpen ? 'w-56' : 'w-14'
       )}>
         <SidebarContent />
@@ -489,7 +677,7 @@ export function AppLayout() {
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div className="fixed inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
-          <aside className="relative w-56 bg-slate-900 flex flex-col z-10">
+          <aside className="relative w-56 bg-white dark:bg-slate-900 flex flex-col z-10">
             <SidebarContent />
           </aside>
         </div>
@@ -497,16 +685,54 @@ export function AppLayout() {
 
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Header */}
-        <header className="h-13 bg-slate-900 border-b border-slate-800 flex items-center justify-between px-4 shrink-0" style={{height: '52px'}}>
+        <header className="h-13 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 shrink-0" style={{height: '52px'}}>
           <div className="flex items-center gap-3">
             <button
               onClick={() => { setSidebarOpen(p => !p); setMobileOpen(p => !p); }}
-              className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors">
+              className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
               <Menu size={17} />
             </button>
+            {/* Empresa selector */}
+            {empresaActiva && (
+              <div className="relative" ref={empresaRef}>
+                <button onClick={() => setEmpresaOpen(!empresaOpen)}
+                  className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg text-sm transition-colors">
+                  <div className="w-6 h-6 rounded bg-blue-500/20 flex items-center justify-center">
+                    <span className="text-xs font-bold text-blue-400">{empresaActiva.nombre?.[0]}</span>
+                  </div>
+                  <span className="text-slate-700 dark:text-slate-300 max-w-[120px] truncate">{empresaActiva.nombre}</span>
+                  <ChevronDown size={14} className="text-slate-500" />
+                </button>
+                {empresaOpen && (
+                  <div className="absolute top-full left-0 mt-1 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50 py-1">
+                    {empresas.map((e: any) => (
+                      <button key={e.id} onClick={() => {
+                        api.put(`/empresas/${e.id}/seleccionar`).then(() => window.location.reload());
+                        setEmpresaOpen(false);
+                      }}
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-sm">
+                        <div className="w-7 h-7 rounded bg-blue-500/10 flex items-center justify-center shrink-0">
+                          <span className="text-xs font-bold text-blue-400">{e.nombre[0]}</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-slate-900 dark:text-white truncate">{e.nombre}</p>
+                          <p className="text-xs text-slate-500">{e.rol}</p>
+                        </div>
+                        {e.esActiva && <Check size={14} className="text-green-400 shrink-0" />}
+                      </button>
+                    ))}
+                    <button onClick={() => { navigate('/config/empresas'); setEmpresaOpen(false); }}
+                      className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm text-blue-400 border-t border-slate-200 dark:border-slate-700 flex items-center gap-2">
+                      <Plus size={14} /> Nueva empresa
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Search bar - opens search modal on click */}
             <div
-              className="hidden md:flex items-center gap-2 bg-slate-800 rounded-lg px-3 py-2 w-60 cursor-pointer"
+              className="hidden md:flex items-center gap-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-transparent rounded-lg px-3 py-2 w-60 cursor-pointer"
               onClick={() => setSearchOpen(true)}
             >
               <Search size={14} className="text-slate-500" />
@@ -519,21 +745,21 @@ export function AppLayout() {
             <div className="relative" ref={ejercicioRef}>
               <button onClick={() => setEjercicioOpen(p => !p)}
                 className={clsx('flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border',
-                  esSoloLectura ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white hover:border-slate-600')}>
+                  esSoloLectura ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-600')}>
                 <Calendar size={14} />
                 <span>{ejercicioActivo}</span>
                 <ChevronDown size={12} />
               </button>
               {ejercicioOpen && (
-                <div className="absolute right-0 top-full mt-1 w-56 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 overflow-hidden">
-                  <div className="px-3 py-2 border-b border-slate-700/50">
+                <div className="absolute right-0 top-full mt-1 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-50 overflow-hidden">
+                  <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-700/50">
                     <span className="text-xs font-semibold text-slate-500 uppercase">Ejercicio fiscal</span>
                   </div>
                   <div className="max-h-60 overflow-y-auto py-1">
                     {ejercicios.map(ej => (
                       <button key={ej.anio} onClick={() => { setEjercicio(ej.anio); setEjercicioOpen(false); }}
                         className={clsx('w-full text-left px-3 py-2 flex items-center justify-between text-sm transition-colors',
-                          ej.anio === ejercicioActivo ? 'bg-blue-600/20 text-blue-400' : 'text-slate-300 hover:bg-slate-800')}>
+                          ej.anio === ejercicioActivo ? 'bg-blue-600/20 text-blue-400' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800')}>
                         <span className="font-medium">{ej.anio}</span>
                         <span className={clsx('text-[10px] px-2 py-0.5 rounded-full font-medium',
                           ej.estado === 'ABIERTO' ? 'bg-green-500/20 text-green-400' :
@@ -549,18 +775,18 @@ export function AppLayout() {
               )}
             </div>
             {/* Theme toggle */}
-            <button onClick={toggleTheme} className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors" title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}>
+            <button onClick={toggleTheme} className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}>
               {theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}
             </button>
             {/* Keyboard shortcuts */}
-            <button onClick={() => setShowShortcuts(true)} className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors" title="Atajos de teclado">
+            <button onClick={() => setShowShortcuts(true)} className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" title="Atajos de teclado">
               <Keyboard size={17}/>
             </button>
             {/* Bell / Notifications button */}
             <div className="relative" ref={notifRef}>
               <button
                 onClick={toggleNotifPanel}
-                className="relative p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
+                className="relative p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
               >
                 <Bell size={17} />
                 {alertCount > 0 && (
@@ -572,9 +798,9 @@ export function AppLayout() {
 
               {/* Notification dropdown panel */}
               {notifOpen && (
-                <div className="absolute right-0 top-full mt-2 w-96 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 overflow-hidden">
+                <div className="absolute right-0 top-full mt-2 w-96 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-50 overflow-hidden">
                   {/* Header */}
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700/50 bg-slate-800/50">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-700/50 bg-slate-50 dark:bg-slate-800/50">
                     <div className="flex items-center gap-2">
                       <Bell size={15} className="text-slate-400" />
                       <span className="text-sm font-semibold text-white">Notificaciones</span>
@@ -644,10 +870,13 @@ export function AppLayout() {
         )}
 
         {/* Main content */}
-        <main className="flex-1 overflow-y-auto bg-slate-950 p-6">
+        <main className="flex-1 overflow-y-auto bg-slate-100 dark:bg-slate-950 p-6">
           <Outlet />
         </main>
       </div>
+
+      {/* AI Assistant */}
+      <AIAssistantDrawer />
 
       {/* ============================================
           Global Search Modal (Ctrl+K)
@@ -670,8 +899,17 @@ export function AppLayout() {
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Escape') setSearchOpen(false); }}
-                placeholder="Buscar clientes, artículos, facturas, proveedores..."
+                onKeyDown={e => {
+                  if (e.key === 'Escape') setSearchOpen(false);
+                  if (e.key === 'Enter' && searchResults && searchResults.total > 0) {
+                    const categories = ['clientes', 'articulos', 'facturas', 'proveedores', 'presupuestos', 'empleados'] as const;
+                    for (const cat of categories) {
+                      const items = searchResults[cat];
+                      if (items?.length > 0) { handleSearchNavigate(items[0].link); break; }
+                    }
+                  }
+                }}
+                placeholder="Buscar clientes, articulos, facturas, proveedores..."
                 className="flex-1 bg-transparent text-sm text-slate-200 placeholder-slate-600 outline-none"
                 autoComplete="off"
               />
@@ -685,12 +923,58 @@ export function AppLayout() {
 
             {/* Results */}
             <div className="max-h-[60vh] overflow-y-auto">
-              {/* Empty state */}
+              {/* Empty state with quick actions */}
               {searchQuery.length < 2 && (
-                <div className="flex flex-col items-center py-12 text-slate-500">
-                  <Search size={28} className="mb-3 opacity-40" />
-                  <span className="text-sm">Escribe para buscar...</span>
-                  <span className="text-xs text-slate-600 mt-1">Mínimo 2 caracteres</span>
+                <div className="py-3">
+                  <div className="px-4 py-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">Acciones rapidas</div>
+                  {QUICK_ACTIONS.filter(a => !searchQuery || a.label.toLowerCase().includes(searchQuery.toLowerCase())).map(a => {
+                    const Icon = a.icon;
+                    return (
+                      <button key={a.path} onClick={() => handleSearchNavigate(a.path)}
+                        className="w-full text-left px-4 py-2.5 hover:bg-slate-800 transition-colors flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
+                          <Icon size={14} className="text-blue-400" />
+                        </div>
+                        <span className="text-sm text-slate-300">{a.label}</span>
+                      </button>
+                    );
+                  })}
+                  {(() => {
+                    try {
+                      const history = JSON.parse(localStorage.getItem('searchHistory') || '[]') as string[];
+                      if (history.length === 0) return null;
+                      return (
+                        <>
+                          <div className="px-4 py-2 mt-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">Busquedas recientes</div>
+                          {history.slice(0, 5).map((h, i) => (
+                            <button key={i} onClick={() => setSearchQuery(h)}
+                              className="w-full text-left px-4 py-2 hover:bg-slate-800 transition-colors flex items-center gap-3 text-sm text-slate-400">
+                              <Clock size={14} className="text-slate-600" />
+                              {h}
+                            </button>
+                          ))}
+                        </>
+                      );
+                    } catch { return null; }
+                  })()}
+                  {(() => {
+                    try {
+                      const recent = JSON.parse(localStorage.getItem('nexo_recent') || '[]') as { label: string; path: string }[];
+                      if (recent.length === 0) return null;
+                      return (
+                        <>
+                          <div className="px-4 py-2 mt-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">Visitados recientemente</div>
+                          {recent.slice(0, 5).map((r, i) => (
+                            <button key={i} onClick={() => handleSearchNavigate(r.path)}
+                              className="w-full text-left px-4 py-2 hover:bg-slate-800 transition-colors flex items-center gap-3 text-sm text-slate-400">
+                              <Clock size={14} className="text-slate-600" />
+                              {r.label}
+                            </button>
+                          ))}
+                        </>
+                      );
+                    } catch { return null; }
+                  })()}
                 </div>
               )}
 
@@ -705,7 +989,7 @@ export function AppLayout() {
               {/* Results by category */}
               {searchResults && searchResults.total > 0 && (
                 <div className="py-2">
-                  {(['clientes', 'articulos', 'facturas', 'proveedores'] as const).map(category => {
+                  {(['clientes', 'articulos', 'facturas', 'presupuestos', 'proveedores', 'empleados'] as const).map(category => {
                     const items = searchResults[category];
                     if (!items || items.length === 0) return null;
                     const config = CATEGORY_CONFIG[category];
@@ -746,6 +1030,13 @@ export function AppLayout() {
                                   </>
                                 )}
                                 {category === 'proveedores' && 'Proveedor'}
+                                {category === 'presupuestos' && (
+                                  <>
+                                    {item.clienteNombre}
+                                    {item.total !== undefined && ` - ${item.total.toFixed(2)}\u20AC`}
+                                  </>
+                                )}
+                                {category === 'empleados' && item.nif && `NIF: ${item.nif}`}
                               </p>
                             </div>
                             <ChevronRight size={14} className="text-slate-600 shrink-0" />
@@ -754,6 +1045,62 @@ export function AppLayout() {
                       </div>
                     );
                   })}
+                </div>
+              )}
+
+              {/* Global search results */}
+              {globalResults && globalResults.resultados.length > 0 && (
+                <div className="py-2 border-t border-slate-700/50">
+                  <div className="px-4 py-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">Resultados globales</div>
+                  {(() => {
+                    const grouped: Record<string, GlobalSearchResult[]> = {};
+                    globalResults.resultados.forEach(r => {
+                      if (!grouped[r.tipo]) grouped[r.tipo] = [];
+                      grouped[r.tipo].push(r);
+                    });
+                    return Object.entries(grouped).map(([tipo, items]) => {
+                      const style = SEARCH_CATEGORY_STYLE[tipo] || { bg: 'bg-slate-500/15', text: 'text-slate-400', label: tipo };
+                      const emoji = SEARCH_CATEGORY_EMOJI[tipo] || '';
+                      return (
+                        <div key={tipo} className="mb-1">
+                          <div className="flex items-center gap-2 px-4 py-1.5">
+                            <span className="text-xs">{emoji}</span>
+                            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{style.label}</span>
+                            <span className="text-xs text-slate-600">({items.length})</span>
+                          </div>
+                          {items.map(item => (
+                            <button key={`g-${item.tipo}-${item.id}`} onClick={() => handleSearchNavigate(item.url)}
+                              className="w-full text-left px-4 py-2.5 hover:bg-slate-800 transition-colors flex items-center gap-3">
+                              <div className={`w-8 h-8 rounded-lg ${style.bg} flex items-center justify-center shrink-0`}>
+                                <span className="text-sm">{emoji}</span>
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm text-slate-300 truncate">{item.titulo}</p>
+                                <p className="text-xs text-slate-500 truncate">{item.subtitulo}</p>
+                              </div>
+                              <ChevronRight size={14} className="text-slate-600 shrink-0" />
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              )}
+
+              {/* Smart actions */}
+              {globalResults && globalResults.acciones.length > 0 && searchQuery.length >= 2 && (
+                <div className="py-2 border-t border-slate-700/50">
+                  <div className="px-4 py-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">Acciones sugeridas</div>
+                  {globalResults.acciones.map((a, i) => (
+                    <button key={i} onClick={() => handleSearchNavigate(a.url)}
+                      className="w-full text-left px-4 py-2 hover:bg-slate-800 transition-colors flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
+                        <Zap size={14} className="text-blue-400" />
+                      </div>
+                      <span className="text-sm text-slate-400">{a.label}</span>
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
@@ -799,15 +1146,18 @@ export function AppLayout() {
             <div className="p-4 space-y-3 max-h-[60vh] overflow-y-auto">
               {[
                 { section: 'General', shortcuts: [
-                  { keys: 'Ctrl + K', desc: 'Búsqueda global' },
+                  { keys: 'Ctrl + K', desc: 'Busqueda global' },
+                  { keys: 'Ctrl + N', desc: 'Nuevo documento (contextual)' },
+                  { keys: 'Escape', desc: 'Cerrar panel/modal' },
+                  { keys: 'Enter', desc: 'Ir al primer resultado (buscador)' },
                   { keys: 'Alt + ?', desc: 'Mostrar atajos' },
                 ]},
-                { section: 'Navegación', shortcuts: [
+                { section: 'Navegacion', shortcuts: [
                   { keys: 'Alt + D', desc: 'Dashboard' },
                   { keys: 'Alt + C', desc: 'Clientes' },
                   { keys: 'Alt + V', desc: 'Ventas' },
                   { keys: 'Alt + A', desc: 'Almacén' },
-                  { keys: 'Alt + F', desc: 'Facturación' },
+                  { keys: 'Alt + F', desc: 'Facturas Venta' },
                   { keys: 'Alt + P', desc: 'Compras' },
                   { keys: 'Alt + I', desc: 'Informes' },
                   { keys: 'Alt + T', desc: 'TPV' },

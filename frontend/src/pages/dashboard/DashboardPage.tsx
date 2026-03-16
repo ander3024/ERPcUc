@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
+  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer,
 } from 'recharts';
 import {
@@ -10,24 +10,25 @@ import {
   AlertTriangle, Clock, CheckCircle, ArrowRight,
   FileText, Truck, ShoppingCart, CalendarX,
   Settings2, Eye, EyeOff, GripVertical, X, Download,
-  Plus,
+  Plus, LayoutGrid,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { formatCurrency } from '../../utils/format';
 import { useExport } from '../../hooks/useExport';
+import { getRecentItems, type RecentItem } from '../../hooks/useRecentlyVisited';
 import clsx from 'clsx';
 
 // ── Config key ─────────────────────────────────────────────────────────
 const DASH_CONFIG_KEY = 'erp-dashboard-config';
 
-type WidgetId = 'kpis' | 'chart' | 'topClientes' | 'ultimasFacturas' | 'facturasVencidas' | 'stockBajo' | 'entregas' | 'vencimientosProximos' | 'topArticulos' | 'accesosRapidos';
+type WidgetId = 'kpis' | 'chart' | 'topClientes' | 'ultimasFacturas' | 'facturasVencidas' | 'stockBajo' | 'entregas' | 'vencimientosProximos' | 'topArticulos' | 'accesosRapidos' | 'cashFlow30d' | 'magento';
 
 interface DashConfig {
   order: WidgetId[];
   hidden: WidgetId[];
 }
 
-const DEFAULT_ORDER: WidgetId[] = ['kpis', 'accesosRapidos', 'chart', 'topClientes', 'ultimasFacturas', 'facturasVencidas', 'vencimientosProximos', 'topArticulos', 'stockBajo', 'entregas'];
+const DEFAULT_ORDER: WidgetId[] = ['kpis', 'accesosRapidos', 'chart', 'topClientes', 'ultimasFacturas', 'facturasVencidas', 'vencimientosProximos', 'topArticulos', 'stockBajo', 'entregas', 'cashFlow30d', 'magento'];
 
 const WIDGET_LABELS: Record<WidgetId, string> = {
   kpis: 'KPIs principales',
@@ -40,12 +41,22 @@ const WIDGET_LABELS: Record<WidgetId, string> = {
   vencimientosProximos: 'Vencimientos próximos',
   topArticulos: 'Top 5 Artículos',
   accesosRapidos: 'Accesos rápidos',
+  cashFlow30d: 'Cash Flow 30d',
+  magento: 'Magento',
 };
 
 function loadConfig(): DashConfig {
   try {
     const raw = localStorage.getItem(DASH_CONFIG_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw) as DashConfig;
+      // Ensure any new widgets from DEFAULT_ORDER are included
+      const missing = DEFAULT_ORDER.filter(id => !parsed.order.includes(id));
+      if (missing.length > 0) {
+        parsed.order = [...parsed.order, ...missing];
+      }
+      return parsed;
+    }
   } catch {}
   return { order: [...DEFAULT_ORDER], hidden: [] };
 }
@@ -167,6 +178,7 @@ function formatFecha(fecha: string): string {
 export default function DashboardPage() {
   const [config, setConfig] = useState<DashConfig>(loadConfig);
   const [configOpen, setConfigOpen] = useState(false);
+  const [editMode, setEditMode] = useState(false);
   const [dragItem, setDragItem] = useState<WidgetId | null>(null);
   const { exportCSV, exportPDF, buildTable } = useExport();
   const navigate = useNavigate();
@@ -237,6 +249,40 @@ export default function DashboardPage() {
   const { data: topArticulos } = useQuery({
     queryKey: ['dashboard', 'top-articulos'],
     queryFn: () => api.get('/dashboard/top-articulos').then(r => r.data),
+  });
+
+  const { data: cashFlowData } = useQuery({
+    queryKey: ['dashboard', 'cashflow-30d'],
+    queryFn: () => api.get('/tesoreria/').then(r => {
+      const d = r.data;
+      // Build weekly bars from available data
+      const items = Array.isArray(d) ? d : d?.movimientos || d?.data || [];
+      const now = Date.now();
+      const weeks: { semana: string; cobros: number; pagos: number }[] = [];
+      for (let w = 0; w < 4; w++) {
+        const from = now + w * 7 * 86400000;
+        const to = from + 7 * 86400000;
+        const label = `S${w + 1}`;
+        let cobros = 0, pagos = 0;
+        items.forEach((m: any) => {
+          const t = new Date(m.fecha || m.fechaVencimiento || '').getTime();
+          if (t >= from && t < to) {
+            const imp = Math.abs(m.importe || m.monto || 0);
+            if ((m.tipo === 'COBRO' || m.tipo === 'ingreso') || m.importe > 0) cobros += imp;
+            else pagos += imp;
+          }
+        });
+        weeks.push({ semana: label, cobros, pagos });
+      }
+      const balance = (d?.balanceProyectado ?? d?.balanceNeto ?? d?.balance ?? 0);
+      return { weeks, balance };
+    }),
+  });
+
+  const { data: magentoStats } = useQuery({
+    queryKey: ['dashboard', 'magento-stats'],
+    queryFn: () => api.get('/magento/stats').then(r => r.data).catch(() => null),
+    staleTime: 120000,
   });
 
   const totalAlertas = (alertas?.stockBajo?.length || 0) +
@@ -315,22 +361,51 @@ export default function DashboardPage() {
         </div>
       </div>
     ),
-    accesosRapidos: () => (
-      <div className="flex gap-3 flex-wrap">
-        <button onClick={() => navigate('/ventas/nuevo/factura')} className="flex items-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-500 text-white rounded-lg transition-colors text-sm font-medium">
-          <Plus size={16} /> Nueva factura
-        </button>
-        <button onClick={() => navigate('/clientes')} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors text-sm font-medium">
-          <Users size={16} /> Nuevo cliente
-        </button>
-        <button onClick={() => navigate('/almacen')} className="flex items-center gap-2 px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition-colors text-sm font-medium">
-          <Package size={16} /> Nuevo artículo
-        </button>
-        <button onClick={() => navigate('/ventas/cobros')} className="flex items-center gap-2 px-4 py-2.5 bg-orange-600 hover:bg-orange-500 text-white rounded-lg transition-colors text-sm font-medium">
-          <Euro size={16} /> Registrar cobro
-        </button>
-      </div>
-    ),
+    accesosRapidos: () => {
+      const recentItems = getRecentItems();
+      const tipoIcon: Record<string, string> = { factura: 'text-indigo-400', presupuesto: 'text-blue-400', pedido: 'text-emerald-400', albaran: 'text-cyan-400', cliente: 'text-violet-400' };
+      const tipoBg: Record<string, string> = { factura: 'bg-indigo-500/10', presupuesto: 'bg-blue-500/10', pedido: 'bg-emerald-500/10', albaran: 'bg-cyan-500/10', cliente: 'bg-violet-500/10' };
+      return (
+        <div className="space-y-4">
+          <div className="flex gap-3 flex-wrap">
+            <button onClick={() => navigate('/ventas/nuevo/factura')} className="flex items-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-500 text-white rounded-lg transition-colors text-sm font-medium">
+              <Plus size={16} /> Nueva factura
+            </button>
+            <button onClick={() => navigate('/clientes')} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors text-sm font-medium">
+              <Users size={16} /> Nuevo cliente
+            </button>
+            <button onClick={() => navigate('/almacen')} className="flex items-center gap-2 px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition-colors text-sm font-medium">
+              <Package size={16} /> Nuevo artículo
+            </button>
+            <button onClick={() => navigate('/ventas/cobros')} className="flex items-center gap-2 px-4 py-2.5 bg-orange-600 hover:bg-orange-500 text-white rounded-lg transition-colors text-sm font-medium">
+              <Euro size={16} /> Registrar cobro
+            </button>
+          </div>
+          {recentItems.length > 0 && (
+            <div>
+              <div className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-2">Visitados recientemente</div>
+              <div className="flex gap-2 flex-wrap">
+                {recentItems.map((item: RecentItem) => (
+                  <button key={item.id + item.tipo} onClick={() => navigate(item.link)}
+                    className="flex items-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors text-sm group">
+                    <FileText size={14} className={tipoIcon[item.tipo] || 'text-slate-400'} />
+                    <div className="text-left">
+                      <div className="text-white text-xs font-medium group-hover:text-blue-300 transition-colors">{item.titulo}</div>
+                      {item.subtitulo && <div className="text-slate-500 text-[10px]">{item.subtitulo}</div>}
+                    </div>
+                    {item.estado && (
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tipoBg[item.tipo] || 'bg-slate-700'} ${tipoIcon[item.tipo] || 'text-slate-400'}`}>
+                        {item.estado}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    },
     chart: () => (
       <SectionCard title="Evolucion de Ventas"
         badge={<span className="text-xs text-slate-500 bg-slate-800 px-2 py-1 rounded">{new Date().getFullYear()}</span>}>
@@ -447,8 +522,8 @@ export default function DashboardPage() {
             <tbody className="divide-y divide-slate-800">
               {(vencimientosProximos || []).map((v: any, i: number) => (
                 <tr key={v.id || i} className="hover:bg-slate-800/50 cursor-pointer transition-colors" onClick={() => navigate('/ventas/facturas')}>
-                  <td className="py-2 text-slate-300 truncate max-w-[150px]">{v.clienteNombre || v.cliente?.nombre || '-'}</td>
-                  <td className="py-2 text-slate-400">{v.numeroCompleto || v.factura || '-'}</td>
+                  <td className="py-2 text-slate-300 truncate max-w-[150px]">{v.factura?.cliente?.nombre || '-'}</td>
+                  <td className="py-2 text-slate-400">{v.factura?.numeroCompleto || '-'}</td>
                   <td className="py-2 text-right text-slate-200 font-medium">{formatCurrency(v.importe || 0)}</td>
                   <td className="py-2 text-slate-400">{v.fechaVencimiento ? formatFecha(v.fechaVencimiento) : '-'}</td>
                   <td className="py-2"><EstadoBadge estado={v.estado || 'PENDIENTE'} /></td>
@@ -537,6 +612,63 @@ export default function DashboardPage() {
         </SectionCard>
       ) : null
     ),
+    cashFlow30d: () => {
+      const weeks = cashFlowData?.weeks || [];
+      const balance = cashFlowData?.balance ?? 0;
+      return (
+        <SectionCard title="Cash Flow 30d"
+          badge={<span className={clsx('text-xs font-medium px-2 py-1 rounded-full', balance >= 0 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400')}>
+            Balance: {formatCurrency(balance)}
+          </span>}>
+          <ResponsiveContainer width="100%" height={160}>
+            <BarChart data={weeks} barGap={2}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+              <XAxis dataKey="semana" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
+              <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '8px' }}
+                labelStyle={{ color: '#f8fafc', fontWeight: 600 }}
+                formatter={(v: any, name: string) => [formatCurrency(v), name === 'cobros' ? 'Cobros' : 'Pagos']} />
+              <Bar dataKey="cobros" fill="#22c55e" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="pagos" fill="#ef4444" radius={[3, 3, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+          <div className="flex items-center justify-center gap-6 mt-2">
+            <div className="flex items-center gap-1.5 text-xs text-slate-400"><div className="w-2.5 h-2.5 rounded-sm bg-green-500" /> Cobros</div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-400"><div className="w-2.5 h-2.5 rounded-sm bg-red-500" /> Pagos</div>
+          </div>
+        </SectionCard>
+      );
+    },
+    magento: () => {
+      if (!magentoStats || magentoStats.conexiones === 0) return null;
+      const syncAgo = magentoStats.ultimaSync
+        ? (() => { const m = Math.floor((Date.now() - new Date(magentoStats.ultimaSync).getTime()) / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h`; })()
+        : 'Nunca';
+      return (
+        <SectionCard title="Magento" badge={<span className="text-xs font-medium px-2 py-1 rounded-full bg-orange-500/20 text-orange-400">M2</span>}>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="text-center">
+              <div className="text-xl font-bold text-white">{magentoStats.pedidosHoy}</div>
+              <div className="text-[11px] text-slate-400">Pedidos hoy</div>
+            </div>
+            <div className="text-center">
+              <div className={clsx('text-xl font-bold', magentoStats.pedidosPendientes > 0 ? 'text-red-400' : 'text-green-400')}>
+                {magentoStats.pedidosPendientes}
+              </div>
+              <div className="text-[11px] text-slate-400">Pendientes</div>
+            </div>
+            <div className="text-center">
+              <div className="text-xl font-bold text-slate-300">{syncAgo}</div>
+              <div className="text-[11px] text-slate-400">Ultima sync</div>
+            </div>
+          </div>
+          <button onClick={() => { navigate('/integraciones/magento'); }}
+            className="w-full mt-3 py-1.5 text-xs text-orange-400 hover:text-orange-300 bg-orange-500/10 hover:bg-orange-500/20 rounded-lg transition-colors">
+            Ver Magento
+          </button>
+        </SectionCard>
+      );
+    },
   };
 
   // Layout: group widgets into rows based on order
@@ -547,7 +679,7 @@ export default function DashboardPage() {
     let i = 0;
     while (i < visibleOrder.length) {
       const id = visibleOrder[i];
-      if (id === 'kpis' || id === 'entregas' || id === 'accesosRapidos') {
+      if (id === 'kpis' || id === 'entregas' || id === 'accesosRapidos' || id === 'cashFlow30d') {
         layoutGroups.push({ ids: [id] });
         i++;
       } else if (id === 'chart') {
@@ -571,18 +703,36 @@ export default function DashboardPage() {
       }
     }
 
+    const wrapWidget = (id: WidgetId, content: React.ReactNode) => {
+      if (!editMode) return content;
+      return (
+        <div className="relative group/edit">
+          {content}
+          <div className="absolute inset-0 bg-slate-950/40 rounded-xl opacity-0 group-hover/edit:opacity-100 transition-opacity pointer-events-none" />
+          <button onClick={(e) => { e.stopPropagation(); toggleWidget(id); }}
+            className="absolute top-2 right-2 p-1.5 bg-red-600 hover:bg-red-500 text-white rounded-lg shadow-lg transition-all z-10 opacity-0 group-hover/edit:opacity-100"
+            title={`Ocultar ${WIDGET_LABELS[id]}`}>
+            <X size={14} />
+          </button>
+          <div className="absolute top-2 left-2 px-2 py-1 bg-slate-800/90 text-[10px] text-slate-400 rounded opacity-0 group-hover/edit:opacity-100 transition-opacity z-10">
+            {WIDGET_LABELS[id]}
+          </div>
+        </div>
+      );
+    };
+
     return layoutGroups.map((group, gi) => {
       if (group.ids.length === 1) {
         const content = widgets[group.ids[0]]();
         if (!content) return null;
-        return <div key={gi}>{content}</div>;
+        return <div key={gi}>{wrapWidget(group.ids[0], content)}</div>;
       }
       return (
         <div key={gi} className={group.cols}>
           {group.ids.map(id => {
             const content = widgets[id]();
             if (!content) return null;
-            return <div key={id} className={id === 'chart' ? 'xl:col-span-2' : ''}>{content}</div>;
+            return <div key={id} className={id === 'chart' ? 'xl:col-span-2' : ''}>{wrapWidget(id, content)}</div>;
           })}
         </div>
       );
@@ -613,14 +763,55 @@ export default function DashboardPage() {
             title="Exportar PDF">
             <Download size={13} /> PDF
           </button>
+          {/* Edit mode toggle */}
+          <button onClick={() => setEditMode(!editMode)}
+            className={clsx(
+              'flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg transition-colors',
+              editMode ? 'bg-blue-600 text-white' : 'text-slate-400 bg-slate-800 hover:bg-slate-700'
+            )}
+            title="Personalizar dashboard">
+            <LayoutGrid size={13} /> Personalizar
+          </button>
           {/* Config button */}
           <button onClick={() => setConfigOpen(true)}
             className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
-            title="Personalizar dashboard">
+            title="Configurar widgets">
             <Settings2 size={17} />
           </button>
         </div>
       </div>
+
+      {/* Edit mode banner */}
+      {editMode && (
+        <div className="bg-blue-600/10 border border-blue-500/30 rounded-xl p-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <LayoutGrid size={18} className="text-blue-400" />
+            <div>
+              <p className="text-sm font-medium text-white">Modo personalizacion</p>
+              <p className="text-xs text-slate-400">Haz clic en la X de cada widget para ocultarlo. Usa el panel de configuracion para reordenar.</p>
+            </div>
+          </div>
+          <button onClick={() => setEditMode(false)}
+            className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-500 transition-colors font-medium">
+            Listo
+          </button>
+        </div>
+      )}
+
+      {/* Hidden widgets panel in edit mode */}
+      {editMode && config.hidden.length > 0 && (
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p className="text-xs text-slate-500 mb-2 font-medium uppercase tracking-wide">Widgets ocultos (clic para mostrar)</p>
+          <div className="flex gap-2 flex-wrap">
+            {config.hidden.map(id => (
+              <button key={id} onClick={() => toggleWidget(id)}
+                className="flex items-center gap-1.5 px-3 py-2 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400 hover:text-white rounded-lg transition-colors">
+                <Plus size={12} /> {WIDGET_LABELS[id]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Widgets in configured order */}
       {renderWidgets()}

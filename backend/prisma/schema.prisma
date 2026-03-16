@@ -14,6 +14,24 @@ datasource db {
 }
 
 // ============================================
+// MONEDAS
+// ============================================
+
+model Moneda {
+  id          String  @id @default(cuid())
+  codigo      String  @unique
+  nombre      String
+  simbolo     String
+  tasaCambio  Float   @default(1)  // vs EUR
+  activa      Boolean @default(true)
+
+  facturas      Factura[]
+  presupuestos  Presupuesto[]
+
+  @@map("monedas")
+}
+
+// ============================================
 // AUTH & USUARIOS
 // ============================================
 
@@ -28,6 +46,8 @@ model Usuario {
   rol           RolUsuario @default(EMPLEADO)
   activo        Boolean   @default(true)
   ultimoAcceso  DateTime?
+  twoFactorSecret   String?
+  twoFactorEnabled  Boolean   @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -41,6 +61,7 @@ model Usuario {
   empleado      Empleado?
   inventarios     InventarioRegularizacion[]
   importaciones   ImportacionMasiva[]
+  empresas        EmpresaUsuario[]
 
   @@map("usuarios")
 }
@@ -48,10 +69,10 @@ model Usuario {
 enum RolUsuario {
   SUPERADMIN
   ADMIN
-  CONTABLE
   COMERCIAL
-  ALMACENERO
-  CAJERO
+  ALMACEN
+  CONTABLE
+  RRHH
   EMPLEADO
 }
 
@@ -157,6 +178,8 @@ model Cliente {
   tarifaId         String?
   agente           String?   // legacy text field
   observaciones    String?
+  // Portal cliente
+  portalToken      String?   @unique
   // Estado
   activo           Boolean   @default(true)
   fechaBaja        DateTime?
@@ -177,6 +200,11 @@ model Cliente {
   oportunidades    Oportunidad[]
   actividadesCRM   ActividadCRM[]
   facturasRecurrentes FacturaRecurrente[]
+  proyectos        Proyecto[]
+  emailsEnviados   EmailEnviado[]
+  recordatorios    RecordatorioCRM[]
+  contratos        Contrato[]
+  mensajesWhatsApp MensajeWhatsApp[]
 
   @@map("clientes")
 }
@@ -323,6 +351,10 @@ model Articulo {
   tarifa           TarifaArticulo[]
   tarifaLineas     TarifaLinea[]
   lineasRecurrente LineaRecurrente[]
+  bom              ListaMateriales?
+  componenteEn     ComponenteBOM[] @relation("ComponenteArticulo")
+  ordenesFabricacion OrdenFabricacion[]
+  magentoSourceItems MagentoSourceItem[]
 
   @@map("articulos")
 }
@@ -448,6 +480,7 @@ model Agente {
   pedidos     PedidoVenta[]
   presupuestos Presupuesto[]
   oportunidades Oportunidad[]
+  comisionesAgente ComisionAgente[]
 
   @@map("agentes")
 }
@@ -511,6 +544,15 @@ model Presupuesto {
   formaPagoId     String?
   observaciones   String?
   notasInternas   String?
+  // Moneda
+  monedaId        String?
+  monedaCodigo    String    @default("EUR")
+  tasaCambio      Float     @default(1)
+  // Firma digital
+  firmaToken      String?   @unique
+  firmaNombre     String?
+  firmaFecha      DateTime?
+  firmaIP         String?
   // Denormalizado para histórico
   nombreCliente   String?
   cifNif          String?
@@ -522,6 +564,7 @@ model Presupuesto {
   lineas          LineaPresupuesto[]
   pedidos         PedidoVenta[]
   formaPago       FormaPago? @relation(fields: [formaPagoId], references: [id])
+  moneda          Moneda?    @relation(fields: [monedaId], references: [id])
   ejercicioId     Int?
   ejercicioFiscal EjercicioFiscal? @relation(fields: [ejercicioId], references: [id])
 
@@ -710,6 +753,10 @@ model Factura {
   importeRetencion Float    @default(0)
   total           Float     @default(0)
   totalPagado     Float     @default(0)
+  // Moneda
+  monedaId        String?
+  monedaCodigo    String    @default("EUR")
+  tasaCambio      Float     @default(1)
   // Condiciones
   formaPagoId     String?
   observaciones   String?
@@ -740,6 +787,7 @@ model Factura {
   cliente         Cliente       @relation(fields: [clienteId], references: [id])
   creador         Usuario       @relation("FacturaCreador", fields: [creadorId], references: [id])
   agente          Agente?       @relation(fields: [agenteId], references: [id])
+  moneda          Moneda?       @relation(fields: [monedaId], references: [id])
   lineas          LineaFactura[]
   cobros          Cobro[]
   vencimientos    Vencimiento[]
@@ -1213,6 +1261,8 @@ model Empleado {
   ausencias       Ausencia[]
   nominas         Nomina[]
   fichajes        Fichaje[]
+  gastos          GastoEmpleado[] @relation("GastoEmpleado")
+  gastosAprobados GastoEmpleado[] @relation("GastoAprobador")
 
   @@map("empleados")
 }
@@ -1231,6 +1281,41 @@ model PuestoTrabajo {
   empleados   Empleado[]
 
   @@map("puestos_trabajo")
+}
+
+model GastoEmpleado {
+  id            String       @id @default(cuid())
+  empleadoId    String
+  concepto      String
+  importe       Float
+  fecha         DateTime     @default(now())
+  categoria     CategoriaGasto @default(OTRO)
+  estado        EstadoGasto  @default(PENDIENTE)
+  adjunto       String?
+  notas         String?
+  aprobadoPorId String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  empleado      Empleado     @relation("GastoEmpleado", fields: [empleadoId], references: [id])
+  aprobadoPor   Empleado?    @relation("GastoAprobador", fields: [aprobadoPorId], references: [id])
+
+  @@map("gastos_empleados")
+}
+
+enum CategoriaGasto {
+  DIETA
+  TRANSPORTE
+  ALOJAMIENTO
+  MATERIAL
+  OTRO
+}
+
+enum EstadoGasto {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+  PAGADO
 }
 
 model Ausencia {
@@ -1615,11 +1700,13 @@ enum Periodicidad {
 }
 
 model SerieFactura {
-  id      String  @id @default(cuid())
-  nombre  String
-  prefijo String
-  contador Int    @default(0)
-  activa  Boolean @default(true)
+  id         String  @id @default(cuid())
+  nombre     String
+  prefijo    String
+  contador   Int     @default(0)
+  tipo       String  @default("FACTURA") // FACTURA, ALBARAN, PEDIDO, PRESUPUESTO
+  porDefecto Boolean @default(false)
+  activa     Boolean @default(true)
 
   facturasRecurrentes FacturaRecurrente[]
 
@@ -1684,4 +1771,517 @@ model RecordatorioCobro {
   createdAt         DateTime    @default(now())
 
   @@map("recordatorios_cobro")
+}
+
+// ============================================
+// COMISIONES AGENTES
+// ============================================
+
+model ComisionAgente {
+  id          String   @id @default(cuid())
+  agenteId    String
+  agente      Agente   @relation(fields: [agenteId], references: [id])
+  mes         Int
+  anio        Int
+  baseCalculo Float    @default(0)
+  porcentaje  Float    @default(0)
+  importe     Float    @default(0)
+  estado      String   @default("PENDIENTE")
+  createdAt   DateTime @default(now())
+
+  @@map("comisiones_agente")
+}
+
+// ============================================
+// PROYECTOS
+// ============================================
+
+model Proyecto {
+  id           String        @id @default(cuid())
+  nombre       String
+  descripcion  String?
+  clienteId    String?
+  cliente      Cliente?      @relation(fields: [clienteId], references: [id])
+  estado       String        @default("ACTIVO")
+  fechaInicio  DateTime      @default(now())
+  fechaFin     DateTime?
+  presupuesto  Float         @default(0)
+  tareas       TareaProyecto[]
+  horas        HoraProyecto[]
+  createdAt    DateTime      @default(now())
+
+  @@map("proyectos")
+}
+
+model TareaProyecto {
+  id          String    @id @default(cuid())
+  proyectoId  String
+  proyecto    Proyecto  @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  titulo      String
+  descripcion String?
+  estado      String    @default("TODO")
+  asignadoId  String?
+  fechaFin    DateTime?
+  orden       Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@map("tareas_proyecto")
+}
+
+model HoraProyecto {
+  id          String    @id @default(cuid())
+  proyectoId  String
+  proyecto    Proyecto  @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  empleadoId  String?
+  fecha       DateTime  @default(now())
+  horas       Float
+  descripcion String?
+  facturable  Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+
+  @@map("horas_proyecto")
+}
+
+// ============================================
+// REGLAS DE NEGOCIO / AUTOMATIZACIONES
+// ============================================
+
+model ReglaNegocio {
+  id          String   @id @default(cuid())
+  nombre      String
+  activa      Boolean  @default(true)
+  evento      String
+  condicion   Json
+  accion      Json
+  ultimaEjec  DateTime?
+  createdAt   DateTime @default(now())
+
+  @@map("reglas_negocio")
+}
+
+// ============================================
+// NOTIFICACIONES PERSISTENTES
+// ============================================
+
+model Notificacion {
+  id        String   @id @default(cuid())
+  usuarioId String
+  tipo      String
+  titulo    String
+  mensaje   String
+  leida     Boolean  @default(false)
+  enlace    String?
+  createdAt DateTime @default(now())
+
+  @@map("notificaciones")
+}
+
+// ============================================
+// API KEYS
+// ============================================
+
+model ApiKey {
+  id          String   @id @default(cuid())
+  nombre      String
+  key         String   @unique
+  activa      Boolean  @default(true)
+  permisos    Json     @default("[]")
+  ultimoUso   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@map("api_keys")
+}
+
+// ============================================
+// FABRICACION / MRP
+// ============================================
+
+model ListaMateriales {
+  id           String          @id @default(cuid())
+  articuloId   String          @unique
+  articulo     Articulo        @relation(fields: [articuloId], references: [id])
+  componentes  ComponenteBOM[]
+  activa       Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+
+  @@map("listas_materiales")
+}
+
+model ComponenteBOM {
+  id              String          @id @default(cuid())
+  bomId           String
+  bom             ListaMateriales @relation(fields: [bomId], references: [id], onDelete: Cascade)
+  componenteId    String
+  componente      Articulo        @relation("ComponenteArticulo", fields: [componenteId], references: [id])
+  cantidad        Float
+  unidad          String          @default("ud")
+
+  @@map("componentes_bom")
+}
+
+model OrdenFabricacion {
+  id           String    @id @default(cuid())
+  articuloId   String
+  articulo     Articulo  @relation(fields: [articuloId], references: [id])
+  cantidad     Float
+  estado       String    @default("PLANIFICADA")
+  fechaInicio  DateTime  @default(now())
+  fechaFin     DateTime?
+  notas        String?
+  createdAt    DateTime  @default(now())
+
+  @@map("ordenes_fabricacion")
+}
+
+model EmailEnviado {
+  id         String   @id @default(cuid())
+  clienteId  String?
+  cliente    Cliente? @relation(fields: [clienteId], references: [id])
+  para       String
+  asunto     String
+  cuerpo     String
+  fecha      DateTime @default(now())
+  leido      Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@map("emails_enviados")
+}
+
+// ============================================
+// INFORMES PERSONALIZADOS (BI)
+// ============================================
+
+model InformePersonalizado {
+  id          String   @id @default(cuid())
+  nombre      String
+  descripcion String?
+  config      Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("informes_personalizados")
+}
+
+// ============================================
+// MULTI-EMPRESA (MULTI-TENANT)
+// ============================================
+
+model Empresa {
+  id           String    @id @default(cuid())
+  nombre       String
+  nif          String    @unique
+  email        String?
+  telefono     String?
+  direccion    String?
+  logo         String?
+  activa       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  usuarios     EmpresaUsuario[]
+
+  @@map("empresas")
+}
+
+model EmpresaUsuario {
+  id         String   @id @default(cuid())
+  empresaId  String
+  empresa    Empresa  @relation(fields: [empresaId], references: [id])
+  usuarioId  String
+  usuario    Usuario  @relation(fields: [usuarioId], references: [id])
+  rol        String   @default("admin")
+  activo     Boolean  @default(true)
+
+  @@unique([empresaId, usuarioId])
+  @@map("empresa_usuarios")
+}
+
+// ============================================
+// CALENDARIO
+// ============================================
+
+model EventoCalendario {
+  id           String    @id @default(cuid())
+  titulo       String
+  descripcion  String?
+  inicio       DateTime
+  fin          DateTime?
+  todoElDia    Boolean   @default(false)
+  tipo         String    @default("reunion")
+  color        String?
+  url          String?
+  referenciaId String?
+  googleEventId String?
+  createdAt    DateTime  @default(now())
+
+  @@map("eventos_calendario")
+}
+
+// ============================================
+// MAGENTO 2 INTEGRATION + MSI
+// ============================================
+
+model MagentoConexion {
+  id                     String   @id @default(cuid())
+  nombre                 String
+  url                    String
+  storeCode              String   @default("default")
+  adminToken             String
+  usarOAuth              Boolean  @default(false)
+  oauthConsumerKey       String?
+  oauthConsumerSecret    String?
+  oauthAccessToken       String?
+  oauthAccessTokenSecret String?
+  activa                 Boolean  @default(true)
+  tienesMSI              Boolean  @default(true)
+  ultimaSync             DateTime?
+  syncPedidos            Boolean  @default(true)
+  syncStock              Boolean  @default(true)
+  syncProductos          Boolean  @default(false)
+  syncClientes           Boolean  @default(true)
+  intervalMinutos        Int      @default(30)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  pedidos                MagentoPedido[]
+  sourceItems            MagentoSourceItem[]
+
+  @@map("magento_conexiones")
+}
+
+model MagentoPedido {
+  id             String          @id @default(cuid())
+  conexionId     String
+  conexion       MagentoConexion @relation(fields: [conexionId], references: [id])
+  magentoOrderId Int
+  incrementId    String
+  estado         String
+  estadoNexo     String          @default("pendiente")
+  clienteEmail   String
+  clienteNombre  String
+  totalImporte   Float
+  moneda         String          @default("EUR")
+  fechaPedido    DateTime
+  datosCompletos Json
+  pedidoNexoId   String?
+  clienteNexoId  String?
+  lineas         MagentoPedidoLinea[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([conexionId, magentoOrderId])
+  @@map("magento_pedidos")
+}
+
+model MagentoPedidoLinea {
+  id             String        @id @default(cuid())
+  pedidoId       String
+  pedido         MagentoPedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  sku            String
+  nombre         String
+  cantidad       Float
+  precioUnitario Float
+  precioTotal    Float
+  tipo           String        @default("simple")
+  opciones       Json?
+  sourceCode     String?
+  createdAt      DateTime      @default(now())
+
+  @@map("magento_pedido_lineas")
+}
+
+model MagentoSourceItem {
+  id         String          @id @default(cuid())
+  conexionId String
+  conexion   MagentoConexion @relation(fields: [conexionId], references: [id])
+  sku        String
+  sourceCode String
+  sourceName String?
+  quantity   Float
+  status     Int             @default(1)
+  ultimaSync DateTime        @default(now())
+  articuloId String?
+  articulo   Articulo?       @relation(fields: [articuloId], references: [id])
+
+  @@unique([conexionId, sku, sourceCode])
+  @@map("magento_source_items")
+}
+
+// ============================================
+// ECOMMERCE UNIFICADO (WooCommerce, Shopify, PrestaShop)
+// ============================================
+
+model IntegracionEcommerce {
+  id            String   @id @default(cuid())
+  plataforma    String
+  nombre        String
+  url           String
+  apiKey        String
+  apiSecret     String?
+  activa        Boolean  @default(true)
+  ultimaSync    DateTime?
+  syncPedidos   Boolean  @default(true)
+  syncStock     Boolean  @default(true)
+  config        Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  pedidos       PedidoEcommerce[]
+
+  @@map("integraciones_ecommerce")
+}
+
+model PedidoEcommerce {
+  id              String               @id @default(cuid())
+  integracionId   String
+  integracion     IntegracionEcommerce @relation(fields: [integracionId], references: [id])
+  pedidoExternoId String
+  plataforma      String
+  estado          String
+  clienteEmail    String?
+  clienteNombre   String?
+  totalImporte    Float                @default(0)
+  datos           Json
+  sincronizado    Boolean              @default(false)
+  pedidoNexoId    String?
+  createdAt       DateTime             @default(now())
+
+  @@unique([integracionId, pedidoExternoId])
+  @@map("pedidos_ecommerce")
+}
+
+// ============================================
+// GESTOR DOCUMENTAL
+// ============================================
+
+model Documento {
+  id             String   @id @default(cuid())
+  nombre         String
+  nombreOriginal String
+  tipo           String
+  tamano         Int
+  ruta           String
+  entidadTipo    String
+  entidadId      String
+  descripcion    String?
+  etiquetas      String[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("documentos")
+}
+
+// ============================================
+// RECORDATORIOS CRM
+// ============================================
+
+model RecordatorioCRM {
+  id            String   @id @default(cuid())
+  titulo        String
+  descripcion   String?
+  fechaVence    DateTime
+  completado    Boolean  @default(false)
+  prioridad     String   @default("media")
+  tipo          String   @default("llamada")
+  clienteId     String?
+  cliente       Cliente? @relation(fields: [clienteId], references: [id])
+  presupuestoId String?
+  asignadoAId   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("recordatorios_crm")
+}
+
+// ============================================
+// CONTROL HORARIO - FICHAJE DIGITAL
+// ============================================
+
+model FichajeDigital {
+  id        String   @id @default(cuid())
+  usuarioId String
+  tipo      String
+  timestamp DateTime @default(now())
+  latitud   Float?
+  longitud  Float?
+  notas     String?
+  createdAt DateTime @default(now())
+
+  @@map("fichajes_digitales")
+}
+
+model AusenciaVacaciones {
+  id             String   @id @default(cuid())
+  usuarioId      String
+  tipo           String
+  fechaInicio    DateTime
+  fechaFin       DateTime
+  diasLaborables Int
+  estado         String   @default("pendiente")
+  notas          String?
+  aprobadoPor    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("ausencias_vacaciones")
+}
+
+// ============================================
+// CONTRATOS Y SUSCRIPCIONES
+// ============================================
+
+model Contrato {
+  id              String   @id @default(cuid())
+  numero          String   @unique
+  clienteId       String
+  cliente         Cliente  @relation(fields: [clienteId], references: [id])
+  nombre          String
+  descripcion     String?
+  estado          String   @default("activo")
+  periodicidad    String
+  importeBase     Float
+  iva             Int      @default(21)
+  total           Float
+  fechaInicio     DateTime
+  fechaFin        DateTime?
+  proximaFactura  DateTime
+  ultimaFactura   DateTime?
+  diasAntelacion  Int      @default(7)
+  autoFacturar    Boolean  @default(true)
+  facturas        FacturaContrato[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("contratos")
+}
+
+model FacturaContrato {
+  id              String   @id @default(cuid())
+  contratoId      String
+  contrato        Contrato @relation(fields: [contratoId], references: [id])
+  facturaId       String?
+  periodo         String
+  estado          String   @default("pendiente")
+  fechaGeneracion DateTime?
+  createdAt       DateTime @default(now())
+
+  @@map("facturas_contrato")
+}
+
+// ============================================
+// WHATSAPP BUSINESS
+// ============================================
+
+model MensajeWhatsApp {
+  id          String   @id @default(cuid())
+  clienteId   String?
+  cliente     Cliente? @relation(fields: [clienteId], references: [id])
+  telefono    String
+  tipo        String
+  contenido   String
+  mediaUrl    String?
+  estado      String   @default("enviado")
+  waMessageId String?
+  entidadTipo String?
+  entidadId   String?
+  createdAt   DateTime @default(now())
+
+  @@map("mensajes_whatsapp")
 }

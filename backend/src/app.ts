@@ -11,7 +11,7 @@ import { prisma } from './config/database';
 import { redis } from './config/redis';
 import { initSocket } from './config/socket';
 import { errorHandler } from './middleware/errorHandler';
-import { authMiddleware } from './middleware/auth';
+import { authMiddleware, requireRol } from './middleware/auth';
 
 import informesRouter from './modules/informes/informes.router';
 import authRouter from './modules/auth/auth.router';
@@ -34,6 +34,35 @@ import integracionesRouter from './modules/integraciones/integraciones.router';
 import ejerciciosRouter from './modules/ejercicios/ejercicios.router';
 import recurrentesRouter from './modules/ventas/recurrentes.router';
 import recordatoriosRouter from './modules/ventas/recordatorios.router';
+import twoFactorRouter from './modules/auth/twoFactor.router';
+import portalRouter, { generarTokenPortal, generarFirmaToken } from './modules/portal/portal.router';
+import tesoreriaRouter from './modules/tesoreria/tesoreria.router';
+import comisionesRouter from './modules/comisiones/comisiones.router';
+import bancoRouter from './modules/banco/banco.router';
+import automatizacionesRouter from './modules/automatizaciones/automatizaciones.router';
+import proyectosRouter from './modules/proyectos/proyectos.router';
+import lotesRouter from './modules/almacen/lotes.router';
+import fabricacionRouter from './modules/fabricacion/fabricacion.router';
+import empresaRouter from './routers/empresaRouter';
+import busquedaRouter from './routers/busquedaRouter';
+import ocrRouter from './routers/ocrRouter';
+import autopilotRouter from './routers/autopilotRouter';
+import emailRouter from './routers/emailRouter';
+import importacionRouter from './routers/importacionRouter';
+import biRouter from './routers/biRouter';
+import calendarioRouter from './routers/calendarioRouter';
+import { ejecutarTodasLasMisiones } from './services/autopilotService';
+import magentoRouter, { magentoWebhookHandler } from './routers/magentoRouter';
+import ecommerceRouter, { ecommerceWebhookHandler } from './routers/ecommerceRouter';
+import documentosRouter from './routers/documentosRouter';
+import recordatoriosCRMRouter from './routers/recordatoriosCRMRouter';
+import fichajeRouter from './routers/fichajeRouter';
+import contratosRouter from './routers/contratosRouter';
+import dashboardKpiRouter from './routers/dashboardKpiRouter';
+import mapaRouter from './routers/mapaRouter';
+import whatsappRouter, { whatsappWebhookHandler } from './routers/whatsappRouter';
+import cron from 'node-cron';
+import { MagentoSyncService } from './services/magentoSyncService';
 
 const app = express();
 const httpServer = createServer(app);
@@ -58,22 +87,35 @@ app.use('/uploads', express.static('uploads'));
 // RUTAS PUBLICAS
 app.get('/health', (_, res) => res.json({ status: 'ok', version: '2.0.0' }));
 app.use('/auth', authRouter);
+app.use('/auth/2fa', twoFactorRouter);
+app.use('/portal', portalRouter);
+// Webhook Magento - sin auth (es llamado desde Magento)
+app.post('/magento/webhook/:conexionId', magentoWebhookHandler);
+app.post('/ecommerce/webhook/:plataforma/:integracionId', ecommerceWebhookHandler);
+// WhatsApp webhook - sin auth
+app.get('/whatsapp/webhook/:dummy', whatsappWebhookHandler);
+app.post('/whatsapp/webhook/:dummy', whatsappWebhookHandler);
 
 // RUTAS PROTEGIDAS
+const ALL_ROLES = ['SUPERADMIN', 'ADMIN', 'COMERCIAL', 'ALMACEN', 'CONTABLE', 'RRHH', 'EMPLEADO'];
 app.use('/dashboard', authMiddleware, dashboardRouter);
-app.use('/clientes', authMiddleware, clientesRouter);
-app.use('/articulos', authMiddleware, articulosRouter);
-app.use('/almacen', authMiddleware, almacenRouter);
-app.use('/ventas/recurrentes', authMiddleware, recurrentesRouter);
-app.use('/ventas/recordatorios', authMiddleware, recordatoriosRouter);
-app.use('/ventas', authMiddleware, ventasRouter);
+app.use('/empresas', authMiddleware, empresaRouter);
+app.use('/busqueda', authMiddleware, busquedaRouter);
+app.use('/clientes', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL', 'CONTABLE'), clientesRouter);
+app.post('/clientes/:id/portal-token', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), generarTokenPortal);
+app.use('/articulos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN', 'COMERCIAL'), articulosRouter);
+app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), almacenRouter);
+app.post('/ventas/presupuestos/:id/generar-firma', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), generarFirmaToken);
+app.use('/ventas/recurrentes', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), recurrentesRouter);
+app.use('/ventas/recordatorios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), recordatoriosRouter);
+app.use('/ventas', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), ventasRouter);
 app.use('/facturas', authMiddleware, facturasRouter);
 app.use('/informes', authMiddleware, informesRouter);
 app.use('/notificaciones', authMiddleware, notificacionesRouter);
-app.use('/compras', authMiddleware, comprasRouter);
-app.use('/contabilidad', authMiddleware, contabilidadRouter);
+app.use('/compras', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), comprasRouter);
+app.use('/contabilidad', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), contabilidadRouter);
 app.use('/tpv', authMiddleware, tpvRouter);
-app.use('/rrhh', authMiddleware, rrhhRouter);
+app.use('/rrhh', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'RRHH'), rrhhRouter);
 // Para /config/documentos/preview, inyectar token de query string en header Authorization
 app.use('/config/documentos/preview', (req: any, _res, next) => {
   if (req.query.token && !req.headers.authorization) {
@@ -81,12 +123,34 @@ app.use('/config/documentos/preview', (req: any, _res, next) => {
   }
   next();
 });
-app.use('/config', authMiddleware, configRouter);
-app.use('/usuarios', authMiddleware, usuariosRouter);
-app.use('/verifactu', authMiddleware, verifactuRouter);
-app.use('/crm', authMiddleware, crmRouter);
-app.use('/integraciones', authMiddleware, integracionesRouter);
-app.use('/ejercicios', authMiddleware, ejerciciosRouter);
+app.use('/config', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), configRouter);
+app.use('/usuarios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), usuariosRouter);
+app.use('/verifactu', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), verifactuRouter);
+app.use('/crm', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), crmRouter);
+app.use('/integraciones', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), integracionesRouter);
+app.use('/ejercicios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), ejerciciosRouter);
+app.use('/tesoreria', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), tesoreriaRouter);
+app.use('/comisiones', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), comisionesRouter);
+app.use('/banco', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), bancoRouter);
+app.use('/automatizaciones', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), automatizacionesRouter);
+app.use('/proyectos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), proyectosRouter);
+app.use('/lotes', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), lotesRouter);
+app.use('/fabricacion', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), fabricacionRouter);
+app.use('/ocr', authMiddleware, ocrRouter);
+app.use('/autopilot', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), autopilotRouter);
+app.use('/email', authMiddleware, emailRouter);
+app.use('/importacion', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), importacionRouter);
+app.use('/bi', authMiddleware, biRouter);
+app.use('/calendario', authMiddleware, calendarioRouter);
+app.use('/magento', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), magentoRouter);
+app.use('/ecommerce', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), ecommerceRouter);
+app.use('/documentos', authMiddleware, documentosRouter);
+app.use('/recordatorios-crm', authMiddleware, recordatoriosCRMRouter);
+app.use('/fichaje', authMiddleware, fichajeRouter);
+app.use('/contratos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), contratosRouter);
+app.use('/dashboard-kpi', authMiddleware, dashboardKpiRouter);
+app.use('/mapa', authMiddleware, mapaRouter);
+app.use('/whatsapp', authMiddleware, whatsappRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {
@@ -117,3 +181,121 @@ process.on('SIGTERM', async () => {
 });
 
 bootstrap();
+
+// Autopilot: ejecutar cada 24 horas
+setTimeout(() => {
+  ejecutarTodasLasMisiones().catch(err => logger.error('Autopilot error:', err));
+}, 30000);
+setInterval(() => {
+  ejecutarTodasLasMisiones().catch(err => logger.error('Autopilot error:', err));
+}, 24 * 60 * 60 * 1000);
+
+// Magento Cron: sync cada 15 minutos
+setTimeout(() => {
+  cron.schedule('*/15 * * * *', async () => {
+    const magentoSync = new MagentoSyncService();
+    logger.info('[Magento Cron] Iniciando sincronizacion automatica');
+    try {
+      const conexionesPedidos = await prisma.magentoConexion.findMany({
+        where: { activa: true, syncPedidos: true }
+      });
+      for (const con of conexionesPedidos) {
+        try {
+          const res = await magentoSync.importarPedidos(con.id, { soloNuevos: true });
+          logger.info(`[Magento Cron] Pedidos ${con.nombre}: ${res.importados} importados, ${res.errores.length} errores`);
+        } catch (err: any) {
+          logger.error(`[Magento Cron] Error pedidos ${con.nombre}: ${err.message}`);
+        }
+      }
+
+      const conexionesStock = await prisma.magentoConexion.findMany({
+        where: { activa: true, syncStock: true }
+      });
+      for (const con of conexionesStock) {
+        try {
+          const res = await magentoSync.sincronizarStockHaciaMagento(con.id);
+          logger.info(`[Magento Cron] Stock ${con.nombre}: ${res.actualizados} actualizados, ${res.errores.length} errores`);
+        } catch (err: any) {
+          logger.error(`[Magento Cron] Error stock ${con.nombre}: ${err.message}`);
+        }
+      }
+      logger.info('[Magento Cron] Sincronizacion completada');
+    } catch (err: any) {
+      logger.error('[Magento Cron] Error general:', err.message);
+    }
+  });
+  logger.info('[Magento Cron] Cron de sincronizacion programado (cada 15 min)');
+}, 60000);
+
+// Recordatorios CRM: check cada hora
+setInterval(async () => {
+  try {
+    const en2h = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    const ahora = new Date();
+    const proximos = await prisma.recordatorioCRM.findMany({
+      where: { completado: false, fechaVence: { gte: ahora, lte: en2h } }
+    });
+    for (const r of proximos) {
+      if (r.asignadoAId) {
+        await prisma.notificacion.create({
+          data: { usuarioId: r.asignadoAId, tipo: 'recordatorio', titulo: 'Recordatorio proximo', mensaje: r.titulo, enlace: '/crm/recordatorios' }
+        }).catch(() => {});
+      }
+    }
+    if (proximos.length > 0) logger.info(`[Recordatorios] ${proximos.length} recordatorios proximos notificados`);
+  } catch (err: any) {
+    logger.error('[Recordatorios] Error:', err.message);
+  }
+}, 3600000);
+
+// Contratos: facturacion automatica cada 24h (ejecutar tras 30s)
+setTimeout(async () => {
+  const facturarContratos = async () => {
+    try {
+      const ahora = new Date();
+      const contratos = await prisma.contrato.findMany({
+        where: {
+          estado: 'activo',
+          autoFacturar: true,
+          proximaFactura: { lte: new Date(ahora.getTime() + 7 * 24 * 60 * 60 * 1000) }
+        },
+        include: { cliente: true }
+      });
+      for (const c of contratos) {
+        if (new Date(c.proximaFactura) > ahora) continue;
+        try {
+          const config = await prisma.configEmpresa.findFirst();
+          const contador = (config?.contadorFactura || 0) + 1;
+          const serie = config?.serieFactura || 'F';
+          const year = ahora.getFullYear();
+          const numeroCompleto = `${serie}/${year}/${String(contador).padStart(4, '0')}`;
+          const adminU = await prisma.usuario.findFirst({ where: { rol: 'SUPERADMIN', activo: true } });
+          await prisma.factura.create({
+            data: {
+              serie, numero: contador, numeroCompleto, clienteId: c.clienteId, creadorId: adminU?.id || '', fecha: ahora,
+              baseImponible: c.importeBase, totalIva: c.importeBase * (c.iva / 100), total: c.total,
+              estado: 'EMITIDA', nombreCliente: c.cliente.nombre, cifNif: c.cliente.cifNif,
+              lineas: { create: [{ orden: 1, descripcion: `${c.nombre} - ${c.periodicidad}`, cantidad: 1, precioUnitario: c.importeBase, tipoIva: c.iva, baseLinea: c.importeBase, ivaLinea: c.importeBase * (c.iva / 100), totalLinea: c.total }] }
+            }
+          });
+          if (config) await prisma.configEmpresa.update({ where: { id: config.id }, data: { contadorFactura: contador } });
+          const periodo = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}`;
+          await prisma.facturaContrato.create({ data: { contratoId: c.id, periodo, estado: 'generada', fechaGeneracion: ahora } });
+          const prox = new Date(ahora);
+          if (c.periodicidad === 'mensual') prox.setMonth(prox.getMonth() + 1);
+          else if (c.periodicidad === 'trimestral') prox.setMonth(prox.getMonth() + 3);
+          else if (c.periodicidad === 'semestral') prox.setMonth(prox.getMonth() + 6);
+          else prox.setFullYear(prox.getFullYear() + 1);
+          await prisma.contrato.update({ where: { id: c.id }, data: { ultimaFactura: ahora, proximaFactura: prox } });
+          logger.info(`[Contratos] Factura auto generada: ${numeroCompleto} para contrato ${c.numero}`);
+        } catch (err: any) {
+          logger.error(`[Contratos] Error facturando ${c.numero}: ${err.message}`);
+        }
+      }
+    } catch (err: any) {
+      logger.error('[Contratos] Error general:', err.message);
+    }
+  };
+  facturarContratos();
+  setInterval(facturarContratos, 24 * 60 * 60 * 1000);
+}, 30000);

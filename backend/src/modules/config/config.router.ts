@@ -8,6 +8,38 @@ import { redis } from '../../config/redis';
 const router = Router();
 const prisma = new PrismaClient();
 
+// ── ONBOARDING ──────────────────────────────────────────────
+
+// GET /config/onboarding-estado
+router.get('/onboarding-estado', async (req: any, res: Response) => {
+  try {
+    const [empresa, clientes, articulos, facturas] = await Promise.all([
+      prisma.configEmpresa.findFirst().catch(() => null),
+      prisma.cliente.count(),
+      prisma.articulo.count(),
+      prisma.factura.count(),
+    ]);
+
+    const pasos = {
+      empresa: !!empresa,
+      primerCliente: clientes > 0,
+      primerArticulo: articulos > 0,
+      primeraFactura: facturas > 0,
+    };
+
+    const completados = Object.values(pasos).filter(Boolean).length;
+    const porcentaje = Math.round((completados / Object.keys(pasos).length) * 100);
+
+    res.json({
+      completado: porcentaje === 100,
+      pasos,
+      porcentaje,
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Error obteniendo estado de onboarding' });
+  }
+});
+
 // ── CONFIG EMPRESA ──────────────────────────────────────────
 
 // GET /config
@@ -163,10 +195,9 @@ const PLANTILLA_KEY_PREFIX = 'erp:plantilla:';
 
 function generarHTMLDocumento(cfg: any, tipo: string, doc: any): string {
   const tipoLabel = TIPO_LABELS[tipo] || tipo.toUpperCase();
-  const num = doc.numeroCompleto || doc.numero || '—';
+  const num = doc.numeroCompleto || doc.numero || '---';
   const lineas = doc.lineas || [];
 
-  // Empresa
   const en = cfg.nombre || 'Mi Empresa';
   const ec = cfg.cif || '';
   const ed = cfg.direccion || '';
@@ -175,12 +206,11 @@ function generarHTMLDocumento(cfg: any, tipo: string, doc: any): string {
   const et = cfg.telefono || '';
   const ee = cfg.email || '';
 
-  // Plantilla
   const logo = cfg.logo || '';
   const cp = cfg.colorPrimario || '#1e3a5f';
-  const cs = cfg.colorSecundario || '#10b981';
+  const ca = cfg.colorSecundario || '#2563eb';
   const ct = cfg.colorTexto || '#1a1a2e';
-  const fuente = cfg.fuente || 'Arial';
+  const fuente = cfg.fuente || 'Helvetica Neue';
   const textoPie = cfg.textoPie || '';
   const textoCabecera = cfg.textoCabecera || '';
   const textoLegal = cfg.textoLegal || '';
@@ -189,7 +219,6 @@ function generarHTMLDocumento(cfg: any, tipo: string, doc: any): string {
   const mostrarNotas = cfg.mostrarNotas !== false;
   const mostrarCondicionesPago = cfg.mostrarCondicionesPago !== false;
 
-  // Totals
   const base = doc.baseImponible || lineas.reduce((s: number, l: any) => s + Number(l.baseLinea || 0), 0);
   const irpf = Number(doc.totalIrpf || 0);
   const retencion = Number(doc.retencion || 0);
@@ -204,150 +233,322 @@ function generarHTMLDocumento(cfg: any, tipo: string, doc: any): string {
     ivaMap[rate].cuota += Number(l.ivaLinea || 0);
   });
   const ivaRates = Object.entries(ivaMap).sort((a, b) => Number(a[0]) - Number(b[0]));
-
   const fechaPrincipal = doc.fecha || doc.fechaEmision || doc.createdAt;
 
   const logoHtml = logo
-    ? `<img src="${logo}" style="max-height:70px;max-width:220px;object-fit:contain;display:block;margin-bottom:6px" alt="Logo" />`
-    : `<div style="font-size:20px;font-weight:800;color:${cp};margin-bottom:6px">${en}</div>`;
+    ? `<img class="company-logo" src="${logo}" alt="Logo">`
+    : '';
 
-  const lineasHtml = lineas.map((l: any) => {
-    const desc = l.descripcion || l.articulo?.nombre || '—';
+  const lineasHtml = lineas.map((l: any, idx: number) => {
+    const desc = l.descripcion || l.articulo?.nombre || '---';
     const ref = l.articulo?.referencia || l.referencia || '';
     const qty = Number(l.cantidad || 0);
     const precio = Number(l.precioUnitario || 0);
     const dto = Number(l.descuento || 0);
     const iva = l.tipoIva || 21;
     const totalL = Number(l.totalLinea || 0);
-    return `<tr>
-      <td style="padding:8px 10px;border-bottom:1px solid #f1f5f9;font-size:12px;color:${ct}"><span style="font-weight:600">${desc}</span>${ref ? '<br><span style="font-family:monospace;font-size:10px;color:#94a3b8">' + ref + '</span>' : ''}</td>
-      <td style="padding:8px 10px;border-bottom:1px solid #f1f5f9;text-align:right;font-size:12px">${qty.toLocaleString('es-ES')}</td>
-      <td style="padding:8px 10px;border-bottom:1px solid #f1f5f9;text-align:right;font-size:12px">${fmtEur(precio)}</td>
-      <td style="padding:8px 10px;border-bottom:1px solid #f1f5f9;text-align:right;font-size:12px">${dto > 0 ? dto + '%' : '—'}</td>
-      <td style="padding:8px 10px;border-bottom:1px solid #f1f5f9;text-align:right;font-size:12px">${iva}%</td>
-      <td style="padding:8px 10px;border-bottom:1px solid #f1f5f9;text-align:right;font-size:12px;font-weight:600">${fmtEur(totalL)}</td>
+    return `<tr style="${idx % 2 === 1 ? 'background:#f9fafc;' : ''}">
+      <td style="padding:8px 10px;border-bottom:1px solid #d1dbe8;vertical-align:top"><div class="line-description">${desc}</div>${ref ? '<div class="line-ref">' + ref + '</div>' : ''}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #d1dbe8;text-align:right;font-size:9pt">${ref}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #d1dbe8;text-align:right;font-size:9pt">${qty.toLocaleString('es-ES')}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #d1dbe8;text-align:right;font-size:9pt">${fmtEur(precio)}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #d1dbe8;text-align:right;font-size:9pt">${dto > 0 ? dto + '%' : '---'}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #d1dbe8;text-align:right;font-size:9pt">${iva}%</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #d1dbe8;text-align:right;font-size:9pt;font-weight:600">${fmtEur(totalL)}</td>
     </tr>`;
   }).join('');
 
   const ivaHtml = ivaRates.map(([rate, g]) =>
-    `<tr class="sub"><td style="padding:4px 14px;color:#94a3b8;font-size:12px">IVA ${rate}% s/ ${fmtEur(g.base)}</td><td style="padding:4px 14px;text-align:right;font-size:12px;color:#64748b">${fmtEur(g.cuota)}</td></tr>`
+    `<div class="totals-row"><span class="totals-label">IVA ${rate}% s/ ${fmtEur(g.base)}</span><span>${fmtEur(g.cuota)}</span></div>`
   ).join('');
 
   let extraDates = '';
   if (tipo === 'factura' && doc.fechaVencimiento) extraDates += `<br><strong>Vencimiento:</strong> ${fmtFecha(doc.fechaVencimiento)}`;
-  if (tipo === 'presupuesto' && doc.fechaValidez) extraDates += `<br><strong>Válido hasta:</strong> ${fmtFecha(doc.fechaValidez)}`;
+  if (tipo === 'presupuesto' && doc.fechaValidez) extraDates += `<br><strong>Valido hasta:</strong> ${fmtFecha(doc.fechaValidez)}`;
   if (tipo === 'pedido' && doc.fechaEntrega) extraDates += `<br><strong>Entrega:</strong> ${fmtFecha(doc.fechaEntrega)}`;
 
-  let extraFooter = '';
-  if (mostrarCondicionesPago && doc.formaPago?.nombre) {
-    extraFooter += `<div style="margin-top:12px;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;color:#334155"><strong>Forma de pago:</strong> ${doc.formaPago.nombre}</div>`;
-  }
-  if (mostrarIban && iban) {
-    extraFooter += `<div style="margin-top:8px;padding:12px 16px;background:linear-gradient(135deg,#f0fdf4,#ecfdf5);border:1px solid #bbf7d0;border-radius:8px;font-size:12px;color:#166534"><strong style="font-size:10px;text-transform:uppercase;letter-spacing:0.5px;color:#15803d">Datos bancarios</strong><br><span style="font-size:14px;font-weight:700;letter-spacing:1px;color:#065f46">${iban}</span></div>`;
-  }
-  if (tipo === 'albaran') {
-    extraFooter += `<div style="margin-top:50px;display:flex;gap:40px"><div style="flex:1;border-top:1px solid #999;padding-top:6px;text-align:center;font-size:10px;color:#999">Entregado por</div><div style="flex:1;border-top:1px solid #999;padding-top:6px;text-align:center;font-size:10px;color:#999">Recibido por (firma y sello)</div></div>`;
+  let bottomLeft = '';
+  if (mostrarNotas && doc.observaciones) {
+    bottomLeft = `<div class="info-box"><div class="info-box-label">Observaciones</div><div class="info-box-content">${doc.observaciones}</div></div>`;
+  } else {
+    bottomLeft = `<div class="info-box"><div class="info-box-label">Observaciones</div><div class="info-box-content" style="color:#94a3b8">---</div></div>`;
   }
 
-  const obsHtml = (mostrarNotas && doc.observaciones)
-    ? `<div style="margin-bottom:14px;background:#fffbeb;border-left:4px solid #f59e0b;border-radius:0 8px 8px 0;padding:12px 16px;font-size:12px;color:#78350f"><strong style="display:block;margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#92400e">Observaciones</strong>${doc.observaciones}</div>`
+  let bottomRight = '';
+  if (mostrarIban && iban) {
+    bottomRight = `<div class="info-box"><div class="info-box-label">Datos bancarios</div><div class="info-box-content"><strong>Titular:</strong> ${en}<br><span class="iban">${iban}</span></div></div>`;
+  } else if (mostrarCondicionesPago && doc.formaPago?.nombre) {
+    bottomRight = `<div class="info-box"><div class="info-box-label">Condiciones de pago</div><div class="info-box-content"><strong>Forma de pago:</strong> ${doc.formaPago.nombre}</div></div>`;
+  } else {
+    bottomRight = `<div class="info-box"><div class="info-box-label">Informacion</div><div class="info-box-content" style="color:#94a3b8">---</div></div>`;
+  }
+
+  const firmaHtml = tipo === 'albaran' ? `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;padding:0 32px;margin:30px 0 20px 0">
+      <div style="border-top:2px solid #d1dbe8;padding-top:8px;text-align:center"><div style="height:60px"></div><div style="font-size:8pt;color:#64748b">Firma y sello del emisor</div></div>
+      <div style="border-top:2px solid #d1dbe8;padding-top:8px;text-align:center"><div style="height:60px"></div><div style="font-size:8pt;color:#64748b">Firma y sello del receptor - Fecha: ___/___/______</div></div>
+    </div>` : '';
+
+  const presupuestoNote = tipo === 'presupuesto'
+    ? `<div style="padding:0 32px;margin-bottom:16px"><div style="background:#fffbeb;border-left:4px solid #f59e0b;border-radius:0 6px 6px 0;padding:10px 14px;font-size:8.5pt;color:#78350f">Este presupuesto tiene caracter orientativo y no constituye compromiso de venta hasta su aceptacion por escrito.</div></div>`
     : '';
 
+  const docId = doc.id || '';
+  const clienteNombre = doc.cliente?.nombre || doc.nombreCliente || '---';
+
   return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
-<title>${tipoLabel} ${num}</title>
+<title>${tipoLabel} ${num} - ${clienteNombre}</title>
 <style>
-  @page { size: A4; margin: 12mm 10mm; }
+  @page { size: A4; margin: 0; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: '${fuente}', system-ui, -apple-system, sans-serif; font-size: 13px; color: ${ct}; background: #fff; line-height: 1.5; }
-  .page { max-width: 800px; margin: 0 auto; padding: 40px; }
+  body { font-family: '${fuente}', 'Helvetica Neue', Arial, sans-serif; font-size: 10pt; color: ${ct}; background: white; line-height: 1.5; }
+  :root { --cp: ${cp}; --ca: ${ca}; --cl: #f0f4f8; --cb: #d1dbe8; }
+
+  .toolbar { position:fixed;top:0;right:0;left:0;background:#1e293b;color:#fff;padding:10px 24px;display:flex;align-items:center;gap:12px;z-index:1000;box-shadow:0 2px 8px rgba(0,0,0,0.3) }
+  .toolbar-title { font-weight:600;flex:1;font-size:13px }
+  .toolbar-btn { padding:7px 18px;border-radius:5px;border:none;cursor:pointer !important;font-size:13px;font-weight:600;transition:opacity 0.15s,transform 0.1s;display:inline-flex;align-items:center;gap:6px;color:#fff }
+  .toolbar-btn:hover { opacity:0.85;transform:translateY(-1px) }
+  .toolbar-btn:active { transform:translateY(0) }
+  .toolbar-btn:disabled { opacity:0.5;cursor:not-allowed !important }
+  .btn-print { background:#2563eb }
+  .btn-email { background:#16a34a }
+  .btn-download { background:#7c3aed }
+  .btn-close { background:#374151 }
+  @media print { .toolbar { display:none !important } }
+
+  .document-wrapper { padding-top:52px }
+  @media print { .document-wrapper { padding-top:0 } }
+
+  .header { display:flex;justify-content:space-between;align-items:flex-start;padding:28px 32px 20px 32px;border-bottom:3px solid var(--cp);margin-bottom:0 }
+  .header-left { flex:1 }
+  .company-logo { max-height:55px;max-width:180px;margin-bottom:10px;object-fit:contain;display:block }
+  .company-name { font-size:14pt;font-weight:700;color:var(--cp);margin-bottom:2px }
+  .company-info { font-size:8.5pt;color:#64748b;line-height:1.6 }
+  .header-right { text-align:right }
+  .doc-type { font-size:22pt;font-weight:800;color:var(--cp);letter-spacing:-0.5px;text-transform:uppercase }
+  .doc-number { font-size:12pt;color:var(--ca);font-weight:600;margin-top:2px;font-family:'Courier New',monospace }
+  .doc-meta { font-size:8.5pt;color:#64748b;margin-top:6px;line-height:1.7 }
+
+  .doc-banner { background:var(--cp);color:#fff;padding:8px 32px;display:flex;justify-content:space-between;font-size:8.5pt;margin-bottom:20px;-webkit-print-color-adjust:exact;print-color-adjust:exact }
+  .doc-banner span { opacity:0.85 }
+  .doc-banner strong { opacity:1 }
+
+  .parties-grid { display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 32px;margin-bottom:20px }
+  .party-box { border:1px solid var(--cb);border-radius:6px;padding:14px 16px;background:var(--cl) }
+  .party-box-label { font-size:7pt;text-transform:uppercase;letter-spacing:1px;color:var(--ca);font-weight:700;margin-bottom:8px }
+  .party-name { font-size:11pt;font-weight:700;color:var(--cp);margin-bottom:4px }
+  .party-info { font-size:8.5pt;color:${ct};line-height:1.6 }
+  .party-nif { font-size:8pt;color:#64748b;margin-top:4px }
+
+  .lines-section { padding:0 32px;margin-bottom:20px }
+  .lines-table { width:100%;border-collapse:collapse;font-size:9pt }
+  .lines-table thead tr { background:var(--cp);-webkit-print-color-adjust:exact;print-color-adjust:exact }
+  .lines-table thead th { padding:9px 10px;text-align:left;font-weight:600;font-size:8pt;text-transform:uppercase;letter-spacing:0.5px;color:#fff }
+  .lines-table thead th:not(:first-child) { text-align:right }
+  .line-description { font-weight:500;color:${ct} }
+  .line-ref { font-size:7.5pt;color:#64748b;font-family:monospace }
+
+  .totals-section { padding:0 32px;display:flex;justify-content:flex-end;margin-bottom:20px }
+  .totals-box { width:300px;border:1px solid var(--cb);border-radius:6px;overflow:hidden }
+  .totals-row { display:flex;justify-content:space-between;padding:7px 16px;font-size:9pt;border-bottom:1px solid var(--cb) }
+  .totals-row:last-child { border-bottom:none }
+  .totals-row.total-final { background:var(--cp);color:#fff;font-weight:700;font-size:11pt;padding:10px 16px;-webkit-print-color-adjust:exact;print-color-adjust:exact }
+  .totals-label { color:#64748b }
+  .totals-row.total-final .totals-label { color:rgba(255,255,255,0.8) }
+
+  .bottom-section { display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 32px;margin-bottom:20px }
+  .info-box { border:1px solid var(--cb);border-radius:6px;padding:12px 14px }
+  .info-box-label { font-size:7pt;text-transform:uppercase;letter-spacing:1px;color:var(--ca);font-weight:700;margin-bottom:6px }
+  .info-box-content { font-size:9pt;line-height:1.6 }
+  .iban { font-family:'Courier New',monospace;font-size:9.5pt;font-weight:600 }
+
+  .footer { padding:10px 32px;border-top:2px solid var(--cp);display:flex;justify-content:space-between;align-items:center;font-size:7.5pt;color:#64748b;background:#fff;margin-top:auto }
+  .footer-company { font-weight:600;color:var(--cp) }
+
   @media print {
-    body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-    .page { padding: 0; max-width: 100%; }
+    body { print-color-adjust:exact;-webkit-print-color-adjust:exact }
+    .no-print { display:none !important }
   }
 </style>
-</head><body><div class="page">
+</head><body>
 
-<!-- HEADER -->
-<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:20px;border-bottom:3px solid ${cp}">
-  <div style="flex:1">
+<div class="toolbar no-print">
+  <span class="toolbar-title">${tipoLabel} ${num} - ${clienteNombre}</span>
+  <button class="toolbar-btn btn-print" onclick="doImprimir()">Imprimir</button>
+  <button class="toolbar-btn btn-email" onclick="doEnviarEmail()">Enviar por email</button>
+  <button class="toolbar-btn btn-download" onclick="doDescargar()">Descargar PDF</button>
+  <button class="toolbar-btn btn-close" onclick="doCerrar()">Cerrar</button>
+</div>
+
+<div class="document-wrapper">
+
+<div class="header">
+  <div class="header-left">
     ${logoHtml}
-    ${logo ? `<div style="font-size:16px;font-weight:800;color:${cp};margin-top:2px">${en}</div>` : ''}
-    <div style="color:#64748b;font-size:11.5px;margin-top:6px;line-height:1.6">
-      ${ec ? 'CIF: ' + ec + '<br>' : ''}${ed ? ed + '<br>' : ''}${ecp || eci ? (ecp + ' ' + eci).trim() + '<br>' : ''}${et ? 'Tel: ' + et + '<br>' : ''}${ee}
+    <div class="company-name">${en}</div>
+    <div class="company-info">
+      ${ec ? 'CIF: ' + ec + '<br>' : ''}${ed ? ed + '<br>' : ''}${ecp || eci ? (ecp + ' ' + eci).trim() + '<br>' : ''}${et ? 'Tel: ' + et : ''}${et && ee ? ' - ' : ''}${ee}
     </div>
   </div>
-  <div style="text-align:right;min-width:220px">
-    <div style="font-size:24px;font-weight:800;color:${cp};letter-spacing:1px">${tipoLabel}</div>
-    <div style="font-size:15px;font-weight:700;color:#475569;margin-top:2px;font-family:'Courier New',monospace">${num}</div>
-    ${textoCabecera ? `<div style="margin-top:6px;font-size:10px;color:#94a3b8;line-height:1.4;max-width:220px">${textoCabecera}</div>` : ''}
-    <div style="margin-top:10px;font-size:12px;color:#64748b;line-height:1.8">
-      <strong style="color:#334155">Fecha:</strong> ${fmtFecha(fechaPrincipal)}
+  <div class="header-right">
+    <div class="doc-type">${tipoLabel}</div>
+    <div class="doc-number">${num}</div>
+    ${textoCabecera ? `<div style="margin-top:4px;font-size:8pt;color:#94a3b8;max-width:220px">${textoCabecera}</div>` : ''}
+    <div class="doc-meta">
+      Fecha: ${fmtFecha(fechaPrincipal)}
       ${extraDates}
     </div>
   </div>
 </div>
 
-<!-- CLIENTE -->
-<div style="display:flex;gap:20px;margin-bottom:28px">
-  <div style="flex:1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px 18px">
-    <div style="font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:#94a3b8;font-weight:700;margin-bottom:8px">Cliente</div>
-    <div style="font-size:15px;font-weight:700;color:#1e293b;margin-bottom:5px">${doc.cliente?.nombre || doc.nombreCliente || '—'}</div>
-    <div style="font-size:12px;color:#64748b;line-height:1.8">
-      ${doc.cliente?.cifNif || doc.cifNif ? 'NIF/CIF: ' + (doc.cliente?.cifNif || doc.cifNif) + '<br>' : ''}
+<div class="doc-banner">
+  <span>Documento emitido por <strong>${en}</strong></span>
+  <span>Fecha emision: <strong>${fmtFecha(fechaPrincipal)}</strong></span>
+</div>
+
+<div class="parties-grid">
+  <div class="party-box">
+    <div class="party-box-label">Cliente / Destinatario</div>
+    <div class="party-name">${clienteNombre}</div>
+    <div class="party-info">
       ${doc.cliente?.direccion ? doc.cliente.direccion + '<br>' : ''}
       ${doc.cliente?.codigoPostal || doc.cliente?.ciudad ? ((doc.cliente?.codigoPostal || '') + ' ' + (doc.cliente?.ciudad || '')).trim() + '<br>' : ''}
-      ${doc.cliente?.email ? doc.cliente.email + '<br>' : ''}
-      ${doc.cliente?.telefono ? 'Tel: ' + doc.cliente.telefono : ''}
+      ${doc.cliente?.email ? doc.cliente.email : ''}${doc.cliente?.telefono ? '<br>Tel: ' + doc.cliente.telefono : ''}
     </div>
+    ${doc.cliente?.cifNif || doc.cifNif ? '<div class="party-nif">NIF/CIF: ' + (doc.cliente?.cifNif || doc.cifNif) + '</div>' : ''}
   </div>
-  <div style="flex:1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px 18px">
-    <div style="font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:#94a3b8;font-weight:700;margin-bottom:8px">Datos del documento</div>
-    <div style="font-size:12px;color:#64748b;line-height:1.8">
-      <strong>Nº:</strong> ${num}<br>
+  <div class="party-box">
+    <div class="party-box-label">Datos del documento</div>
+    <div class="party-info">
+      <strong>N.:</strong> ${num}<br>
       <strong>Fecha:</strong> ${fmtFecha(fechaPrincipal)}<br>
       ${doc.formaPago?.nombre ? '<strong>Forma de pago:</strong> ' + doc.formaPago.nombre + '<br>' : ''}
       ${doc.agente?.nombre ? '<strong>Agente:</strong> ' + doc.agente.nombre + '<br>' : ''}
+      ${tipo === 'factura' && doc.fechaVencimiento ? '<strong>Vencimiento:</strong> ' + fmtFecha(doc.fechaVencimiento) + '<br>' : ''}
+      ${tipo === 'presupuesto' && doc.fechaValidez ? '<strong>Valido hasta:</strong> ' + fmtFecha(doc.fechaValidez) + '<br>' : ''}
+      ${tipo === 'pedido' && doc.fechaEntrega ? '<strong>Fecha entrega:</strong> ' + fmtFecha(doc.fechaEntrega) + '<br>' : ''}
     </div>
   </div>
 </div>
 
-${obsHtml}
+${presupuestoNote}
 
-<!-- ITEMS TABLE -->
-<table style="width:100%;border-collapse:collapse;margin-bottom:4px">
-  <thead><tr style="background:${cp};-webkit-print-color-adjust:exact;print-color-adjust:exact">
-    <th style="padding:10px 10px;text-align:left;font-size:11px;font-weight:600;letter-spacing:0.4px;color:#fff;white-space:nowrap">Descripción</th>
-    <th style="padding:10px 10px;text-align:right;font-size:11px;font-weight:600;color:#fff">Cant.</th>
-    <th style="padding:10px 10px;text-align:right;font-size:11px;font-weight:600;color:#fff">Precio</th>
-    <th style="padding:10px 10px;text-align:right;font-size:11px;font-weight:600;color:#fff">Dto.</th>
-    <th style="padding:10px 10px;text-align:right;font-size:11px;font-weight:600;color:#fff">IVA</th>
-    <th style="padding:10px 10px;text-align:right;font-size:11px;font-weight:600;color:#fff">Total</th>
-  </tr></thead>
-  <tbody>${lineasHtml}</tbody>
-</table>
-
-<!-- TOTALS -->
-<div style="display:flex;justify-content:flex-end;margin-bottom:24px">
-  <table style="width:320px;border-collapse:collapse">
-    <tr><td style="padding:7px 14px;color:#64748b;font-size:13px">Base imponible</td><td style="padding:7px 14px;text-align:right;font-size:13px;font-weight:600;color:#1e293b">${fmtEur(base)}</td></tr>
-    ${ivaHtml}
-    ${irpf > 0 ? `<tr><td style="padding:7px 14px;color:#64748b;font-size:13px">IRPF</td><td style="padding:7px 14px;text-align:right;font-size:13px;font-weight:600;color:#dc2626">-${fmtEur(irpf)}</td></tr>` : ''}
-    ${retencion > 0 ? `<tr><td style="padding:7px 14px;color:#dc2626;font-size:13px">Retención IRPF (${retencion}%)</td><td style="padding:7px 14px;text-align:right;font-size:13px;font-weight:600;color:#dc2626">-${fmtEur(importeRetencion)}</td></tr>` : ''}
-    <tr><td style="padding:12px 14px;font-size:20px;font-weight:800;color:${cp};border-top:3px solid ${cp}">${retencion > 0 ? 'TOTAL A PAGAR' : 'TOTAL'}</td><td style="padding:12px 14px;text-align:right;font-size:20px;font-weight:800;color:${cp};border-top:3px solid ${cp}">${fmtEur(total)}</td></tr>
+<div class="lines-section">
+  <table class="lines-table">
+    <thead><tr>
+      <th style="width:36%">Descripcion</th>
+      <th style="width:9%;text-align:right">Ref./SKU</th>
+      <th style="width:8%;text-align:right">Cant.</th>
+      <th style="width:12%;text-align:right">Precio unit.</th>
+      <th style="width:9%;text-align:right">Dto.</th>
+      <th style="width:9%;text-align:right">IVA</th>
+      <th style="width:13%;text-align:right">Total</th>
+    </tr></thead>
+    <tbody>${lineasHtml}</tbody>
   </table>
 </div>
 
-${extraFooter}
-${textoPie ? `<div style="text-align:center;margin-top:16px;font-size:11px;color:#94a3b8;line-height:1.6">${textoPie}</div>` : ''}
+<div class="totals-section">
+  <div class="totals-box">
+    <div class="totals-row"><span class="totals-label">Base imponible</span><span>${fmtEur(base)}</span></div>
+    ${ivaHtml}
+    ${irpf > 0 ? `<div class="totals-row"><span class="totals-label">IRPF</span><span style="color:#dc2626">-${fmtEur(irpf)}</span></div>` : ''}
+    ${retencion > 0 ? `<div class="totals-row"><span class="totals-label">Retencion IRPF (${retencion}%)</span><span style="color:#dc2626">-${fmtEur(importeRetencion)}</span></div>` : ''}
+    <div class="totals-row total-final"><span class="totals-label">${retencion > 0 ? 'TOTAL A PAGAR' : 'TOTAL'}</span><span>${fmtEur(total)}</span></div>
+  </div>
+</div>
 
-<!-- FOOTER -->
-<div style="margin-top:20px;padding-top:16px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#94a3b8">
-  <span>${textoLegal || (en + (ec ? ' · CIF: ' + ec : ''))}</span>
-  <span>${tipoLabel} nº ${num}</span>
+<div class="bottom-section">
+  ${bottomLeft}
+  ${bottomRight}
+</div>
+
+${firmaHtml}
+${textoPie ? `<div style="text-align:center;padding:0 32px;margin-bottom:16px;font-size:8pt;color:#94a3b8;line-height:1.6">${textoPie}</div>` : ''}
+
+<div class="footer">
+  <span class="footer-company">${en}</span>
+  <span>${textoLegal || (ec ? 'CIF: ' + ec + ' - ' : '') + (ed ? ed : '')}</span>
+  <span>${tipoLabel} n. ${num}</span>
 </div>
 
 </div>
-<script>window.onload = function() { setTimeout(function() { window.print(); }, 500); };</script>
+
+<script>
+function doImprimir() {
+  window.print();
+}
+
+function doDescargar() {
+  var tituloOriginal = document.title;
+  window.print();
+  setTimeout(function() { document.title = tituloOriginal; }, 1000);
+}
+
+function doEnviarEmail() {
+  var urlParams = new URLSearchParams(window.location.search);
+  var token = urlParams.get('token');
+  if (!token) {
+    alert('Error: no se encontro el token de autenticacion. Abre de nuevo la vista previa desde NEXO.');
+    return;
+  }
+  var pathParts = window.location.pathname.split('/');
+  var tipo = pathParts[pathParts.length - 2];
+  var id = pathParts[pathParts.length - 1];
+
+  var btnEmail = document.querySelector('.btn-email');
+  var textoOriginal = btnEmail.innerHTML;
+  btnEmail.innerHTML = 'Enviando...';
+  btnEmail.disabled = true;
+
+  fetch('/api/config/documentos/' + tipo + '/' + id + '/enviar', {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({})
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(data) {
+    if (data.ok || data.success) {
+      btnEmail.innerHTML = 'Enviado';
+      btnEmail.style.background = '#16a34a';
+      setTimeout(function() {
+        btnEmail.innerHTML = textoOriginal;
+        btnEmail.disabled = false;
+        btnEmail.style.background = '';
+      }, 3000);
+      alert('Email enviado correctamente a: ' + (data.enviado_a || data.message || 'el cliente'));
+    } else {
+      btnEmail.innerHTML = textoOriginal;
+      btnEmail.disabled = false;
+      var msg = data.error || data.message || 'Error desconocido';
+      if (msg.indexOf('SMTP') >= 0 || msg.indexOf('config') >= 0) {
+        alert('Para enviar emails configura el servidor SMTP en:\\nNEXO > Configuracion > Email');
+      } else {
+        alert('Error al enviar: ' + msg);
+      }
+    }
+  })
+  .catch(function(err) {
+    btnEmail.innerHTML = textoOriginal;
+    btnEmail.disabled = false;
+    alert('Error de conexion: ' + err.message);
+  });
+}
+
+function doCerrar() {
+  window.close();
+  setTimeout(function() { window.location.href = '/'; }, 300);
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') doCerrar();
+  if (e.ctrlKey && e.key === 'p') { e.preventDefault(); doImprimir(); }
+  if (e.ctrlKey && e.key === 's') { e.preventDefault(); doDescargar(); }
+});
+</script>
 </body></html>`;
 }
 
@@ -405,6 +606,7 @@ router.get('/documentos/preview/:tipo/:id', async (req: any, res: Response) => {
 
     const html = generarHTMLDocumento(config, tipo, doc);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; img-src 'self' data:;");
     res.send(html);
   } catch (e: any) {
     res.status(500).send('Error: ' + e.message);
@@ -617,6 +819,86 @@ router.delete('/formas-pago/:id', async (req: any, res: Response) => {
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
+});
+
+// ── SERIES DE FACTURACION ──────────────────────────────
+
+router.get('/series', async (_req: any, res: Response) => {
+  try {
+    const series = await prisma.serieFactura.findMany({ orderBy: { nombre: 'asc' } });
+    res.json(series);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post('/series', async (req: any, res: Response) => {
+  try {
+    const { nombre, prefijo, tipo, porDefecto } = req.body;
+    if (porDefecto) {
+      await prisma.serieFactura.updateMany({ where: { tipo, porDefecto: true }, data: { porDefecto: false } });
+    }
+    const serie = await prisma.serieFactura.create({
+      data: { nombre, prefijo, tipo: tipo || 'FACTURA', porDefecto: !!porDefecto },
+    });
+    res.status(201).json(serie);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.put('/series/:id', async (req: any, res: Response) => {
+  try {
+    const { nombre, prefijo, tipo, porDefecto, activa, contador } = req.body;
+    if (porDefecto) {
+      const current = await prisma.serieFactura.findUnique({ where: { id: req.params.id } });
+      await prisma.serieFactura.updateMany({ where: { tipo: tipo || current?.tipo, porDefecto: true }, data: { porDefecto: false } });
+    }
+    const serie = await prisma.serieFactura.update({
+      where: { id: req.params.id },
+      data: { nombre, prefijo, tipo, porDefecto, activa, contador: contador !== undefined ? Number(contador) : undefined },
+    });
+    res.json(serie);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.delete('/series/:id', async (req: any, res: Response) => {
+  try {
+    await prisma.serieFactura.delete({ where: { id: req.params.id } });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── MONEDAS ──────────────────────────────────────────
+
+router.get('/monedas', async (_req: any, res: Response) => {
+  try {
+    const monedas = await prisma.moneda.findMany({ orderBy: { codigo: 'asc' } });
+    if (monedas.length === 0) {
+      // Seed default currencies
+      const seeds = [
+        { codigo: 'EUR', nombre: 'Euro', simbolo: '\u20AC', tasaCambio: 1, activa: true },
+        { codigo: 'USD', nombre: 'Dolar estadounidense', simbolo: '$', tasaCambio: 1.08, activa: true },
+        { codigo: 'GBP', nombre: 'Libra esterlina', simbolo: '\u00A3', tasaCambio: 0.86, activa: true },
+        { codigo: 'CHF', nombre: 'Franco suizo', simbolo: 'CHF', tasaCambio: 0.97, activa: true },
+        { codigo: 'MXN', nombre: 'Peso mexicano', simbolo: '$', tasaCambio: 18.5, activa: true },
+        { codigo: 'COP', nombre: 'Peso colombiano', simbolo: '$', tasaCambio: 4200, activa: true },
+      ];
+      for (const s of seeds) {
+        await prisma.moneda.create({ data: s });
+      }
+      const all = await prisma.moneda.findMany({ orderBy: { codigo: 'asc' } });
+      return res.json(all);
+    }
+    res.json(monedas);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.put('/monedas/:id', async (req: any, res: Response) => {
+  try {
+    const { nombre, simbolo, tasaCambio, activa } = req.body;
+    const moneda = await prisma.moneda.update({
+      where: { id: req.params.id },
+      data: { nombre, simbolo, tasaCambio: Number(tasaCambio), activa },
+    });
+    res.json(moneda);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 export default router;

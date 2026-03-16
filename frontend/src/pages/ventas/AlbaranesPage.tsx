@@ -1,7 +1,15 @@
 import { useNavigate } from 'react-router-dom'
 import { useState, useEffect, useCallback } from 'react';
-import { Search, RefreshCw, Package, Truck, CheckCircle, Clock, ChevronRight, X, Trash2, ArrowRight, AlertTriangle, Plus, Edit2, Download, ArrowUpDown, ArrowUp, ArrowDown, Printer, Mail, Send, Loader2 } from 'lucide-react';
+import { Search, RefreshCw, Package, Truck, CheckCircle, Clock, ChevronRight, X, Trash2, ArrowRight, AlertTriangle, Plus, Edit2, Download, ArrowUpDown, ArrowUp, ArrowDown, Printer, Mail, Send, Loader2, Eye, Copy } from 'lucide-react';
 import { printDoc, getEmailDefaults } from '../../utils/printUtils';
+import toast from 'react-hot-toast';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
+import { ConfirmModal } from '../../components/ui/ConfirmModal';
+import { Avatar } from '../../components/ui/Avatar';
+import { Tooltip } from '../../components/ui/Tooltip';
+import { ESTADO_TOOLTIPS } from '../../utils/estadoTooltips';
+import { addRecentItem } from '../../hooks/useRecentlyVisited';
 
 const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
@@ -32,6 +40,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     try {
       const d = await fetch(API + '/ventas/albaranes/' + id, { headers: headers() }).then(r => r.json());
       setDoc(d);
+      addRecentItem({ id: d.id, tipo: 'albaran', titulo: d.numeroCompleto || d.numero, subtitulo: d.cliente?.nombre || d.nombreCliente || '', estado: d.estado, link: '/ventas/albaranes' });
     } catch {} finally { setLoading(false); }
   };
 
@@ -43,6 +52,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
       const r = await fetch(API + '/ventas/albaranes/' + id + '/convertir-factura', { method: 'POST', headers: headers() });
       if (!r.ok) throw new Error(await r.text());
       const nuevo = await r.json();
+      toast.success('Factura creada: ' + (nuevo.numeroCompleto || ''));
       setMsg({type:'ok', text:'Factura creada: ' + (nuevo.numeroCompleto || '')});
       cargar(); onRefresh(); setTimeout(() => setMsg(null), 4000);
     } catch (e: any) { setMsg({type:'error', text: String(e.message)}); }
@@ -53,8 +63,9 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     setSaving(true);
     try {
       await fetch(API + '/ventas/albaranes/' + id, { method: 'DELETE', headers: headers() });
+      toast.success('Albaran eliminado');
       onRefresh(); onClose();
-    } catch (e: any) { setMsg({type:'error', text: String(e.message)}); setSaving(false); }
+    } catch (e: any) { toast.error('Error al eliminar'); setMsg({type:'error', text: String(e.message)}); setSaving(false); }
   };
 
   const abrirEnviar = () => {
@@ -75,14 +86,15 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Error');
+      toast.success(d.message || 'Albaran enviado por email');
       setMsg({ type: 'ok', text: d.message || 'Albarán enviado' });
       setShowEnviar(false);
       setTimeout(() => setMsg(null), 4000);
-    } catch (e: any) { setMsg({ type: 'error', text: String(e.message) }); }
+    } catch (e: any) { toast.error('Error al enviar email'); setMsg({ type: 'error', text: String(e.message) }); }
     setEnviando(false);
   };
 
-  if (loading) return <div className="flex items-center justify-center h-40"><div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin"/></div>;
+  if (loading) return <SkeletonPanel />;
   if (!doc) return null;
 
   return (
@@ -91,11 +103,22 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-lg font-bold text-white font-mono">{doc.numeroCompleto || doc.numero}</span>
-            <span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[doc.estado]?.color || 'bg-slate-600 text-slate-300')}>{ESTADO[doc.estado]?.label || doc.estado}</span>
+            <Tooltip text={ESTADO_TOOLTIPS[doc.estado] || doc.estado}><span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[doc.estado]?.color || 'bg-slate-600 text-slate-300')}>{ESTADO[doc.estado]?.label || doc.estado}</span></Tooltip>
           </div>
           <div className="text-sm text-slate-400">{doc.cliente?.nombre || doc.nombreCliente}</div>
         </div>
         <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg text-slate-400"><X className="w-5 h-5"/></button>
+      </div>
+
+      {/* Breadcrumb flujo */}
+      <div className="px-5 py-2 border-b border-slate-700/50 flex items-center gap-2 text-xs shrink-0">
+        <span className="px-2 py-1 rounded bg-slate-800 text-slate-600">Presupuesto</span>
+        <span className="text-slate-600">→</span>
+        <span className={`px-2 py-1 rounded ${doc.pedido ? 'bg-slate-700 text-slate-300' : 'bg-slate-800 text-slate-600'}`}>Pedido</span>
+        <span className="text-slate-600">→</span>
+        <span className="px-2 py-1 rounded bg-blue-600 text-white font-medium">Albaran</span>
+        <span className="text-slate-600">→</span>
+        <span className={`px-2 py-1 rounded ${doc.estado === 'FACTURADO' ? 'bg-slate-700 text-slate-300' : 'bg-slate-800 text-slate-600'}`}>Factura</span>
       </div>
 
       {msg && <div className={"mx-5 mt-3 px-3 py-2 rounded-lg text-sm font-medium " + (msg.type==='ok' ? 'bg-green-500/20 text-green-300' : 'bg-red-500/20 text-red-300')}>{msg.text}</div>}
@@ -151,6 +174,14 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
             className="flex items-center justify-center gap-2 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition-colors">
             <Mail className="w-4 h-4"/>Email
           </button>
+          <button onClick={() => { navigate('/ventas/nuevo/albaran?duplicar=' + id); toast.success('Duplicando albaran...'); }}
+            className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">
+            <Copy className="w-4 h-4"/>Duplicar
+          </button>
+          <button onClick={() => printDoc('albaran', doc)}
+            className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">
+            <Eye className="w-4 h-4"/>Vista previa
+          </button>
         </div>
 
         {showEnviar && (
@@ -200,14 +231,19 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
           </div>
         ) : null}
 
-        {!confirmDelete ? (
-          <button onClick={() => setConfirmDelete(true)} className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-red-600/20 hover:bg-red-600/40 text-red-400 rounded-lg text-sm">
-            <Trash2 className="w-4 h-4"/>Eliminar
-          </button>
-        ) : (
-          <button onClick={eliminar} disabled={saving} className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-red-600 text-white rounded-lg text-sm font-medium">
-            <AlertTriangle className="w-4 h-4"/>Confirmar borrado
-          </button>
+        <button onClick={() => setConfirmDelete(true)} className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-red-600/20 hover:bg-red-600/40 text-red-400 rounded-lg text-sm">
+          <Trash2 className="w-4 h-4"/>Eliminar
+        </button>
+        {confirmDelete && (
+          <ConfirmModal
+            title="Eliminar albaran"
+            message="Esta accion no se puede deshacer. Se eliminara el albaran y todas sus lineas."
+            confirmLabel="Eliminar"
+            variant="danger"
+            loading={saving}
+            onConfirm={eliminar}
+            onCancel={() => setConfirmDelete(false)}
+          />
         )}
       </div>
     </div>
@@ -347,9 +383,14 @@ export default function AlbaranesPage() {
             <button onClick={() => cargar(1)} className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg"><RefreshCw className="w-4 h-4"/></button>
           </div>
           {loading ? (
-            <div className="p-12 text-center text-slate-400"><div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"/>Cargando...</div>
+            <SkeletonTable rows={8} cols={7} />
           ) : data.length === 0 ? (
-            <div className="p-12 text-center text-slate-400"><Package className="w-12 h-12 mx-auto mb-3 opacity-30"/><p>No hay albaranes</p></div>
+            <EmptyState
+              icon={<Package className="w-8 h-8 text-cyan-400" />}
+              title="Sin albaranes"
+              description="Crea tu primer albaran de venta para empezar."
+              action={{ label: '+ Nuevo albaran', onClick: () => navigate('/ventas/nuevo/albaran') }}
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -365,12 +406,17 @@ export default function AlbaranesPage() {
                   <tr key={a.id} onClick={() => setSelectedId(a.id === selectedId ? null : a.id)}
                     className={"border-b border-slate-700/50 hover:bg-slate-700/30 cursor-pointer transition-colors group " + (a.id === selectedId ? 'bg-cyan-500/10 border-l-2 border-l-cyan-500' : '')}>
                     <td className="px-4 py-3 text-sm font-mono text-cyan-400 font-medium">{a.numeroCompleto || a.numero}</td>
-                    <td className="px-4 py-3 text-sm text-white font-medium">{a.cliente?.nombre || a.nombreCliente || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-white font-medium">
+                      <div className="flex items-center gap-2">
+                        <Avatar name={a.cliente?.nombre || a.nombreCliente || '?'} size="sm" />
+                        <span>{a.cliente?.nombre || a.nombreCliente || '-'}</span>
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-sm text-slate-400">{fmtDate(a.fecha || a.createdAt)}</td>
                     <td className="px-4 py-3 text-sm text-slate-400">{a.bultos || '-'}</td>
                     <td className="px-4 py-3 text-sm font-semibold text-white">{fmt(a.total)}</td>
                     <td className="px-4 py-3">
-                      <span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[a.estado]?.color || 'bg-slate-600 text-slate-300')}>{ESTADO[a.estado]?.label || a.estado || '-'}</span>
+                      <Tooltip text={ESTADO_TOOLTIPS[a.estado] || a.estado}><span className={"text-xs px-2 py-1 rounded-full border font-medium " + (ESTADO[a.estado]?.color || 'bg-slate-600 text-slate-300')}>{ESTADO[a.estado]?.label || a.estado || '-'}</span></Tooltip>
                     </td>
                     <td className="px-4 py-3"><ChevronRight className={"w-4 h-4 transition-transform " + (a.id===selectedId ? 'rotate-90 text-cyan-400' : 'text-slate-500 group-hover:text-slate-300')}/></td>
                   </tr>

@@ -1,5 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
+import { Avatar } from '../../components/ui/Avatar';
 
 // ─── Style constants ────────────────────────────────────────────────────────
 const inp =
@@ -265,6 +269,7 @@ function DetailPanel({
         body: JSON.stringify({ observaciones }),
       })
       addToast('success', 'Observaciones guardadas')
+      toast.success('Observaciones guardadas')
       onUpdated()
     } catch (err: any) {
       addToast('error', err.message ?? 'Error al guardar observaciones')
@@ -282,6 +287,7 @@ function DetailPanel({
         body: JSON.stringify({ estado: newEstado }),
       })
       addToast('success', `Estado cambiado a ${ESTADO_META[newEstado as Estado]?.label ?? newEstado}`)
+      toast.success(`Estado cambiado a ${ESTADO_META[newEstado as Estado]?.label ?? newEstado}`)
       onUpdated()
       fetchPedido(pedido.id)
     } catch (err: any) {
@@ -300,6 +306,7 @@ function DetailPanel({
         method: 'POST',
       })
       addToast('success', 'Albarán creado correctamente')
+      toast.success('Albarán creado correctamente')
       onUpdated()
       fetchPedido(pedido.id)
     } catch (err: any) {
@@ -332,8 +339,8 @@ function DetailPanel({
           ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
       >
         {loading && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/70">
-            <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+          <div className="absolute inset-0 z-10 bg-slate-950/70">
+            <SkeletonPanel />
           </div>
         )}
 
@@ -803,32 +810,15 @@ export default function PedidosCompraPage() {
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={6} className="py-16 text-center">
-                      <div className="flex items-center justify-center gap-3 text-slate-500">
-                        <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-                        <span>Cargando pedidos...</span>
-                      </div>
+                    <td colSpan={6} className="p-0">
+                      <SkeletonTable rows={8} cols={6} />
                     </td>
                   </tr>
                 )}
                 {!loading && pedidos.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-16 text-center text-slate-500">
-                      <div className="flex flex-col items-center gap-2">
-                        <svg className="w-10 h-10 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
-                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                        <span className="text-sm">No se encontraron pedidos</span>
-                        {(search || estadoFilter) && (
-                          <button
-                            onClick={() => { setSearch(''); setEstadoFilter('') }}
-                            className="text-blue-400 hover:text-blue-300 text-xs underline mt-1"
-                          >
-                            Limpiar filtros
-                          </button>
-                        )}
-                      </div>
+                    <td colSpan={6} className="p-0">
+                      <EmptyState icon={<svg className="w-7 h-7 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} title="Sin pedidos de compra" description="Crea un pedido a tus proveedores" />
                     </td>
                   </tr>
                 )}
@@ -844,7 +834,7 @@ export default function PedidosCompraPage() {
                         {p.numero}
                       </td>
                       <td className="px-5 py-3.5 text-white">
-                        {p.proveedor?.nombre ?? '—'}
+                        <div className="flex items-center gap-2"><Avatar name={p.proveedor?.nombre ?? '?'} size="sm" />{p.proveedor?.nombre ?? '—'}</div>
                       </td>
                       <td className="px-5 py-3.5 text-slate-300">{fmtDate(p.fecha)}</td>
                       <td className="px-5 py-3.5 text-slate-400">{fmtDate(p.fechaEntrega ?? '')}</td>

@@ -198,6 +198,174 @@ function TabOrganigrama() {
   );
 }
 
+const CATEGORIAS_GASTO: Record<string, string> = { DIETA: 'Dieta', TRANSPORTE: 'Transporte', ALOJAMIENTO: 'Alojamiento', MATERIAL: 'Material', OTRO: 'Otro' };
+const ESTADOS_GASTO: Record<string, { label: string; color: string }> = {
+  PENDIENTE: { label: 'Pendiente', color: 'bg-orange-500/20 text-orange-300' },
+  APROBADO: { label: 'Aprobado', color: 'bg-green-500/20 text-green-300' },
+  RECHAZADO: { label: 'Rechazado', color: 'bg-red-500/20 text-red-300' },
+  PAGADO: { label: 'Pagado', color: 'bg-blue-500/20 text-blue-300' },
+};
+
+function TabGastos({ empleados, token }: { empleados: any[]; token: string | null }) {
+  const [gastos, setGastos] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filtroEstado, setFiltroEstado] = useState('');
+  const [filtroEmpleado, setFiltroEmpleado] = useState('');
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({ empleadoId: '', concepto: '', importe: '', fecha: new Date().toISOString().split('T')[0], categoria: 'OTRO', notas: '' });
+  const [stats, setStats] = useState<any>({});
+  const hdrs: any = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+
+  const fetchGastos = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (filtroEstado) params.set('estado', filtroEstado);
+      if (filtroEmpleado) params.set('empleadoId', filtroEmpleado);
+      const res = await fetch(`/api/rrhh/gastos?${params}`, { headers: hdrs });
+      const d = await res.json();
+      setGastos(d.data || []);
+    } catch {} finally { setLoading(false); }
+  }, [filtroEstado, filtroEmpleado]);
+
+  const fetchStats = useCallback(async () => {
+    try {
+      const res = await fetch('/api/rrhh/gastos/stats', { headers: hdrs });
+      setStats(await res.json());
+    } catch {}
+  }, []);
+
+  useEffect(() => { fetchGastos(); fetchStats(); }, [fetchGastos, fetchStats]);
+
+  const handleCrear = async () => {
+    if (!form.empleadoId || !form.concepto || !form.importe) return;
+    await fetch('/api/rrhh/gastos', { method: 'POST', headers: hdrs, body: JSON.stringify(form) });
+    setShowModal(false);
+    setForm({ empleadoId: '', concepto: '', importe: '', fecha: new Date().toISOString().split('T')[0], categoria: 'OTRO', notas: '' });
+    fetchGastos(); fetchStats();
+  };
+
+  const handleEstado = async (id: string, estado: string) => {
+    await fetch(`/api/rrhh/gastos/${id}/estado`, { method: 'PATCH', headers: hdrs, body: JSON.stringify({ estado }) });
+    fetchGastos(); fetchStats();
+  };
+
+  const handleExport = () => {
+    const params = new URLSearchParams();
+    if (filtroEmpleado) params.set('empleadoId', filtroEmpleado);
+    window.open(`/api/rrhh/gastos/export-csv?${params}`, '_blank');
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p className="text-xs text-slate-500">Total mes</p>
+          <p className="text-xl font-bold text-white">{Number(stats.totalMes || 0).toLocaleString('es-ES', { minimumFractionDigits: 2 })} EUR</p>
+        </div>
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p className="text-xs text-slate-500">Pendientes aprobar</p>
+          <p className="text-xl font-bold text-orange-400">{stats.pendientes || 0}</p>
+        </div>
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p className="text-xs text-slate-500">Aprobado mes</p>
+          <p className="text-xl font-bold text-green-400">{Number(stats.aprobadoMes || 0).toLocaleString('es-ES', { minimumFractionDigits: 2 })} EUR</p>
+        </div>
+      </div>
+
+      {/* Filters + actions */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <select value={filtroEstado} onChange={e => setFiltroEstado(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+          <option value="">Todos los estados</option>
+          {Object.entries(ESTADOS_GASTO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+        </select>
+        <select value={filtroEmpleado} onChange={e => setFiltroEmpleado(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+          <option value="">Todos los empleados</option>
+          {empleados.map(e => <option key={e.id} value={e.id}>{e.nombre} {e.apellidos}</option>)}
+        </select>
+        <div className="ml-auto flex gap-2">
+          <button onClick={handleExport} className="px-3 py-2 text-sm bg-slate-800 border border-slate-700 rounded-lg text-slate-300 hover:bg-slate-700">Exportar CSV</button>
+          <button onClick={() => setShowModal(true)} className="px-3 py-2 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700">+ Nuevo gasto</button>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <table className="w-full">
+          <thead>
+            <tr className="border-b border-slate-800">
+              {['Empleado', 'Concepto', 'Importe', 'Fecha', 'Categoria', 'Estado', 'Acciones'].map(h => (
+                <th key={h} className="text-left px-4 py-3 text-xs font-medium text-slate-500 uppercase">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={7} className="py-12 text-center text-slate-500">Cargando...</td></tr>
+            ) : gastos.length === 0 ? (
+              <tr><td colSpan={7} className="py-12 text-center text-slate-500">No hay gastos</td></tr>
+            ) : gastos.map(g => (
+              <tr key={g.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
+                <td className="px-4 py-3 text-sm text-white">{g.empleado?.nombre} {g.empleado?.apellidos}</td>
+                <td className="px-4 py-3 text-sm text-white">{g.concepto}</td>
+                <td className="px-4 py-3 text-sm text-white font-medium">{Number(g.importe).toLocaleString('es-ES', { minimumFractionDigits: 2 })} EUR</td>
+                <td className="px-4 py-3 text-sm text-slate-400">{new Date(g.fecha).toLocaleDateString('es-ES')}</td>
+                <td className="px-4 py-3 text-sm text-slate-400">{CATEGORIAS_GASTO[g.categoria] || g.categoria}</td>
+                <td className="px-4 py-3">
+                  <span className={`text-xs px-2 py-1 rounded-full ${ESTADOS_GASTO[g.estado]?.color || ''}`}>
+                    {ESTADOS_GASTO[g.estado]?.label || g.estado}
+                  </span>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex gap-1">
+                    {g.estado === 'PENDIENTE' && (
+                      <>
+                        <button onClick={() => handleEstado(g.id, 'APROBADO')} className="px-2 py-1 text-xs bg-green-500/10 text-green-400 border border-green-500/20 rounded hover:bg-green-500/20">Aprobar</button>
+                        <button onClick={() => handleEstado(g.id, 'RECHAZADO')} className="px-2 py-1 text-xs bg-red-500/10 text-red-400 border border-red-500/20 rounded hover:bg-red-500/20">Rechazar</button>
+                      </>
+                    )}
+                    {g.estado === 'APROBADO' && (
+                      <button onClick={() => handleEstado(g.id, 'PAGADO')} className="px-2 py-1 text-xs bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded hover:bg-blue-500/20">Marcar pagado</button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Modal nuevo gasto */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setShowModal(false)} />
+          <div className="relative bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4">
+            <h3 className="text-lg font-semibold text-white">Nuevo gasto</h3>
+            <select value={form.empleadoId} onChange={e => setForm(p => ({ ...p, empleadoId: e.target.value }))} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+              <option value="">Seleccionar empleado</option>
+              {empleados.map(e => <option key={e.id} value={e.id}>{e.nombre} {e.apellidos}</option>)}
+            </select>
+            <input value={form.concepto} onChange={e => setForm(p => ({ ...p, concepto: e.target.value }))} placeholder="Concepto" className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+            <div className="grid grid-cols-2 gap-3">
+              <input type="number" step="0.01" value={form.importe} onChange={e => setForm(p => ({ ...p, importe: e.target.value }))} placeholder="Importe" className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+              <input type="date" value={form.fecha} onChange={e => setForm(p => ({ ...p, fecha: e.target.value }))} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+            </div>
+            <select value={form.categoria} onChange={e => setForm(p => ({ ...p, categoria: e.target.value }))} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+              {Object.entries(CATEGORIAS_GASTO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <textarea value={form.notas} onChange={e => setForm(p => ({ ...p, notas: e.target.value }))} placeholder="Notas (opcional)" rows={2} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+            <div className="flex gap-2">
+              <button onClick={() => setShowModal(false)} className="flex-1 px-4 py-2 text-sm text-slate-400 border border-slate-700 rounded-xl hover:border-slate-600">Cancelar</button>
+              <button onClick={handleCrear} className="flex-1 px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700">Guardar</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function RRHHPage() {
   const [tab, setTab] = useState('dashboard');
   const [toast, setToast] = useState('');
@@ -448,6 +616,7 @@ export default function RRHHPage() {
     { id: 'departamentos', label: 'Departamentos', icon: Building2 },
     { id: 'presencia', label: 'Presencia', icon: Clock },
     { id: 'organigrama', label: 'Organigrama', icon: Network },
+    { id: 'gastos', label: 'Gastos', icon: Briefcase },
   ];
 
   // ===== RENDER HELPERS =====
@@ -1146,6 +1315,7 @@ export default function RRHHPage() {
       {tab === 'departamentos' && renderDepartamentos()}
       {tab === 'presencia' && <TabPresencia />}
       {tab === 'organigrama' && <TabOrganigrama />}
+      {tab === 'gastos' && <TabGastos empleados={empleadosList} token={token} />}
 
       {/* Overlays - only one at a time */}
       {overlay === 'modalEmpleado' && renderModalEmpleado()}

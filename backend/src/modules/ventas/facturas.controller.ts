@@ -28,18 +28,16 @@ export const getFacturas = async (req: Request, res: Response) => {
         where, skip, take: parseInt(limit), orderBy: { fecha: 'desc' },
         include: {
           cliente: { select: { nombre: true, cifNif: true } },
-          cobros: { select: { importe: true } }
+          cobros: { select: { importe: true, estado: true } }
         }
       }),
       prisma.factura.count({ where })
     ]);
 
-    const dataConCobrado = data.map(f => ({
-      ...f,
-      numero: f.numeroCompleto, // alias para frontend
-      cobrado: f.cobros.reduce((s, c) => s + Number(c.importe), 0),
-      pendiente: Number(f.total) - f.cobros.reduce((s, c) => s + Number(c.importe), 0),
-    }));
+    const dataConCobrado = data.map(f => {
+      const cobrado = f.cobros.filter(c => c.estado === 'PAGADO').reduce((s, c) => s + Number(c.importe), 0);
+      return { ...f, numero: f.numeroCompleto, cobrado, pendiente: Number(f.total) - cobrado };
+    });
 
     res.json({ data: dataConCobrado, pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / parseInt(limit)) } });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
@@ -90,7 +88,7 @@ export const getFactura = async (req: Request, res: Response) => {
       }
     });
     if (!f) return res.status(404).json({ error: 'No encontrado' });
-    const cobrado = f.cobros.reduce((s, c) => s + Number(c.importe), 0);
+    const cobrado = f.cobros.filter(c => c.estado === 'PAGADO').reduce((s, c) => s + Number(c.importe), 0);
     // Recalcular estado de vencimientos on-the-fly
     const vencimientos = f.vencimientos.map(v => ({
       ...v,
@@ -168,6 +166,19 @@ export const createFactura = async (req: Request, res: Response) => {
 
     // Generar vencimientos automáticamente
     await generarVencimientos(factura.id);
+
+    // Crear cobro PENDIENTE (registro de cobro esperado)
+    await prisma.cobro.create({
+      data: {
+        facturaId: factura.id,
+        clienteId: factura.clienteId,
+        importe: totalFactura,
+        fecha: vencimiento,
+        formaPago: fpId ? (await prisma.formaPago.findUnique({ where: { id: fpId } }))?.nombre || 'Transferencia' : 'Transferencia',
+        estado: 'PENDIENTE',
+        observaciones: 'Cobro pendiente generado automaticamente'
+      }
+    });
 
     // Asiento contable automático
     asientoFacturaVenta(factura, creadorId).catch(() => {});

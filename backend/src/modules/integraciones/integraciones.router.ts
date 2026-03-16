@@ -159,6 +159,100 @@ router.get('/api-docs/html', (_req: Request, res: Response) => {
 });
 
 // ============================================
+// API KEYS CRUD
+// ============================================
+
+// GET /api-keys - list all API keys
+router.get('/api-keys', async (req: any, res: Response) => {
+  try {
+    const keys = await prisma.apiKey.findMany({ orderBy: { createdAt: 'desc' } });
+    res.json(keys);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api-keys - create API key
+router.post('/api-keys', async (req: any, res: Response) => {
+  try {
+    const { nombre, permisos } = req.body;
+    const key = crypto.randomUUID();
+    const apiKey = await prisma.apiKey.create({
+      data: { nombre, key, permisos: permisos || [] },
+    });
+    res.status(201).json(apiKey);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// DELETE /api-keys/:id - delete API key
+router.delete('/api-keys/:id', async (req: any, res: Response) => {
+  try {
+    await prisma.apiKey.delete({ where: { id: req.params.id } });
+    res.json({ ok: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================
+// PUBLIC API (v1) - validated by API key
+// ============================================
+
+async function validateApiKey(req: any, res: Response, next: any) {
+  const apiKeyHeader = req.headers['x-api-key'];
+  if (!apiKeyHeader) return res.status(401).json({ error: 'API key requerida' });
+
+  const apiKey = await prisma.apiKey.findUnique({ where: { key: apiKeyHeader as string } });
+  if (!apiKey || !apiKey.activa) return res.status(401).json({ error: 'API key invalida' });
+
+  await prisma.apiKey.update({ where: { id: apiKey.id }, data: { ultimoUso: new Date() } });
+  next();
+}
+
+// GET /v1/facturas - list facturas (public API)
+router.get('/v1/facturas', validateApiKey, async (req: any, res: Response) => {
+  try {
+    const facturas = await prisma.factura.findMany({
+      include: { cliente: { select: { nombre: true } } },
+      orderBy: { fecha: 'desc' },
+      take: 100,
+    });
+    res.json(facturas);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /v1/clientes - list clientes (public API)
+router.get('/v1/clientes', validateApiKey, async (req: any, res: Response) => {
+  try {
+    const clientes = await prisma.cliente.findMany({
+      where: { activo: true },
+      orderBy: { nombre: 'asc' },
+      take: 100,
+    });
+    res.json(clientes);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /v1/cobros - list cobros (public API)
+router.get('/v1/cobros', validateApiKey, async (req: any, res: Response) => {
+  try {
+    const cobros = await prisma.cobro.findMany({
+      orderBy: { fecha: 'desc' },
+      take: 100,
+    });
+    res.json(cobros);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================
 // WEBHOOKS CRUD
 // ============================================
 const WEBHOOK_EVENTS = [

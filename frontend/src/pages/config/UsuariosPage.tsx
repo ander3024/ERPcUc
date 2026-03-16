@@ -3,13 +3,23 @@ import { useState, useEffect, useCallback } from 'react';
 const API = '/api/config';
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '—';
 
-const ROLES = ['SUPERADMIN', 'ADMIN', 'CONTABLE', 'COMERCIAL', 'ALMACENERO', 'EMPLEADO'];
+const ROLES = ['SUPERADMIN', 'ADMIN', 'COMERCIAL', 'ALMACEN', 'CONTABLE', 'RRHH', 'EMPLEADO'];
+const ROL_LABELS: Record<string, string> = {
+  SUPERADMIN: 'Super Admin',
+  ADMIN: 'Administrador',
+  COMERCIAL: 'Comercial',
+  ALMACEN: 'Almacen',
+  CONTABLE: 'Contable',
+  RRHH: 'Recursos Humanos',
+  EMPLEADO: 'Empleado',
+};
 const ROL_COLORS: Record<string, string> = {
   SUPERADMIN: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
   ADMIN:      'bg-blue-500/10 text-blue-400 border-blue-500/20',
-  CONTABLE:   'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
   COMERCIAL:  'bg-green-500/10 text-green-400 border-green-500/20',
-  ALMACENERO: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
+  ALMACEN:    'bg-orange-500/10 text-orange-400 border-orange-500/20',
+  CONTABLE:   'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
+  RRHH:       'bg-pink-500/10 text-pink-400 border-pink-500/20',
   EMPLEADO:   'bg-slate-500/10 text-slate-400 border-slate-500/20',
 };
 
@@ -141,7 +151,7 @@ export default function UsuariosPage() {
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`text-xs px-2 py-1 rounded-full border font-medium ${rolCls}`}>{u.rol}</span>
+                    <span className={`text-xs px-2 py-1 rounded-full border font-medium ${rolCls}`}>{ROL_LABELS[u.rol] || u.rol}</span>
                   </td>
                   <td className="px-4 py-3 text-sm text-slate-400">{u.telefono || '—'}</td>
                   <td className="px-4 py-3 text-sm text-slate-400">{fmtDate(u.ultimoAcceso)}</td>
@@ -207,7 +217,7 @@ export default function UsuariosPage() {
                 <label className="block text-xs text-slate-500 mb-1.5">Rol</label>
                 <select value={form.rol} onChange={e => setForm(p => ({ ...p, rol: e.target.value }))}
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
-                  {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                  {ROLES.map(r => <option key={r} value={r}>{ROL_LABELS[r] || r}</option>)}
                 </select>
               </div>
               <div>

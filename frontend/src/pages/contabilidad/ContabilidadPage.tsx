@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
-import { BookOpen, TrendingUp, BarChart2, List, Search, Plus, RefreshCw, X, Save, Trash2, AlertTriangle, ChevronRight, ArrowUpDown, Landmark, PiggyBank, FileText, Lock, CheckCircle, XCircle, Building2 } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef, DragEvent } from 'react';
+import { BookOpen, TrendingUp, BarChart2, List, Search, Plus, RefreshCw, X, Save, Trash2, AlertTriangle, ChevronRight, ArrowUpDown, Landmark, PiggyBank, FileText, Lock, CheckCircle, XCircle, Building2, Upload, Wand2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
@@ -573,6 +574,13 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
   const [formCuenta, setFormCuenta] = useState({ nombre: '', iban: '', entidad: '', saldoInicial: 0 });
   const [formMov, setFormMov] = useState({ fecha: new Date().toISOString().slice(0,10), concepto: '', importe: 0, tipo: 'OTROS', referencia: '' });
   const [pendientes, setPendientes] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [autoConciliando, setAutoConciliando] = useState(false);
+  const [showSugerencias, setShowSugerencias] = useState<string|null>(null);
+  const [sugerencias, setSugerencias] = useState<any[]>([]);
+  const [loadingSugerencias, setLoadingSugerencias] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const cargarCuentas = async () => {
     try {
@@ -624,10 +632,109 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
     cargarMovimientos(); cargarResumen();
   };
 
+  const handleFileDrop = async (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    await importarArchivo(file);
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await importarArchivo(file);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const importarArchivo = async (file: File) => {
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const r = await fetch(API + '/banco/importar-n43', {
+        method: 'POST', headers: H(),
+        body: JSON.stringify({ contenido: text })
+      });
+      if (!r.ok) throw new Error('Error al importar');
+      const result = await r.json();
+      toast.success(`Importados ${result.importados || 0} movimientos`);
+      cargarMovimientos();
+      cargarResumen();
+    } catch (err: any) {
+      toast.error(err.message || 'Error al importar archivo');
+    }
+    setImporting(false);
+  };
+
+  const autoConciliar = async () => {
+    setAutoConciliando(true);
+    try {
+      const r = await fetch(API + '/banco/auto-conciliar', { method: 'POST', headers: H() });
+      if (!r.ok) throw new Error('Error en auto-conciliacion');
+      const result = await r.json();
+      toast.success(`Conciliados ${result.conciliados || 0} movimientos`);
+      cargarMovimientos();
+      cargarResumen();
+    } catch (err: any) {
+      toast.error(err.message || 'Error al auto-conciliar');
+    }
+    setAutoConciliando(false);
+  };
+
+  const abrirSugerencias = async (movId: string) => {
+    setShowSugerencias(movId);
+    setLoadingSugerencias(true);
+    try {
+      const r = await fetch(API + '/banco/sugerencias/' + movId, { headers: H() });
+      const json = await r.json();
+      setSugerencias(Array.isArray(json) ? json : json.data || []);
+    } catch {
+      toast.error('Error al cargar sugerencias');
+      setSugerencias([]);
+    }
+    setLoadingSugerencias(false);
+  };
+
+  const conciliarConSugerencia = async (movId: string, cobroId: string) => {
+    try {
+      await fetch(API + '/contabilidad/banco/movimientos/' + movId + '/conciliar', {
+        method: 'PUT', headers: H(),
+        body: JSON.stringify({ cobroId })
+      });
+      toast.success('Movimiento conciliado');
+      setShowSugerencias(null);
+      cargarMovimientos();
+      cargarResumen();
+    } catch {
+      toast.error('Error al conciliar');
+    }
+  };
+
   const cuentaSel = cuentas.find(c => c.id === selCuenta);
 
   return (
     <div className="space-y-4">
+      {/* Drag & drop zone for N43/TXT import */}
+      <div
+        onDragOver={e => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={handleFileDrop}
+        onClick={() => fileInputRef.current?.click()}
+        className={"border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors " +
+          (dragging ? 'border-blue-500 bg-blue-500/10' : 'border-slate-700 hover:border-slate-600 bg-slate-800/50')}
+      >
+        <input ref={fileInputRef} type="file" accept=".n43,.txt,.csv" className="hidden" onChange={handleFileSelect} />
+        <Upload className={"w-8 h-8 mx-auto mb-2 " + (dragging ? 'text-blue-400' : 'text-slate-500')} />
+        {importing ? (
+          <p className="text-blue-400 text-sm font-medium">Importando archivo...</p>
+        ) : (
+          <>
+            <p className="text-slate-400 text-sm">Arrastra un archivo .n43 o .txt aqui, o haz clic para seleccionar</p>
+            <p className="text-slate-500 text-xs mt-1">Importacion de extracto bancario</p>
+          </>
+        )}
+      </div>
+
       <div className="flex items-center gap-3">
         <select value={selCuenta} onChange={e => setSelCuenta(e.target.value)}
           className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white flex-1">
@@ -640,6 +747,10 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
           <option value="false">Pendientes</option>
           <option value="true">Conciliados</option>
         </select>
+        <button onClick={autoConciliar} disabled={autoConciliando}
+          className="flex items-center gap-1 px-3 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-lg text-sm">
+          <Wand2 className={"w-4 h-4 " + (autoConciliando ? 'animate-spin' : '')} />{autoConciliando ? 'Conciliando...' : 'Auto-conciliar'}
+        </button>
         <button onClick={() => setShowNewCuenta(!showNewCuenta)} className="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm"><Building2 className="w-4 h-4"/></button>
         {selCuenta && <button onClick={() => setShowNewMov(!showNewMov)} className="flex items-center gap-1 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm"><Plus className="w-4 h-4"/>Movimiento</button>}
       </div>
@@ -715,12 +826,64 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
                 <td className="px-4 py-2.5 text-right">
                   {m.conciliado
                     ? <button onClick={() => desconciliar(m.id)} className="text-xs text-orange-400 hover:text-orange-300">Desconciliar</button>
-                    : <button onClick={() => conciliar(m.id)} className="text-xs text-emerald-400 hover:text-emerald-300">Conciliar</button>
+                    : <div className="flex items-center gap-2 justify-end">
+                        <button onClick={() => abrirSugerencias(m.id)} className="text-xs text-blue-400 hover:text-blue-300">Conciliar</button>
+                      </div>
                   }
                 </td>
               </tr>
             ))}</tbody>
           </table>
+        </div>
+      )}
+
+      {/* Modal de sugerencias de conciliacion */}
+      {showSugerencias && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={() => setShowSugerencias(null)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-lg max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-white font-semibold text-lg">Sugerencias de conciliacion</h3>
+              <button onClick={() => setShowSugerencias(null)} className="text-slate-400 hover:text-white"><X className="w-5 h-5"/></button>
+            </div>
+            {loadingSugerencias ? (
+              <div className="text-center py-8"><div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto"/></div>
+            ) : sugerencias.length === 0 ? (
+              <div className="text-center py-8 text-slate-500">
+                <p className="font-medium">No hay sugerencias</p>
+                <p className="text-sm mt-1">No se encontraron cobros que coincidan</p>
+                <button onClick={() => { conciliar(showSugerencias); setShowSugerencias(null); }}
+                  className="mt-4 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm">
+                  Conciliar manualmente
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {sugerencias.map((s: any) => (
+                  <div key={s.id} className="bg-slate-800 border border-slate-700 rounded-xl p-4 hover:border-blue-500/50 transition-colors">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-white font-medium text-sm">{s.concepto || s.referencia || 'Cobro'}</div>
+                        <div className="text-xs text-slate-400 mt-1">{s.cliente || ''} {s.fecha ? ' - ' + fmtDate(s.fecha) : ''}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-emerald-400 font-semibold">{fmt(s.importe)}</div>
+                        <button onClick={() => conciliarConSugerencia(showSugerencias!, s.id)}
+                          className="text-xs px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded mt-1">
+                          Vincular
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                <div className="border-t border-slate-700 pt-3">
+                  <button onClick={() => { conciliar(showSugerencias); setShowSugerencias(null); }}
+                    className="w-full px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm">
+                    Conciliar sin vincular
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -734,6 +897,11 @@ function TabPresupuestoContable({ ejercicio }: { ejercicio: number }) {
   const [showNew, setShowNew] = useState(false);
   const [form, setForm] = useState({ nombre: '', observaciones: '' });
   const [selId, setSelId] = useState<string|null>(null);
+  const [cuentas, setCuentas] = useState<any[]>([]);
+  const [partidas, setPartidas] = useState<Record<string, Record<number, number>>>({});
+  const [partidasReales, setPartidasReales] = useState<Record<string, Record<number, number>>>({});
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
 
   const cargar = async () => {
     setLoading(true);
@@ -744,7 +912,33 @@ function TabPresupuestoContable({ ejercicio }: { ejercicio: number }) {
     setLoading(false);
   };
 
-  useEffect(() => { cargar(); }, [ejercicio]);
+  const cargarCuentasContables = async () => {
+    try {
+      const r = await fetch(API + '/contabilidad/cuentas', { headers: H() }).then(r => r.json());
+      setCuentas(Array.isArray(r) ? r : []);
+    } catch {}
+  };
+
+  useEffect(() => { cargar(); cargarCuentasContables(); }, [ejercicio]);
+
+  // When a presupuesto is selected, build partidas grid from its data
+  useEffect(() => {
+    const sel = presupuestos.find(p => p.id === selId);
+    if (!sel) { setPartidas({}); setPartidasReales({}); setDirty(false); return; }
+    const prev: Record<string, Record<number, number>> = {};
+    const real: Record<string, Record<number, number>> = {};
+    (sel.partidas || []).forEach((p: any) => {
+      const cId = p.cuentaContableId || p.cuentaId || '';
+      if (!prev[cId]) prev[cId] = {};
+      if (!real[cId]) real[cId] = {};
+      const m = typeof p.mes === 'number' ? p.mes : 0;
+      prev[cId][m] = p.importePrevisto || 0;
+      real[cId][m] = p.importeReal || 0;
+    });
+    setPartidas(prev);
+    setPartidasReales(real);
+    setDirty(false);
+  }, [selId, presupuestos]);
 
   const crear = async () => {
     await fetch(API + '/contabilidad/presupuestos-contables', { method: 'POST', headers: H(), body: JSON.stringify({ ...form, ejercicio }) });
@@ -758,13 +952,71 @@ function TabPresupuestoContable({ ejercicio }: { ejercicio: number }) {
     cargar();
   };
 
+  const updatePartida = (cuentaId: string, mes: number, valor: number) => {
+    setPartidas(prev => ({
+      ...prev,
+      [cuentaId]: { ...(prev[cuentaId] || {}), [mes]: valor }
+    }));
+    setDirty(true);
+  };
+
+  const addCuentaToPresupuesto = (cuentaId: string) => {
+    if (partidas[cuentaId]) return;
+    const init: Record<number, number> = {};
+    for (let m = 1; m <= 12; m++) init[m] = 0;
+    setPartidas(prev => ({ ...prev, [cuentaId]: init }));
+    setDirty(true);
+  };
+
+  const guardarPartidas = async () => {
+    if (!selId) return;
+    setSaving(true);
+    try {
+      const items: any[] = [];
+      Object.entries(partidas).forEach(([cuentaId, meses]) => {
+        Object.entries(meses).forEach(([mes, importe]) => {
+          items.push({ cuentaContableId: cuentaId, mes: parseInt(mes), importePrevisto: importe });
+        });
+      });
+      await fetch(API + '/contabilidad/presupuestos-contables/' + selId + '/partidas', {
+        method: 'PUT', headers: H(),
+        body: JSON.stringify({ partidas: items })
+      });
+      toast.success('Presupuesto guardado');
+      setDirty(false);
+      cargar();
+    } catch {
+      toast.error('Error al guardar');
+    }
+    setSaving(false);
+  };
+
   const sel = presupuestos.find(p => p.id === selId);
+  const cuentasEnPresupuesto = Object.keys(partidas);
+  const cuentasDisponibles = cuentas.filter(c => !cuentasEnPresupuesto.includes(c.id));
+
+  const getTotalPrevisto = (cuentaId: string) => Object.values(partidas[cuentaId] || {}).reduce((s, v) => s + v, 0);
+  const getTotalReal = (cuentaId: string) => Object.values(partidasReales[cuentaId] || {}).reduce((s, v) => s + v, 0);
+  const getDesviacion = (cuentaId: string) => {
+    const prev = getTotalPrevisto(cuentaId);
+    const real = getTotalReal(cuentaId);
+    if (prev === 0) return 0;
+    return ((real - prev) / prev) * 100;
+  };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 overflow-auto">
       <div className="flex items-center justify-between">
         <h3 className="text-white font-semibold">Presupuestos contables {ejercicio}</h3>
-        <button onClick={() => setShowNew(!showNew)} className="flex items-center gap-1 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm"><Plus className="w-4 h-4"/>Nuevo</button>
+        <div className="flex items-center gap-2">
+          {sel && dirty && (
+            <button onClick={guardarPartidas} disabled={saving}
+              className="flex items-center gap-1 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-lg text-sm font-medium">
+              <Save className="w-4 h-4"/>{saving ? 'Guardando...' : 'Guardar cambios'}
+            </button>
+          )}
+          <button onClick={() => setShowNew(!showNew)} className="flex items-center gap-1 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm"><Plus className="w-4 h-4"/>Nuevo</button>
+        </div>
       </div>
 
       {showNew && (
@@ -780,24 +1032,105 @@ function TabPresupuestoContable({ ejercicio }: { ejercicio: number }) {
       ) : presupuestos.length === 0 ? (
         <div className="text-center py-12 text-slate-500"><PiggyBank className="w-12 h-12 mx-auto mb-3 opacity-30"/><p>No hay presupuestos contables para {ejercicio}</p></div>
       ) : (
-        <div className="grid grid-cols-1 gap-3">
-          {presupuestos.map(p => (
-            <div key={p.id} onClick={() => setSelId(selId === p.id ? null : p.id)}
-              className={"bg-slate-800 border rounded-xl p-4 cursor-pointer transition-colors " + (selId === p.id ? 'border-blue-500' : 'border-slate-700 hover:border-slate-600')}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-white font-medium">{p.nombre}</div>
-                  <div className="text-xs text-slate-500 mt-1">{p.partidas?.length || 0} partidas · {p.estado} · {fmtDate(p.createdAt)}</div>
+        <>
+          <div className="grid grid-cols-1 gap-3">
+            {presupuestos.map(p => (
+              <div key={p.id} onClick={() => setSelId(selId === p.id ? null : p.id)}
+                className={"bg-slate-800 border rounded-xl p-4 cursor-pointer transition-colors " + (selId === p.id ? 'border-blue-500' : 'border-slate-700 hover:border-slate-600')}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-white font-medium">{p.nombre}</div>
+                    <div className="text-xs text-slate-500 mt-1">{p.partidas?.length || 0} partidas · {p.estado} · {fmtDate(p.createdAt)}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={"text-xs px-2 py-1 rounded " + (p.estado === 'APROBADO' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-700 text-slate-300')}>{p.estado}</span>
+                    <button onClick={e => { e.stopPropagation(); eliminar(p.id); }} className="p-1 text-slate-500 hover:text-red-400"><Trash2 className="w-4 h-4"/></button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className={"text-xs px-2 py-1 rounded " + (p.estado === 'APROBADO' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-700 text-slate-300')}>{p.estado}</span>
-                  <button onClick={e => { e.stopPropagation(); eliminar(p.id); }} className="p-1 text-slate-500 hover:text-red-400"><Trash2 className="w-4 h-4"/></button>
-                </div>
+                {p.observaciones && <div className="text-xs text-slate-400 mt-2">{p.observaciones}</div>}
               </div>
-              {p.observaciones && <div className="text-xs text-slate-400 mt-2">{p.observaciones}</div>}
+            ))}
+          </div>
+
+          {sel && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <h4 className="text-white font-semibold flex-1">Partidas de "{sel.nombre}"</h4>
+                {cuentasDisponibles.length > 0 && (
+                  <select onChange={e => { if (e.target.value) addCuentaToPresupuesto(e.target.value); e.target.value = ''; }}
+                    className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none" defaultValue="">
+                    <option value="" disabled>+ Agregar cuenta...</option>
+                    {cuentasDisponibles.map(c => <option key={c.id} value={c.id}>{c.codigo} - {c.nombre}</option>)}
+                  </select>
+                )}
+              </div>
+
+              {cuentasEnPresupuesto.length === 0 ? (
+                <div className="text-center py-8 text-slate-500">
+                  <p>No hay partidas. Agrega cuentas contables al presupuesto.</p>
+                </div>
+              ) : (
+                <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-700 bg-slate-700/30">
+                        <th className="text-left text-slate-400 font-medium px-3 py-2.5 uppercase tracking-wide whitespace-nowrap sticky left-0 bg-slate-800 z-10">Cuenta</th>
+                        {MESES.map(m => <th key={m} className="text-right text-slate-400 font-medium px-2 py-2.5 uppercase tracking-wide">{m}</th>)}
+                        <th className="text-right text-slate-400 font-medium px-3 py-2.5 uppercase tracking-wide whitespace-nowrap">Total Presup</th>
+                        <th className="text-right text-slate-400 font-medium px-3 py-2.5 uppercase tracking-wide whitespace-nowrap">Total Real</th>
+                        <th className="text-right text-slate-400 font-medium px-3 py-2.5 uppercase tracking-wide whitespace-nowrap">Desv %</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cuentasEnPresupuesto.map(cId => {
+                        const cuenta = cuentas.find(c => c.id === cId);
+                        const desv = getDesviacion(cId);
+                        const totalP = getTotalPrevisto(cId);
+                        const totalR = getTotalReal(cId);
+                        return (
+                          <tr key={cId} className="border-b border-slate-700/50 hover:bg-slate-700/20">
+                            <td className="px-3 py-2 text-white font-medium whitespace-nowrap sticky left-0 bg-slate-800 z-10">
+                              <span className="text-slate-500 font-mono mr-1">{cuenta?.codigo || ''}</span>
+                              {cuenta?.nombre || cId}
+                            </td>
+                            {Array.from({length: 12}, (_, i) => i + 1).map(m => (
+                              <td key={m} className="px-1 py-1">
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  value={partidas[cId]?.[m] || 0}
+                                  onChange={e => updatePartida(cId, m, parseFloat(e.target.value) || 0)}
+                                  className="w-20 bg-slate-700/50 border border-slate-600/50 rounded px-1.5 py-1 text-xs text-white text-right focus:outline-none focus:border-blue-500 hover:border-slate-500"
+                                />
+                              </td>
+                            ))}
+                            <td className="px-3 py-2 text-right text-white font-semibold whitespace-nowrap">{fmt(totalP)}</td>
+                            <td className="px-3 py-2 text-right text-slate-300 whitespace-nowrap">{fmt(totalR)}</td>
+                            <td className={"px-3 py-2 text-right font-semibold whitespace-nowrap " + (desv <= 0 ? 'text-emerald-400' : desv <= 10 ? 'text-yellow-400' : 'text-red-400')}>
+                              {desv > 0 ? '+' : ''}{desv.toFixed(1)}%
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot className="border-t-2 border-slate-600">
+                      <tr>
+                        <td className="px-3 py-2.5 text-white font-bold sticky left-0 bg-slate-800 z-10">TOTAL</td>
+                        {Array.from({length: 12}, (_, i) => i + 1).map(m => {
+                          const total = cuentasEnPresupuesto.reduce((s, cId) => s + (partidas[cId]?.[m] || 0), 0);
+                          return <td key={m} className="px-2 py-2.5 text-right text-white font-medium">{fmt(total)}</td>;
+                        })}
+                        <td className="px-3 py-2.5 text-right text-white font-bold">{fmt(cuentasEnPresupuesto.reduce((s, cId) => s + getTotalPrevisto(cId), 0))}</td>
+                        <td className="px-3 py-2.5 text-right text-slate-300 font-bold">{fmt(cuentasEnPresupuesto.reduce((s, cId) => s + getTotalReal(cId), 0))}</td>
+                        <td className="px-3 py-2.5" />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   );

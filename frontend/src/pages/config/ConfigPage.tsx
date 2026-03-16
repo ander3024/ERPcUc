@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Building2, Save, Upload, X, Settings, Users, FileText, Calendar, Shield, Loader2, ChevronRight, Lock, CheckCircle, AlertTriangle, BarChart3, ArrowRight } from 'lucide-react';
+import { Building2, Save, Upload, X, Settings, Users, FileText, Calendar, Shield, Loader2, ChevronRight, Lock, CheckCircle, AlertTriangle, BarChart3, ArrowRight, Rocket } from 'lucide-react';
+import { ResetOnboarding } from '../../components/ui/Onboarding';
 
 const API = '/api';
 const inp = 'w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500';
@@ -229,6 +230,15 @@ export default function ConfigPage() {
           </button>
         </div>
       )}
+
+      {/* Onboarding reset */}
+      <div className="mt-8 pt-6 border-t border-slate-700/50 flex items-center justify-between">
+        <div className="flex items-center gap-2 text-slate-500 text-sm">
+          <Rocket className="w-4 h-4" />
+          <span>Asistente de configuracion inicial</span>
+        </div>
+        <ResetOnboarding />
+      </div>
     </div>
   );
 }

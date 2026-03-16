@@ -301,6 +301,19 @@ async function emitirFacturaRecurrente(id: string, creadorId?: string) {
   // Generate vencimientos
   await generarVencimientos(factura.id);
 
+  // Crear cobro PENDIENTE
+  await prisma.cobro.create({
+    data: {
+      facturaId: factura.id,
+      clienteId: recurrente.clienteId,
+      importe: total,
+      fecha: new Date(),
+      formaPago: 'Transferencia',
+      estado: 'PENDIENTE',
+      observaciones: 'Cobro pendiente generado automaticamente (recurrente)'
+    }
+  });
+
   // Calculate next emission date
   const proximaEmision = calcularSiguienteEmision(
     recurrente.proximaEmision,

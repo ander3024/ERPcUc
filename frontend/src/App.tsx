@@ -11,6 +11,8 @@ import { LoadingScreen } from './components/ui/LoadingScreen';
 import { Onboarding } from './components/ui/Onboarding';
 
 const LoginPage            = lazy(() => import('./pages/auth/LoginPage'));
+const PortalClientePage    = lazy(() => import('./pages/portal/PortalClientePage'));
+const FirmarPresupuestoPage = lazy(() => import('./pages/portal/FirmarPresupuestoPage'));
 const DashboardPage        = lazy(() => import('./pages/dashboard/DashboardPage'));
 const ClientesPage         = lazy(() => import('./pages/clientes/ClientesPage'));
 const ClienteDetallePage   = lazy(() => import('./pages/clientes/ClienteDetallePage'));
@@ -46,8 +48,32 @@ const EmailConfigPage      = lazy(() => import('./pages/config/EmailConfigPage')
 const PlantillasPage       = lazy(() => import('./pages/config/PlantillasPage'));
 const AgentesPage          = lazy(() => import('./pages/config/AgentesPage'));
 const FormasPagoPage       = lazy(() => import('./pages/config/FormasPagoPage'));
+const SeriesPage           = lazy(() => import('./pages/config/SeriesPage'));
 const CRMPage              = lazy(() => import('./pages/crm/CRMPage'));
+const EmailPage            = lazy(() => import('./pages/EmailPage'));
 const IntegracionesPage    = lazy(() => import('./pages/integraciones/IntegracionesPage'));
+const MagentoPage          = lazy(() => import('./pages/integraciones/MagentoPage'));
+const EcommercePage        = lazy(() => import('./pages/EcommercePage'));
+const CashFlowPage         = lazy(() => import('./pages/tesoreria/CashFlowPage'));
+const ComisionesPage       = lazy(() => import('./pages/config/ComisionesPage'));
+const AutomatizacionesPage = lazy(() => import('./pages/config/AutomatizacionesPage'));
+const AutopilotPage        = lazy(() => import('./pages/config/AutopilotPage'));
+const TwoFactorSetupPage  = lazy(() => import('./pages/config/TwoFactorSetupPage'));
+const ProyectosPage        = lazy(() => import('./pages/proyectos/ProyectosPage'));
+const FabricacionPage      = lazy(() => import('./pages/fabricacion/FabricacionPage'));
+const NotificacionesPage   = lazy(() => import('./pages/notificaciones/NotificacionesPage'));
+const CapturaGastoPage     = lazy(() => import('./pages/CapturaGastoPage'));
+const ImportacionPage      = lazy(() => import('./pages/ImportacionPage'));
+const BIPage               = lazy(() => import('./pages/BIPage'));
+const EmpresasPage         = lazy(() => import('./pages/config/EmpresasPage'));
+const CalendarioPage       = lazy(() => import('./pages/CalendarioPage'));
+const DocumentosPage       = lazy(() => import('./pages/DocumentosPage'));
+const RecordatoriosPage    = lazy(() => import('./pages/RecordatoriosPage'));
+const FichajePage          = lazy(() => import('./pages/FichajePage'));
+const ContratosPage        = lazy(() => import('./pages/ContratosPage'));
+const DashboardKPIPage     = lazy(() => import('./pages/DashboardKPIPage'));
+const MapaClientesPage     = lazy(() => import('./pages/MapaClientesPage'));
+const WhatsAppConfigPage   = lazy(() => import('./pages/WhatsAppConfigPage'));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
 
@@ -60,6 +86,8 @@ export default function App() {
           <Suspense fallback={<LoadingScreen />}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/portal/:token" element={<PortalClientePage />} />
+              <Route path="/firmar/:firmaToken" element={<FirmarPresupuestoPage />} />
               <Route element={<PrivateRoute />}>
                 <Route element={<EjercicioProvider><AppLayout /></EjercicioProvider>}>
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -81,7 +109,7 @@ export default function App() {
                   <Route path="/ventas/cobros" element={<CobrosPage />} />
                   <Route path="/ventas/recurrentes" element={<RecurrentesPage />} />
                   <Route path="/ventas/recurrentes/nuevo" element={<NuevaRecurrentePage />} />
-                  <Route path="/facturas" element={<FacturasPage />} />
+                  <Route path="/facturas" element={<Navigate to="/ventas/facturas" replace />} />
                   <Route path="/facturas/:id" element={<FacturaDetalleLegacy />} />
                   <Route path="/compras" element={<Navigate to="/compras/pedidos" replace />} />
                   <Route path="/compras/nuevo/:tipo" element={<NuevoDocumentoCompraPage />} />
@@ -94,6 +122,7 @@ export default function App() {
                   <Route path="/contabilidad" element={<ContabilidadPage />} />
                   <Route path="/tpv" element={<TPVPage />} />
                   <Route path="/crm" element={<CRMPage />} />
+                  <Route path="/email" element={<EmailPage />} />
                   <Route path="/rrhh" element={<RRHHPage />} />
                   <Route path="/config" element={<ConfigPage />} />
                   <Route path="/config/usuarios" element={<UsuariosPage />} />
@@ -101,14 +130,42 @@ export default function App() {
                   <Route path="/config/plantillas" element={<PlantillasPage />} />
                   <Route path="/config/agentes" element={<AgentesPage />} />
                   <Route path="/config/formas-pago" element={<FormasPagoPage />} />
+                  <Route path="/config/series" element={<SeriesPage />} />
                   <Route path="/integraciones" element={<IntegracionesPage />} />
+                  <Route path="/integraciones/magento" element={<Navigate to="/integraciones/ecommerce" replace />} />
+                  <Route path="/integraciones/ecommerce" element={<EcommercePage />} />
+                  <Route path="/tesoreria/cashflow" element={<CashFlowPage />} />
+                  <Route path="/config/comisiones" element={<ComisionesPage />} />
+                  <Route path="/config/automatizaciones" element={<AutomatizacionesPage />} />
+                  <Route path="/config/autopilot" element={<AutopilotPage />} />
+                  <Route path="/config/2fa" element={<TwoFactorSetupPage />} />
+                  <Route path="/config/empresas" element={<EmpresasPage />} />
+                  <Route path="/proyectos" element={<ProyectosPage />} />
+                  <Route path="/fabricacion" element={<FabricacionPage />} />
+                  <Route path="/notificaciones" element={<NotificacionesPage />} />
+                  <Route path="/gastos/captura" element={<CapturaGastoPage />} />
+                  <Route path="/importacion" element={<ImportacionPage />} />
+                  <Route path="/informes/bi" element={<BIPage />} />
+                  <Route path="/calendario" element={<CalendarioPage />} />
+                  <Route path="/documentos" element={<DocumentosPage />} />
+                  <Route path="/crm/recordatorios" element={<RecordatoriosPage />} />
+                  <Route path="/rrhh/fichaje" element={<FichajePage />} />
+                  <Route path="/ventas/contratos" element={<ContratosPage />} />
+                  <Route path="/dashboard/kpi" element={<DashboardKPIPage />} />
+                  <Route path="/clientes/mapa" element={<MapaClientesPage />} />
+                  <Route path="/config/whatsapp" element={<WhatsAppConfigPage />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Route>
               </Route>
             </Routes>
           </Suspense>
           <Onboarding />
-          <Toaster position="top-right" toastOptions={{ style: { background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155' } }} />
+          <Toaster position="bottom-right" toastOptions={{
+            duration: 3000,
+            style: { background: '#0f172a', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '12px', padding: '12px 16px', fontSize: '14px', maxWidth: '400px' },
+            success: { iconTheme: { primary: '#22c55e', secondary: '#fff' } },
+            error: { iconTheme: { primary: '#ef4444', secondary: '#fff' } },
+          }} />
         </AuthProvider>
       </BrowserRouter>
       </ThemeProvider>

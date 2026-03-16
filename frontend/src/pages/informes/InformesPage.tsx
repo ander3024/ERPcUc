@@ -1,6 +1,27 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, Component, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BarChart3, TrendingUp, Download, Calendar, AlertTriangle, Euro, Package, Printer, ArrowUpDown, Users, ShoppingCart, Clock, Wallet } from 'lucide-react';
+
+class InformesErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: string }> {
+  state = { hasError: false, error: '' };
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error: error.message };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-12 text-center">
+          <AlertTriangle className="w-12 h-12 mx-auto mb-3 text-red-400 opacity-60" />
+          <p className="text-white font-semibold mb-1">Error al renderizar el informe</p>
+          <p className="text-slate-500 text-sm mb-4">{this.state.error}</p>
+          <button onClick={() => this.setState({ hasError: false, error: '' })}
+            className="text-indigo-400 hover:text-indigo-300 text-sm underline">Reintentar</button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
@@ -259,6 +280,7 @@ export default function InformesPage() {
 
       {loading && <div className="p-12 text-center text-slate-400">Cargando informe...</div>}
 
+      <InformesErrorBoundary>
       {/* ============================================ */}
       {/* TAB: VENTAS */}
       {/* ============================================ */}
@@ -277,9 +299,10 @@ export default function InformesPage() {
               <h3 className="text-white font-semibold mb-4">Ventas por mes {year}</h3>
               <div className="flex items-end gap-2" style={{ height: 200 }}>
                 {Array.from({ length: 12 }, (_, i) => {
-                  const mesData = data.porMes.find((m: any) => m.mes === i + 1);
+                  const porMes = Array.isArray(data.porMes) ? data.porMes : [];
+                  const mesData = porMes.find((m: any) => m.mes === i + 1);
                   const total = mesData?.total || 0;
-                  const maxTotal = Math.max(...data.porMes.map((x: any) => x.total), 1);
+                  const maxTotal = Math.max(...porMes.map((x: any) => x.total), 1);
                   const pct = (total / maxTotal) * 100;
                   return (
                     <div key={i} className="flex-1 flex flex-col items-center gap-1">
@@ -306,7 +329,7 @@ export default function InformesPage() {
                     <th key={h} className="text-left text-slate-400 text-xs font-medium px-3 py-3">{h}</th>
                   )}
                 </tr></thead>
-                <tbody>{data.topClientes.map((c: any, i: number) => (
+                <tbody>{(data.topClientes || []).map((c: any, i: number) => (
                   <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/30">
                     <td className="px-3 py-2 text-xs text-slate-500">{i + 1}</td>
                     <td className="px-3 py-2 text-sm text-white">{c.nombre}</td>
@@ -327,7 +350,7 @@ export default function InformesPage() {
                     <th key={h} className="text-left text-slate-400 text-xs font-medium px-3 py-3">{h}</th>
                   )}
                 </tr></thead>
-                <tbody>{data.porVendedor.map((v: any, i: number) => {
+                <tbody>{(Array.isArray(data.porVendedor) ? data.porVendedor : []).map((v: any, i: number) => {
                   const pct = data.resumen?.totalFacturado > 0
                     ? ((v.total / data.resumen.totalFacturado) * 100).toFixed(1)
                     : '0.0';
@@ -362,7 +385,7 @@ export default function InformesPage() {
                     <th key={h} className="text-left text-slate-400 text-xs font-medium px-3 py-3">{h}</th>
                   )}
                 </tr></thead>
-                <tbody>{data.porFamilia.slice(0, 15).map((f: any, i: number) => (
+                <tbody>{(Array.isArray(data.porFamilia) ? data.porFamilia : []).slice(0, 15).map((f: any, i: number) => (
                   <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/30">
                     <td className="px-3 py-2 text-sm text-white">{f.nombre}</td>
                     <td className="px-3 py-2 text-xs text-slate-400">{f.num}</td>
@@ -493,7 +516,7 @@ export default function InformesPage() {
                     <th key={h} className="text-left text-slate-400 text-xs font-medium px-3 py-3">{h}</th>
                   )}
                 </tr></thead>
-                <tbody>{data.clientesMorosos.map((c: any, i: number) => (
+                <tbody>{(Array.isArray(data.clientesMorosos) ? data.clientesMorosos : []).map((c: any, i: number) => (
                   <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/30">
                     <td className="px-3 py-2 text-sm text-white flex items-center gap-2">
                       <AlertTriangle className="w-3.5 h-3.5 text-red-400" />{c.nombre}
@@ -532,7 +555,7 @@ export default function InformesPage() {
                     <th key={h} className="text-left text-slate-400 text-xs font-medium px-3 py-3">{h}</th>
                   )}
                 </tr></thead>
-                <tbody>{data.articulosBajoMinimos.map((a: any) => {
+                <tbody>{(Array.isArray(data.articulosBajoMinimos) ? data.articulosBajoMinimos : []).map((a: any) => {
                   const deficit = (a.stockMinimo || 0) - (a.stockActual || 0);
                   return (
                     <tr key={a.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
@@ -560,7 +583,7 @@ export default function InformesPage() {
                     <th key={h} className="text-left text-slate-400 text-xs font-medium px-3 py-3">{h}</th>
                   )}
                 </tr></thead>
-                <tbody>{data.topArticulosVendidos.map((a: any, i: number) => (
+                <tbody>{(Array.isArray(data.topArticulosVendidos) ? data.topArticulosVendidos : []).map((a: any, i: number) => (
                   <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/30">
                     <td className="px-3 py-2 text-xs text-slate-500">{i + 1}</td>
                     <td className="px-3 py-2 text-xs font-mono text-blue-400">{a.referencia}</td>
@@ -666,7 +689,7 @@ export default function InformesPage() {
                   <tr key={f.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
                     <td className="px-3 py-2 text-xs font-mono text-blue-400">{f.numeroCompleto}</td>
                     <td className="px-3 py-2 text-xs text-slate-400">{fmtDate(f.fechaEmision)}</td>
-                    <td className="px-3 py-2 text-xs text-white">{f.cliente}</td>
+                    <td className="px-3 py-2 text-xs text-white">{f.cliente || '-'}</td>
                     <td className="px-3 py-2 text-xs text-slate-400">{f.cifNif || '-'}</td>
                     <td className="px-3 py-2 text-xs text-right text-slate-300">{fmt(f.baseImponible)}</td>
                     <td className="px-3 py-2 text-xs text-right text-blue-400">{fmt(f.totalIva)}</td>
@@ -731,8 +754,8 @@ export default function InformesPage() {
       {/* TAB: VENCIMIENTOS */}
       {/* ============================================ */}
       {!loading && tab === 'vencimientos' && data && (() => {
-        const vencimientos: any[] = data.vencimientos || data || [];
-        const totales = vencimientos.reduce((acc: any, v: any) => {
+        const vencimientos: any[] = Array.isArray(data.data) ? data.data : Array.isArray(data.vencimientos) ? data.vencimientos : Array.isArray(data) ? data : [];
+        const totales = data.totales || vencimientos.reduce((acc: any, v: any) => {
           const est = v.estado || '';
           if (est === 'PENDIENTE' || est === 'VENCIDO') acc.pendiente += (v.importe || 0);
           if (est === 'VENCIDO') acc.vencido += (v.importe || 0);
@@ -788,8 +811,8 @@ export default function InformesPage() {
                   )}
                   {vencimientos.map((v: any, i: number) => (
                     <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/30">
-                      <td className="px-3 py-2 text-xs font-mono text-blue-400">{v.factura}</td>
-                      <td className="px-3 py-2 text-sm text-white">{v.cliente}</td>
+                      <td className="px-3 py-2 text-xs font-mono text-blue-400">{v.factura?.numeroCompleto ?? '-'}</td>
+                      <td className="px-3 py-2 text-sm text-white">{v.factura?.cliente?.nombre ?? '-'}</td>
                       <td className="px-3 py-2 text-sm text-right font-bold text-white">{fmt(v.importe)}</td>
                       <td className="px-3 py-2 text-xs text-slate-400">{fmtDate(v.fechaVencimiento)}</td>
                       <td className="px-3 py-2">
@@ -825,8 +848,8 @@ export default function InformesPage() {
       {/* TAB: CARTERA COBROS */}
       {/* ============================================ */}
       {!loading && tab === 'cartera' && data && (() => {
-        const clientes: any[] = data.clientes || data || [];
-        const totalGeneral = clientes.reduce((sum: number, c: any) => sum + (c.totalPendiente || 0), 0);
+        const clientes: any[] = Array.isArray(data.clientes) ? data.clientes : [];
+        const totalGeneral = data.totalGeneral || clientes.reduce((sum: number, c: any) => sum + (c.subtotal || c.totalPendiente || 0), 0);
         const colorDias = (dias: number) => {
           if (dias < 15) return 'text-green-400';
           if (dias <= 30) return 'text-yellow-400';
@@ -851,7 +874,7 @@ export default function InformesPage() {
                     <Users className="w-4 h-4 text-indigo-400" />
                     <h3 className="text-white font-semibold">{cliente.nombre}</h3>
                   </div>
-                  <span className="text-sm font-bold text-orange-400">Pendiente: {fmt(cliente.totalPendiente)}</span>
+                  <span className="text-sm font-bold text-orange-400">Pendiente: {fmt(cliente.subtotal || cliente.totalPendiente || 0)}</span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full">
@@ -863,7 +886,7 @@ export default function InformesPage() {
                     <tbody>
                       {(cliente.facturas || []).map((f: any, fi: number) => (
                         <tr key={fi} className={'border-b border-slate-800/50 hover:bg-slate-800/30 ' + bgDias(f.diasVencido || 0)}>
-                          <td className="px-3 py-2 text-xs font-mono text-blue-400 pl-6">{f.factura}</td>
+                          <td className="px-3 py-2 text-xs font-mono text-blue-400 pl-6">{f.numeroCompleto ?? '-'}</td>
                           <td className="px-3 py-2 text-xs text-slate-400">{fmtDate(f.fecha)}</td>
                           <td className="px-3 py-2 text-sm text-white">{fmt(f.total)}</td>
                           <td className="px-3 py-2 text-sm text-green-400">{fmt(f.pagado)}</td>
@@ -907,6 +930,7 @@ export default function InformesPage() {
           </button>
         </div>
       )}
+      </InformesErrorBoundary>
     </div>
   );
 }

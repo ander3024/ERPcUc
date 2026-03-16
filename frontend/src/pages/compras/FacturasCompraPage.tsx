@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
+import { Avatar } from '../../components/ui/Avatar';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -267,19 +271,15 @@ function Table({ rows, loading, onRowClick, onSort, sortIcon: SortIconCmp }: Tab
         </thead>
         <tbody className="divide-y divide-slate-800 bg-slate-900">
           {loading ? (
-            Array.from({ length: 6 }).map((_, i) => (
-              <tr key={i}>
-                {headers.map((h) => (
-                  <td key={h.key} className="px-4 py-3">
-                    <div className="h-4 bg-slate-800 rounded animate-pulse w-3/4" />
-                  </td>
-                ))}
-              </tr>
-            ))
+            <tr>
+              <td colSpan={headers.length} className="p-0">
+                <SkeletonTable rows={8} cols={headers.length} />
+              </td>
+            </tr>
           ) : rows.length === 0 ? (
             <tr>
-              <td colSpan={headers.length} className="px-4 py-10 text-center text-slate-500">
-                No se encontraron facturas.
+              <td colSpan={headers.length} className="p-0">
+                <EmptyState icon={<svg className="w-7 h-7 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>} title="Sin facturas de compra" description="Registra las facturas de tus proveedores" />
               </td>
             </tr>
           ) : (
@@ -292,7 +292,7 @@ function Table({ rows, loading, onRowClick, onSort, sortIcon: SortIconCmp }: Tab
                 <td className="px-4 py-3 text-slate-200 font-medium">
                   {row.numeroProveedor || row.numero}
                 </td>
-                <td className="px-4 py-3 text-slate-300">{row.proveedor.nombre}</td>
+                <td className="px-4 py-3 text-slate-300"><div className="flex items-center gap-2"><Avatar name={row.proveedor.nombre} size="sm" />{row.proveedor.nombre}</div></td>
                 <td className="px-4 py-3 text-slate-400 tabular-nums">{fmtDate(row.fecha)}</td>
                 <td className="px-4 py-3 text-slate-400 tabular-nums">
                   <span className={row.estado === 'VENCIDA' ? 'text-red-400 font-medium' : ''}>
@@ -459,6 +459,7 @@ function DetailPanel({ facturaId, onClose, onToast }: DetailPanelProps) {
         throw new Error(err.message || 'Error al registrar el pago');
       }
       onToast('success', 'Pago registrado correctamente');
+      toast.success('Pago registrado correctamente');
       setPagoImporte('');
       fetchFactura(factura.id);
     } catch (err: any) {
@@ -475,6 +476,7 @@ function DetailPanel({ facturaId, onClose, onToast }: DetailPanelProps) {
       const res = await apiFetch(`/api/compras/pagos/${pagoId}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Error al eliminar el pago');
       onToast('success', 'Pago eliminado correctamente');
+      toast.success('Pago eliminado');
       fetchFactura(factura.id);
     } catch (err: any) {
       onToast('error', err.message || 'Error al eliminar el pago');
@@ -527,11 +529,7 @@ function DetailPanel({ facturaId, onClose, onToast }: DetailPanelProps) {
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
           {loading && (
-            <div className="space-y-4">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="h-4 bg-slate-800 rounded animate-pulse" style={{ width: `${60 + (i % 3) * 15}%` }} />
-              ))}
-            </div>
+            <SkeletonPanel />
           )}
 
           {!loading && factura && (

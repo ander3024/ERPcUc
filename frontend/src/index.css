@@ -1,28 +1,216 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
 * { box-sizing: border-box; }
+
+/* ═══════════════════════════════════════════════════
+   SCROLLBAR
+   ═══════════════════════════════════════════════════ */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: #0f172a; }
-::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+html.dark ::-webkit-scrollbar-track { background: #0f172a; }
+html.dark ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+html:not(.dark) ::-webkit-scrollbar-track { background: #f1f5f9; }
+html:not(.dark) ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
 
-/* Light theme overrides */
-html.light ::-webkit-scrollbar-track { background: #f1f5f9; }
-html.light ::-webkit-scrollbar-thumb { background: #cbd5e1; }
+/* ═══════════════════════════════════════════════════
+   LIGHT MODE — Global content fix
+   Applies inside <main> (content area) only.
+   Sidebar (<aside>) is NEVER affected.
+   ═══════════════════════════════════════════════════ */
 
-html.light .bg-slate-950 { background-color: #f8fafc !important; }
-html.light .bg-slate-900 { background-color: #ffffff !important; }
-html.light .bg-slate-800 { background-color: #f1f5f9 !important; }
-html.light .bg-slate-700 { background-color: #e2e8f0 !important; }
-html.light .border-slate-800 { border-color: #e2e8f0 !important; }
-html.light .border-slate-700 { border-color: #cbd5e1 !important; }
-html.light .border-slate-600 { border-color: #94a3b8 !important; }
-html.light .text-white { color: #0f172a !important; }
-html.light .text-slate-300 { color: #475569 !important; }
-html.light .text-slate-400 { color: #64748b !important; }
-html.light .text-slate-500 { color: #94a3b8 !important; }
-html.light .placeholder-slate-500::placeholder { color: #94a3b8 !important; }
-html.light .hover\:bg-slate-800:hover { background-color: #e2e8f0 !important; }
-html.light .hover\:bg-slate-700:hover { background-color: #cbd5e1 !important; }
-html.light .hover\:text-white:hover { color: #0f172a !important; }
-html.light .bg-black\/60 { background-color: rgba(0,0,0,0.3) !important; }
+/* --- Backgrounds: dark slates → white/light --- */
+html:not(.dark) main [class*="bg-slate-8"],
+html:not(.dark) main [class*="bg-slate-9"],
+html:not(.dark) main [class*="bg-gray-8"],
+html:not(.dark) main [class*="bg-gray-9"] {
+  background-color: #ffffff !important;
+}
+
+html:not(.dark) main [class*="bg-slate-7"] {
+  background-color: #e2e8f0 !important;
+}
+
+/* --- Text --- */
+html:not(.dark) main [class*="text-white"] {
+  color: #1e293b !important;
+}
+
+html:not(.dark) main [class*="text-slate-1"],
+html:not(.dark) main [class*="text-slate-2"],
+html:not(.dark) main [class*="text-gray-1"],
+html:not(.dark) main [class*="text-gray-2"] {
+  color: #1e293b !important;
+}
+
+html:not(.dark) main [class*="text-slate-3"],
+html:not(.dark) main [class*="text-gray-3"] {
+  color: #475569 !important;
+}
+
+html:not(.dark) main [class*="text-slate-4"],
+html:not(.dark) main [class*="text-gray-4"] {
+  color: #64748b !important;
+}
+
+html:not(.dark) main [class*="text-slate-5"],
+html:not(.dark) main [class*="text-gray-5"] {
+  color: #94a3b8 !important;
+}
+
+/* --- Borders --- */
+html:not(.dark) main [class*="border-slate-7"],
+html:not(.dark) main [class*="border-slate-8"],
+html:not(.dark) main [class*="border-gray-7"],
+html:not(.dark) main [class*="border-gray-8"] {
+  border-color: #e2e8f0 !important;
+}
+
+html:not(.dark) main [class*="border-slate-6"],
+html:not(.dark) main [class*="border-gray-6"] {
+  border-color: #cbd5e1 !important;
+}
+
+/* --- Hovers --- */
+html:not(.dark) main [class*="hover\:bg-slate-7"]:hover,
+html:not(.dark) main [class*="hover\:bg-slate-8"]:hover,
+html:not(.dark) main [class*="hover\:bg-gray-7"]:hover {
+  background-color: #f1f5f9 !important;
+}
+
+html:not(.dark) main [class*="hover\:text-white"]:hover {
+  color: #1e293b !important;
+}
+
+/* --- Inputs --- */
+html:not(.dark) main input:not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]),
+html:not(.dark) main select,
+html:not(.dark) main textarea {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+html:not(.dark) main input:focus,
+html:not(.dark) main select:focus,
+html:not(.dark) main textarea:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 0.1) !important;
+}
+
+html:not(.dark) main input::placeholder,
+html:not(.dark) main textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* --- Tables --- */
+html:not(.dark) main tbody tr {
+  background-color: #ffffff;
+}
+
+html:not(.dark) main tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+
+html:not(.dark) main thead tr {
+  background-color: #f8fafc;
+}
+
+html:not(.dark) main thead th {
+  color: #64748b !important;
+  border-bottom-color: #e2e8f0 !important;
+}
+
+html:not(.dark) main td {
+  color: #334155;
+}
+
+/* --- Dashboard gradient cards → clean white --- */
+html:not(.dark) main [class*="from-blue"],
+html:not(.dark) main [class*="from-green"],
+html:not(.dark) main [class*="from-red"],
+html:not(.dark) main [class*="from-orange"],
+html:not(.dark) main [class*="from-purple"],
+html:not(.dark) main [class*="from-teal"],
+html:not(.dark) main [class*="from-cyan"],
+html:not(.dark) main [class*="from-indigo"] {
+  background: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.06) !important;
+}
+
+/* ═══════════════════════════════════════════════════
+   LIGHT MODE — Modals & overlays (outside <main>)
+   ═══════════════════════════════════════════════════ */
+
+html:not(.dark) .bg-black\/60,
+html:not(.dark) .bg-black\/70,
+html:not(.dark) .bg-black\/50 {
+  background-color: rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Modals inside .fixed — but NOT the sidebar (aside) */
+html:not(.dark) .fixed [class*="bg-slate-8"]:not(aside):not(aside *),
+html:not(.dark) .fixed [class*="bg-slate-9"]:not(aside):not(aside *) {
+  background-color: #ffffff !important;
+}
+
+html:not(.dark) .fixed [class*="border-slate-7"]:not(aside):not(aside *),
+html:not(.dark) .fixed [class*="border-slate-8"]:not(aside):not(aside *) {
+  border-color: #e2e8f0 !important;
+}
+
+html:not(.dark) .fixed [class*="text-white"]:not(aside):not(aside *) {
+  color: #1e293b !important;
+}
+
+html:not(.dark) .fixed [class*="text-slate-3"]:not(aside):not(aside *) {
+  color: #475569 !important;
+}
+
+html:not(.dark) .fixed [class*="text-slate-4"]:not(aside):not(aside *) {
+  color: #64748b !important;
+}
+
+html:not(.dark) .fixed [class*="text-slate-5"]:not(aside):not(aside *) {
+  color: #94a3b8 !important;
+}
+
+html:not(.dark) .fixed [class*="hover\:bg-slate-7"]:not(aside):not(aside *):hover,
+html:not(.dark) .fixed [class*="hover\:bg-slate-8"]:not(aside):not(aside *):hover {
+  background-color: #f1f5f9 !important;
+}
+
+html:not(.dark) .fixed [class*="hover\:text-white"]:not(aside):not(aside *):hover {
+  color: #1e293b !important;
+}
+
+html:not(.dark) .fixed [class*="bg-slate-9"]:not(aside):not(aside *)[class*="/50"],
+html:not(.dark) .fixed [class*="bg-slate-8"]:not(aside):not(aside *)[class*="/50"] {
+  background-color: #f8fafc !important;
+}
+
+html:not(.dark) .fixed input:not([type="checkbox"]):not([type="radio"]):not(aside input),
+html:not(.dark) .fixed select:not(aside select),
+html:not(.dark) .fixed textarea:not(aside textarea) {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+html:not(.dark) .fixed input:not(aside input)::placeholder,
+html:not(.dark) .fixed textarea:not(aside textarea)::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* ═══════════════════════════════════════════════════
+   LIGHT MODE — Content scrollbar
+   ═══════════════════════════════════════════════════ */
+html:not(.dark) main ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+html:not(.dark) main ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}

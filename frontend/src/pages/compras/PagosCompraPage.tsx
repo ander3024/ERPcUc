@@ -1,4 +1,8 @@
 import { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
+import { Avatar } from '../../components/ui/Avatar';
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 const fmt = (n: number) =>
@@ -153,6 +157,7 @@ function PagoForm({
       }
 
       addToast('success', `Pago de ${fmt(parseFloat(form.importe))} registrado correctamente`);
+      toast.success('Pago registrado correctamente');
       onSuccess();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al registrar el pago';
@@ -400,22 +405,12 @@ export default function PagosCompraPage() {
 
         {/* Loading skeleton */}
         {loading && !error && (
-          <div className="divide-y divide-slate-800">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="px-5 py-4 animate-pulse flex gap-4">
-                <div className="h-4 bg-slate-800 rounded w-24" />
-                <div className="h-4 bg-slate-800 rounded w-40" />
-                <div className="h-4 bg-slate-800 rounded w-20 ml-auto" />
-              </div>
-            ))}
-          </div>
+          <SkeletonTable rows={6} cols={8} />
         )}
 
         {/* Empty state */}
         {!loading && !error && facturas.length === 0 && (
-          <div className="px-5 py-12 text-center">
-            <p className="text-slate-400 text-sm">No hay facturas pendientes de pago</p>
-          </div>
+          <EmptyState icon={<svg className="w-7 h-7 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>} title="Todo al dia con los pagos" description="Los pagos registrados aparecen aqui" />
         )}
 
         {/* Table */}
@@ -456,7 +451,7 @@ export default function PagosCompraPage() {
                           {factura.numeroProveedor || '—'}
                         </td>
                         <td className="px-5 py-3.5 text-slate-300">
-                          {factura.proveedor?.nombre ?? '—'}
+                          <div className="flex items-center gap-2"><Avatar name={factura.proveedor?.nombre ?? '?'} size="sm" />{factura.proveedor?.nombre ?? '—'}</div>
                         </td>
                         <td className="px-5 py-3.5 text-slate-400">
                           {fmtDate(factura.fecha)}
