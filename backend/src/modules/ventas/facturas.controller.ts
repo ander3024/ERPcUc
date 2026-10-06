@@ -189,26 +189,82 @@ export const createFactura = async (req: Request, res: Response) => {
 
 export const updateFactura = async (req: Request, res: Response) => {
   try {
+    const factura = await prisma.factura.findUnique({ where: { id: req.params.id }, include: { cobros: true } });
+    if (!factura) return res.status(404).json({ error: 'Factura no encontrada' });
+
+    // Bloquear edición de campos restringidos si está cobrada o tiene cobros pagados
+    const cobrosPagados = factura.cobros.filter((c: any) => c.estado === 'PAGADO');
+    const estaCobrada = factura.estado === 'COBRADA';
+    const camposRestringidos = ['fecha', 'fechaVencimiento', 'clienteId', 'lineas'];
+    const intentaEditarRestringido = camposRestringidos.some(c => req.body[c] !== undefined);
+    if ((cobrosPagados.length > 0 || estaCobrada) && intentaEditarRestringido) {
+      return res.status(400).json({ error: 'No se puede editar: la factura está cobrada' });
+    }
+
     const data: any = {};
     if (req.body.estado !== undefined) data.estado = req.body.estado;
     if (req.body.observaciones !== undefined) data.observaciones = req.body.observaciones;
-    if (req.body.formaPagoId !== undefined) data.formaPagoId = req.body.formaPagoId;
+    if (req.body.formaPagoId !== undefined) data.formaPagoId = req.body.formaPagoId || null;
+    if (req.body.fecha !== undefined) data.fecha = new Date(req.body.fecha);
+    if (req.body.fechaVencimiento !== undefined) data.fechaVencimiento = req.body.fechaVencimiento ? new Date(req.body.fechaVencimiento) : null;
+    if (req.body.clienteId !== undefined) data.clienteId = req.body.clienteId;
+    if (req.body.numeroCompleto !== undefined) {
+      const nc = String(req.body.numeroCompleto).trim();
+      if (!nc) return res.status(400).json({ error: 'El número de factura no puede estar vacío' });
+      const existing = await prisma.factura.findFirst({ where: { numeroCompleto: nc, id: { not: req.params.id } } });
+      if (existing) return res.status(400).json({ error: `Ya existe una factura con número ${nc}` });
+      data.numeroCompleto = nc;
+      const parts = nc.split('/');
+      if (parts.length >= 1) data.serie = parts[0];
+      if (parts.length >= 3) data.numero = parseInt(parts[2]) || factura.numero;
+    }
+
     if (req.body.retencion !== undefined) {
       data.retencion = Number(req.body.retencion);
-      const factura = await prisma.factura.findUnique({ where: { id: req.params.id } });
-      if (factura) {
-        data.importeRetencion = data.retencion > 0 ? Math.round(factura.baseImponible * data.retencion / 100 * 100) / 100 : 0;
-        data.total = Math.round((factura.baseImponible + factura.totalIva - data.importeRetencion) * 100) / 100;
-      }
+      data.importeRetencion = data.retencion > 0 ? Math.round(factura.baseImponible * data.retencion / 100 * 100) / 100 : 0;
+      data.total = Math.round((factura.baseImponible + factura.totalIva - data.importeRetencion) * 100) / 100;
+    }
+
+    // Si vienen líneas, recalcular totales y reemplazar
+    if (req.body.lineas && Array.isArray(req.body.lineas)) {
+      let baseImponible = 0, totalIva = 0;
+      const lineasCalc = req.body.lineas.map((l: any, i: number) => {
+        const cant = Number(l.cantidad);
+        const precio = Number(l.precioUnitario);
+        const dto = Number(l.descuento || 0);
+        const dto2 = Number(l.descuento2 || 0);
+        const dto3 = Number(l.descuento3 || 0);
+        const iva = l.tipoIva !== undefined && l.tipoIva !== null ? Number(l.tipoIva) : (Number(l.iva) || 21);
+        const base = cant * precio * (1 - dto / 100) * (1 - dto2 / 100) * (1 - dto3 / 100);
+        const ivaLinea = base * iva / 100;
+        baseImponible += base;
+        totalIva += ivaLinea;
+        return {
+          orden: i + 1, articuloId: l.articuloId || null,
+          referencia: l.referencia || null, descripcion: l.descripcion || '',
+          cantidad: cant, precioUnitario: precio,
+          descuento: dto, tipoIva: iva,
+          baseLinea: +base.toFixed(2), ivaLinea: +ivaLinea.toFixed(2), totalLinea: +(base + ivaLinea).toFixed(2),
+        };
+      });
+      data.baseImponible = +baseImponible.toFixed(2);
+      data.totalIva = +totalIva.toFixed(2);
+      const ret = Number(req.body.retencion || factura.retencion || 0);
+      const impRet = ret > 0 ? Math.round(baseImponible * ret / 100 * 100) / 100 : 0;
+      data.total = +(baseImponible + totalIva - impRet).toFixed(2);
+
+      await prisma.lineaFactura.deleteMany({ where: { facturaId: req.params.id } });
+      data.lineas = { create: lineasCalc };
     }
 
     const updated = await prisma.factura.update({
       where: { id: req.params.id },
-      data
+      data,
+      include: { cliente: true, lineas: { orderBy: { orden: 'asc' } } }
     });
 
-    // Regenerar vencimientos si cambia forma de pago
-    if (req.body.formaPagoId !== undefined) {
+    // Regenerar vencimientos si cambia forma de pago o fecha
+    if (req.body.formaPagoId !== undefined || req.body.fecha !== undefined) {
       await generarVencimientos(req.params.id);
     }
 
@@ -218,9 +274,13 @@ export const updateFactura = async (req: Request, res: Response) => {
 
 export const deleteFactura = async (req: Request, res: Response) => {
   try {
-    const f = await prisma.factura.findUnique({ where: { id: req.params.id }, include: { cobros: true, vencimientos: true } });
+    const f = await prisma.factura.findUnique({
+      where: { id: req.params.id },
+      include: { cobros: true, vencimientos: true, albaranes: true }
+    });
     if (!f) return res.status(404).json({ error: 'No encontrado' });
-    if (f.cobros.length > 0) return res.status(400).json({ error: 'No se puede eliminar: tiene cobros registrados' });
+    const cobrosPagados = f.cobros.filter((c: any) => c.estado === 'PAGADO');
+    if (cobrosPagados.length > 0) return res.status(400).json({ error: 'No se puede eliminar: tiene cobros pagados' });
 
     // Bloquear si hay vencimientos vencidos o con pagos
     const hoy = new Date();
@@ -232,10 +292,37 @@ export const deleteFactura = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'No se puede eliminar la factura porque tiene vencimientos vencidos o con pagos registrados' });
     }
 
+    // Obtener albaranes vinculados ANTES de eliminar la relación
+    const albaranIds = f.albaranes.map((fa: any) => fa.albaranId);
+
+    // Eliminar cobros pendientes, vencimientos, relaciones y líneas
+    await prisma.cobro.deleteMany({ where: { facturaId: req.params.id, estado: 'PENDIENTE' } });
     await prisma.vencimiento.deleteMany({ where: { facturaId: req.params.id } });
     await prisma.facturaAlbaran.deleteMany({ where: { facturaId: req.params.id } });
     await prisma.lineaFactura.deleteMany({ where: { facturaId: req.params.id } });
     await prisma.factura.delete({ where: { id: req.params.id } });
+
+    // Resetear albaranes vinculados a PENDIENTE
+    if (albaranIds.length > 0) {
+      await prisma.albaranVenta.updateMany({
+        where: { id: { in: albaranIds } },
+        data: { estado: 'PENDIENTE', facturado: false }
+      });
+
+      // Resetear pedidos vinculados a esos albaranes
+      const albaranesConPedido = await prisma.albaranVenta.findMany({
+        where: { id: { in: albaranIds }, pedidoId: { not: null } },
+        select: { pedidoId: true }
+      });
+      const pedidoIds = [...new Set(albaranesConPedido.map(a => a.pedidoId!))];
+      for (const pedidoId of pedidoIds) {
+        await prisma.pedidoVenta.update({
+          where: { id: pedidoId },
+          data: { estado: 'SERVIDO' } // vuelve a SERVIDO (tiene albarán pero ya no factura)
+        });
+      }
+    }
+
     res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 };

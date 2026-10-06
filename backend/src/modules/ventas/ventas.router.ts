@@ -138,6 +138,29 @@ router.put('/facturas/bulk/estado', async (req: Request, res: Response) => {
     const { ids, estado } = req.body;
     if (!ids?.length || !estado) return res.status(400).json({ error: 'ids y estado requeridos' });
     const result = await prisma.factura.updateMany({ where: { id: { in: ids } }, data: { estado } });
+
+    if (estado === 'COBRADA') {
+      const facturas = await prisma.factura.findMany({ where: { id: { in: ids } }, include: { cobros: true } });
+      for (const f of facturas) {
+        const totalPagado = f.cobros.filter(c => c.estado === 'PAGADO').reduce((s, c) => s + Number(c.importe), 0);
+        const pendiente = Number(f.total) - totalPagado;
+        if (pendiente > 0) {
+          await prisma.cobro.create({
+            data: {
+              facturaId: f.id, clienteId: f.clienteId,
+              importe: pendiente, fecha: new Date(),
+              formaPago: 'Pago directo', estado: 'PAGADO',
+              observaciones: 'Cobro generado al marcar factura como cobrada'
+            }
+          });
+        }
+        await prisma.cobro.updateMany({
+          where: { facturaId: f.id, estado: 'PENDIENTE' },
+          data: { estado: 'PAGADO', fecha: new Date() }
+        });
+      }
+    }
+
     res.json({ updated: result.count });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });

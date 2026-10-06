@@ -227,12 +227,12 @@ function generarHTMLDocumento(cfg: any, tipo: string, doc: any): string {
 
   const ivaMap: Record<number, { base: number; cuota: number }> = {};
   lineas.forEach((l: any) => {
-    const rate = Number(l.tipoIva || 21);
+    const rate = l.tipoIva !== undefined && l.tipoIva !== null ? Number(l.tipoIva) : 21;
     if (!ivaMap[rate]) ivaMap[rate] = { base: 0, cuota: 0 };
     ivaMap[rate].base += Number(l.baseLinea || 0);
     ivaMap[rate].cuota += Number(l.ivaLinea || 0);
   });
-  const ivaRates = Object.entries(ivaMap).sort((a, b) => Number(a[0]) - Number(b[0]));
+  const ivaRates = Object.entries(ivaMap).filter(([rate]) => Number(rate) > 0).sort((a, b) => Number(a[0]) - Number(b[0]));
   const fechaPrincipal = doc.fecha || doc.fechaEmision || doc.createdAt;
 
   const logoHtml = logo

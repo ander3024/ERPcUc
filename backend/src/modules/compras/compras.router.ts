@@ -626,7 +626,8 @@ router.get('/pagos', async (req, res) => {
 
 router.post('/pagos', async (req, res) => {
   try {
-    const { facturaId, importe, fecha, formaPago } = req.body;
+    const { facturaId: rawFacturaId, facturaCompraId, importe, fecha, formaPago, metodoPago } = req.body;
+    const facturaId = rawFacturaId || facturaCompraId;
     const factura = await prisma.facturaCompra.findUnique({
       where: { id: facturaId }, include: { pagos: true }
     });
@@ -643,7 +644,7 @@ router.post('/pagos', async (req, res) => {
         proveedorId: factura.proveedorId, // requerido por schema
         importe: Number(importe),
         fecha: fecha ? new Date(fecha) : new Date(),
-        formaPago: formaPago || 'Transferencia',
+        formaPago: formaPago || metodoPago || 'Transferencia',
       }
     });
 
@@ -651,7 +652,7 @@ router.post('/pagos', async (req, res) => {
     if (nuevoPagado >= Number(factura.total) - 0.01) {
       await prisma.facturaCompra.update({ where: { id: facturaId }, data: { estado: 'COBRADA', totalPagado: nuevoPagado } });
     } else {
-      await prisma.facturaCompra.update({ where: { id: facturaId }, data: { totalPagado: nuevoPagado } });
+      await prisma.facturaCompra.update({ where: { id: facturaId }, data: { estado: 'PARCIALMENTE_COBRADA', totalPagado: nuevoPagado } });
     }
 
     // Asiento contable automático

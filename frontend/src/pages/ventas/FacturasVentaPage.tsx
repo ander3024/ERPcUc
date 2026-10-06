@@ -527,19 +527,10 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
           {/* Editar factura - reglas por estado */}
           {doc.estado !== 'ANULADA' && (() => {
             const hasCobros = (doc.cobros?.length || 0) > 0;
+            const cobrosPagados = (doc.cobros || []).filter((c: any) => c.estado === 'PAGADO').length;
             const esEditable = doc.estado === 'BORRADOR' || doc.estado === 'EMITIDA' || doc.estado === 'VENCIDA';
-            const esCobrada = doc.estado === 'COBRADA' || doc.estado === 'PARCIALMENTE_COBRADA';
 
-            if (esCobrada || (esEditable && hasCobros)) {
-              return (
-                <div className="p-3 bg-orange-500/10 border border-orange-500/30 rounded-lg text-xs text-orange-300 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5"/>
-                  <span>Para editar esta factura primero elimina los cobros registrados ({doc.cobros?.length || 0}).</span>
-                </div>
-              );
-            }
-
-            if (esEditable && !hasCobros) {
+            if (esEditable && !cobrosPagados) {
               return (
                 <button
                   onClick={() => navigate('/ventas/nuevo/factura?edit=' + id)}
@@ -550,7 +541,14 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
               );
             }
 
-            return null;
+            return (
+              <button
+                onClick={() => navigate('/ventas/nuevo/factura?edit=' + id)}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors"
+              >
+                <Edit2 className="w-4 h-4"/>Editar número / datos
+              </button>
+            );
           })()}
 
           <button onClick={() => { setShowCopiar(true); setCopiarQuery(''); setCopiarSugerencias([]); }}

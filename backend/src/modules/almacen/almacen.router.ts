@@ -82,7 +82,7 @@ router.get('/articulos/:id', async (req: AuthRequest, res: Response) => {
       },
     });
     if (!articulo) return res.status(404).json({ error: 'Artículo no encontrado' });
-    res.json({ ...articulo, precioCompra: articulo.precioCoste });
+    res.json({ ...articulo, stock: articulo.stockActual, precio: articulo.precioVenta, precioCompra: articulo.precioCoste });
   } catch (error) {
     res.status(500).json({ error: 'Error obteniendo artículo' });
   }
@@ -91,9 +91,9 @@ router.get('/articulos/:id', async (req: AuthRequest, res: Response) => {
 // POST /almacen/articulos
 router.post('/articulos', async (req: AuthRequest, res: Response) => {
   try {
-    const { nombre, referencia, descripcion, familiaId, precioVenta, precioCompra, precioCoste,
-      tipoIva, stockMinimo, stockMaximo, controlStock, unidadMedida, codigoBarras, permitirNegativo,
-      seVende, seCompra, imagen, observaciones } = req.body;
+    const { nombre, referencia, descripcion, familiaId, precioVenta, precio, precioCompra, precioCoste,
+      tipoIva, stock, stockActual, stockMinimo, stockMaximo, controlStock, unidadMedida, codigoBarras, permitirNegativo,
+      seVende, seCompra, imagen, observaciones, tipo } = req.body;
 
     if (!nombre) return res.status(400).json({ error: 'El nombre es obligatorio' });
 
@@ -113,12 +113,13 @@ router.post('/articulos', async (req: AuthRequest, res: Response) => {
         descripcion: descripcion || null,
         familiaId: familiaId || null,
         codigoBarras: codigoBarras || null,
-        precioVenta: parseFloat(precioVenta) || 0,
+        precioVenta: parseFloat(precioVenta || precio) || 0,
         precioCoste: parseFloat(precioCoste || precioCompra) || 0,
         tipoIva: parseFloat(tipoIva) || 21,
+        stockActual: parseFloat(stock || stockActual) || 0,
+        controlStock: tipo === 'SERVICIO' ? false : controlStock !== false,
         stockMinimo: parseFloat(stockMinimo) || 0,
         stockMaximo: stockMaximo ? parseFloat(stockMaximo) : null,
-        controlStock: controlStock !== false,
         unidadMedida: unidadMedida || 'UND',
         permitirNegativo: permitirNegativo === true,
         seVende: seVende !== false,

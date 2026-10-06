@@ -152,21 +152,94 @@ export const convertirAAlbaran = async (req: Request, res: Response) => {
     const nAlb = ultimoAlb ? parseInt(ultimoAlb.numero.replace(/\D/g, '').slice(-5)) + 1 : 1;
     const numeroAlb = `AV${year}-${String(nAlb).padStart(5, '0')}`;
 
+    // Determinar tipoIva dominante de las líneas positivas para herencia en negativas
+    const tipoIvaDominante = (() => {
+      const positivas = pedido.lineas.filter(l => Number(l.cantidad) > 0 && Number(l.tipoIva) > 0);
+      if (positivas.length === 0) return 21;
+      const counts: Record<number, number> = {};
+      for (const l of positivas) {
+        const t = Number(l.tipoIva);
+        counts[t] = (counts[t] || 0) + 1;
+      }
+      return Number(Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0]);
+    })();
+
     let baseImponible = 0, totalIva = 0;
+    const hayPositivasPendientes = pedido.lineas.some(l => Number(l.cantidad) - Number(l.cantidadServida) > 0);
     const lineasAlb = pedido.lineas
-      .filter(l => Number(l.cantidad) - Number(l.cantidadServida) > 0)
+      .filter(l => {
+        const cant = Number(l.cantidad);
+        const servida = Number(l.cantidadServida);
+        // Incluir líneas positivas pendientes
+        if (cant > 0 && cant - servida > 0) return true;
+        // Incluir líneas negativas no servidas solo si hay positivas pendientes
+        if (cant < 0 && servida === 0 && hayPositivasPendientes) return true;
+        return false;
+      })
       .map(l => {
-        const qty = Number(l.cantidad) - Number(l.cantidadServida);
-        const base = qty * Number(l.precioUnitario) * (1 - Number(l.descuento) / 100);
-        const iva = base * Number(l.tipoIva) / 100;
-        baseImponible += base; totalIva += iva;
-        return {
-          orden: l.orden, articuloId: l.articuloId,
-          referencia: l.referencia, descripcion: l.descripcion,
-          cantidad: qty, precioUnitario: Number(l.precioUnitario),
-          descuento: Number(l.descuento), tipoIva: Number(l.tipoIva),
-          baseLinea: base, ivaLinea: iva, totalLinea: base + iva,
-        };
+        const cant = Number(l.cantidad);
+        const servida = Number(l.cantidadServida);
+
+        if (cant < 0) {
+          // Líneas negativas: heredar tipoIva si viene como 0 (datos Eneboo)
+          const tipoIvaLinea = Number(l.tipoIva) > 0 ? Number(l.tipoIva) : tipoIvaDominante;
+          const tipoIvaOriginal = Number(l.tipoIva);
+
+          // Si el tipoIva cambió, recalcular base/iva/total
+          if (tipoIvaOriginal === 0 && tipoIvaLinea > 0) {
+            const base = +(cant * Number(l.precioUnitario) * (1 - Number(l.descuento) / 100)).toFixed(2);
+            const iva = +(base * tipoIvaLinea / 100).toFixed(2);
+            baseImponible += base;
+            totalIva += iva;
+            return {
+              orden: l.orden, articuloId: l.articuloId,
+              referencia: l.referencia, descripcion: l.descripcion,
+              cantidad: cant, precioUnitario: Number(l.precioUnitario),
+              descuento: Number(l.descuento), tipoIva: tipoIvaLinea,
+              baseLinea: base, ivaLinea: iva, totalLinea: +(base + iva).toFixed(2),
+            };
+          }
+
+          // tipoIva ya era correcto: copiar valores tal cual
+          baseImponible += Number(l.baseLinea);
+          totalIva += Number(l.ivaLinea);
+          return {
+            orden: l.orden, articuloId: l.articuloId,
+            referencia: l.referencia, descripcion: l.descripcion,
+            cantidad: cant, precioUnitario: Number(l.precioUnitario),
+            descuento: Number(l.descuento), tipoIva: tipoIvaLinea,
+            baseLinea: Number(l.baseLinea), ivaLinea: Number(l.ivaLinea), totalLinea: Number(l.totalLinea),
+          };
+        } else {
+          // Líneas positivas: calcular proporcionalmente si es servicio parcial
+          const qtyPendiente = cant - servida;
+          if (qtyPendiente === cant) {
+            // Todo pendiente: copiar valores tal cual
+            baseImponible += Number(l.baseLinea);
+            totalIva += Number(l.ivaLinea);
+            return {
+              orden: l.orden, articuloId: l.articuloId,
+              referencia: l.referencia, descripcion: l.descripcion,
+              cantidad: qtyPendiente, precioUnitario: Number(l.precioUnitario),
+              descuento: Number(l.descuento), tipoIva: Number(l.tipoIva),
+              baseLinea: Number(l.baseLinea), ivaLinea: Number(l.ivaLinea), totalLinea: Number(l.totalLinea),
+            };
+          } else {
+            // Parcialmente servido: recalcular proporción
+            const ratio = qtyPendiente / cant;
+            const base = +(Number(l.baseLinea) * ratio).toFixed(2);
+            const iva = +(Number(l.ivaLinea) * ratio).toFixed(2);
+            baseImponible += base;
+            totalIva += iva;
+            return {
+              orden: l.orden, articuloId: l.articuloId,
+              referencia: l.referencia, descripcion: l.descripcion,
+              cantidad: qtyPendiente, precioUnitario: Number(l.precioUnitario),
+              descuento: Number(l.descuento), tipoIva: Number(l.tipoIva),
+              baseLinea: base, ivaLinea: iva, totalLinea: +(base + iva).toFixed(2),
+            };
+          }
+        }
       });
 
     if (lineasAlb.length === 0) return res.status(400).json({ error: 'No hay cantidades pendientes de servir' });
@@ -183,13 +256,22 @@ export const convertirAAlbaran = async (req: Request, res: Response) => {
 
     // Actualizar cantidades servidas
     for (const l of pedido.lineas) {
-      const qty = Number(l.cantidad) - Number(l.cantidadServida);
-      if (qty > 0) {
+      const cantidad = Number(l.cantidad);
+      const servida = Number(l.cantidadServida);
+
+      if (cantidad < 0 && servida === 0) {
+        // Líneas negativas (descuentos/rappels): marcar como servidas sin mover stock
+        await prisma.lineaPedidoVenta.update({
+          where: { id: l.id },
+          data: { cantidadServida: cantidad }
+        });
+      } else if (cantidad > 0 && cantidad - servida > 0) {
+        const qty = cantidad - servida;
         await prisma.lineaPedidoVenta.update({
           where: { id: l.id },
           data: { cantidadServida: { increment: qty } }
         });
-        // Descontar stock
+        // Descontar stock solo para cantidades positivas
         if (l.articuloId) {
           const art = await prisma.articulo.findUnique({ where: { id: l.articuloId } });
           await prisma.articulo.update({
@@ -209,10 +291,14 @@ export const convertirAAlbaran = async (req: Request, res: Response) => {
       }
     }
 
-    // Estado pedido
+    // Estado pedido: para líneas negativas, comparar con valor absoluto
     const pedidoAct = await prisma.pedidoVenta.findUnique({ where: { id: req.params.id }, include: { lineas: true } });
-    const todoServido = pedidoAct!.lineas.every(l => Number(l.cantidadServida) >= Number(l.cantidad));
-    const algunoServido = pedidoAct!.lineas.some(l => Number(l.cantidadServida) > 0);
+    const todoServido = pedidoAct!.lineas.every(l => {
+      const cant = Number(l.cantidad);
+      const serv = Number(l.cantidadServida);
+      return cant < 0 ? serv <= cant : serv >= cant;
+    });
+    const algunoServido = pedidoAct!.lineas.some(l => Number(l.cantidadServida) !== 0);
     await prisma.pedidoVenta.update({
       where: { id: req.params.id },
       data: { estado: todoServido ? 'SERVIDO' : algunoServido ? 'PARCIALMENTE_SERVIDO' : 'PENDIENTE' }

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { useNavigate, useParams, useSearchParams, useBlocker } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2, Search, Save, FileText, Package, AlertTriangle } from 'lucide-react'
 
 const API = import.meta.env.VITE_API_URL || '/api'
@@ -16,6 +16,7 @@ interface LineaDoc {
   descuento2: number
   descuento3: number
   iva: number
+  ivaIncluido: boolean
   baseLinea: number
   ivaLinea: number
   totalLinea: number
@@ -54,7 +55,7 @@ const TIPO_CONFIG: Record<TipoDoc, { label: string; endpoint: string; redirect: 
 }
 
 function formatEur(n: number) {
-  return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, '.').replace(/\.(\d+)$/, ',$1') + ' EUR'
+  return (Number(n) || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, '.').replace(/\.(\d+)$/, ',$1') + ' EUR'
 }
 
 export default function NuevoDocumentoVentaPage() {
@@ -76,6 +77,9 @@ export default function NuevoDocumentoVentaPage() {
   const [observaciones, setObservaciones] = useState('')
   const [formaPagoId, setFormaPagoId] = useState('')
   const [retencion, setRetencion] = useState(0)
+  const [numeroCompleto, setNumeroCompleto] = useState('')
+  const [fechaVencimiento, setFechaVencimiento] = useState('')
+  const [estadoDoc, setEstadoDoc] = useState('')
   const [formasPago, setFormasPago] = useState<FormaPago[]>([])
   const [monedas, setMonedas] = useState<any[]>([])
   const [monedaId, setMonedaId] = useState('')
@@ -84,10 +88,10 @@ export default function NuevoDocumentoVentaPage() {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const [editando, setEditando] = useState(false)
+  const [cargandoEdit, setCargandoEdit] = useState(!!searchParams.get('edit'))
 
   const [tarifaLineas, setTarifaLineas] = useState<Record<string, { precio: number | null; descuento: number }>>({})
   const [isDirty, setIsDirty] = useState(false)
-  const [showExitModal, setShowExitModal] = useState(false)
 
   // Track form changes
   useEffect(() => {
@@ -101,43 +105,57 @@ export default function NuevoDocumentoVentaPage() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [isDirty]);
 
-  // React Router navigation blocking
-  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    isDirty && currentLocation.pathname !== nextLocation.pathname
-  );
+  // Navigation guard state (replaces useBlocker which requires data router)
+  const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
+
+  const safeNavigate = useCallback((to: string) => {
+    if (isDirty) {
+      setPendingNavigation(to);
+    } else {
+      navigate(to);
+    }
+  }, [isDirty, navigate]);
 
   useEffect(() => {
     if (!editId) return
     setEditando(true)
+    setCargandoEdit(true)
     fetch(API + cfg.endpoint + '/' + editId, { headers: { Authorization: 'Bearer ' + token } })
       .then(r => r.json())
       .then(doc => {
+        if (doc.error) { setError(doc.error); return }
         if (doc.cliente) {
           setClienteSeleccionado(doc.cliente)
-          setClienteQuery(doc.cliente.nombre)
+          setClienteQuery(doc.cliente?.nombre || '')
         }
         if (doc.fecha) setFecha(doc.fecha.split('T')[0])
         if (doc.observaciones) setObservaciones(doc.observaciones)
-        if (doc.formaPagoId) setFormaPagoId(doc.formaPagoId)
+        setFormaPagoId(doc.formaPagoId || '')
+        if (doc.numeroCompleto || doc.numero) setNumeroCompleto(doc.numeroCompleto || doc.numero || '')
+        if (doc.fechaVencimiento) setFechaVencimiento(doc.fechaVencimiento.split('T')[0])
+        if (doc.estado) setEstadoDoc(doc.estado)
         if (doc.retencion) setRetencion(doc.retencion)
-        if (doc.lineas) {
-          setLineas(doc.lineas.map((l: any) => ({
+        if (doc.monedaId) setMonedaId(doc.monedaId)
+        try {
+          const lineasMapeadas = (doc.lineas || []).map((l: any) => calcLinea({
             articuloId: l.articuloId || '',
-            referencia: l.articulo?.referencia || '',
+            referencia: l.articulo?.referencia || l.referencia || '',
             descripcion: l.descripcion || '',
-            cantidad: l.cantidad,
-            precioUnitario: l.precioUnitario,
-            descuento: l.descuento || 0,
-            descuento2: l.descuento2 || 0,
-            descuento3: l.descuento3 || 0,
-            iva: Number(l.iva) || 21,
-            baseLinea: l.baseLinea,
-            ivaLinea: l.ivaLinea,
-            totalLinea: l.totalLinea,
-          })))
+            cantidad: l.cantidad ?? 1,
+            precioUnitario: l.precioUnitario ?? l.precio ?? 0,
+            descuento: l.descuento ?? 0,
+            descuento2: l.descuento2 ?? 0,
+            descuento3: l.descuento3 ?? 0,
+            iva: Number(l.iva ?? l.tipoIva) || 21,
+          }))
+          setLineas(lineasMapeadas)
+        } catch (e) {
+          console.error('Error mapeando líneas:', e)
+          setLineas([])
         }
       })
       .catch(() => setError('Error al cargar el documento'))
+      .finally(() => setCargandoEdit(false))
   }, [editId])
 
   const [artQueryMap, setArtQueryMap] = useState<Record<number, string>>({})
@@ -219,12 +237,15 @@ export default function NuevoDocumentoVentaPage() {
 
   function calcLinea(l: Partial<LineaDoc>): LineaDoc {
     const cant = Number(l.cantidad) || 0
-    const precio = Number(l.precioUnitario) || 0
+    const precioInput = Number(l.precioUnitario) || 0
     const dto1 = Number(l.descuento) || 0
     const dto2 = Number(l.descuento2) || 0
     const dto3 = Number(l.descuento3) || 0
     const iva = Number(l.iva) || 21
-    const base = +(cant * precio * (1 - dto1 / 100) * (1 - dto2 / 100) * (1 - dto3 / 100)).toFixed(2)
+    const conIva = l.ivaIncluido || false
+    // Si el precio incluye IVA, extraer la base
+    const precioBase = conIva ? +(precioInput / (1 + iva / 100)).toFixed(6) : precioInput
+    const base = +(cant * precioBase * (1 - dto1 / 100) * (1 - dto2 / 100) * (1 - dto3 / 100)).toFixed(2)
     const ivaLinea = +(base * iva / 100).toFixed(2)
     const total = +(base + ivaLinea).toFixed(2)
     return {
@@ -232,11 +253,12 @@ export default function NuevoDocumentoVentaPage() {
       referencia: l.referencia || '',
       descripcion: l.descripcion || '',
       cantidad: cant,
-      precioUnitario: precio,
+      precioUnitario: precioInput,
       descuento: dto1,
       descuento2: dto2,
       descuento3: dto3,
       iva,
+      ivaIncluido: conIva,
       baseLinea: base,
       ivaLinea,
       totalLinea: total,
@@ -244,10 +266,10 @@ export default function NuevoDocumentoVentaPage() {
   }
 
   function addLinea() {
-    setLineas(prev => [...prev, calcLinea({ cantidad: 1, precioUnitario: 0, descuento: 0, descuento2: 0, descuento3: 0, iva: 21 })])
+    setLineas(prev => [...prev, calcLinea({ cantidad: 1, precioUnitario: 0, descuento: 0, descuento2: 0, descuento3: 0, iva: 21, ivaIncluido: false })])
   }
 
-  function updateLinea(idx: number, field: string, value: string | number) {
+  function updateLinea(idx: number, field: string, value: string | number | boolean) {
     setLineas(prev => prev.map((l, i) => i === idx ? calcLinea({ ...l, [field]: value }) : l))
   }
 
@@ -297,22 +319,30 @@ export default function NuevoDocumentoVentaPage() {
         clienteId: clienteSeleccionado.id,
         fecha,
         observaciones,
-        lineas: lineas.map(l => ({
-          articuloId: l.articuloId || undefined,
-          descripcion: l.descripcion,
-          cantidad: l.cantidad,
-          precioUnitario: l.precioUnitario,
-          descuento: l.descuento,
-          descuento2: l.descuento2,
-          descuento3: l.descuento3,
-          iva: l.iva,
-          baseLinea: l.baseLinea,
-          ivaLinea: l.ivaLinea,
-          totalLinea: l.totalLinea,
-        })),
+        lineas: lineas.map(l => {
+          // Guardar precioUnitario siempre SIN IVA en la BD
+          const precioSinIva = l.ivaIncluido
+            ? +(l.precioUnitario / (1 + (l.iva || 21) / 100)).toFixed(2)
+            : l.precioUnitario;
+          return {
+            articuloId: l.articuloId || undefined,
+            descripcion: l.descripcion,
+            cantidad: l.cantidad,
+            precioUnitario: precioSinIva,
+            descuento: l.descuento,
+            descuento2: l.descuento2,
+            descuento3: l.descuento3,
+            iva: l.iva,
+            baseLinea: l.baseLinea,
+            ivaLinea: l.ivaLinea,
+            totalLinea: l.totalLinea,
+          };
+        }),
       }
       if (formaPagoId) body.formaPagoId = formaPagoId
       if (retencion > 0) body.retencion = retencion
+      if (editId && tipo === 'factura' && numeroCompleto) body.numeroCompleto = numeroCompleto
+      if (editId && tipo === 'factura' && fechaVencimiento) body.fechaVencimiento = fechaVencimiento
       if (monedaId) {
         body.monedaId = monedaId;
         const m = monedas.find(x => x.id === monedaId);
@@ -339,10 +369,31 @@ export default function NuevoDocumentoVentaPage() {
     }
   }
 
+  // Guard: unknown document type
+  if (!cfg) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="text-slate-400">Tipo de documento no válido</div>
+      </div>
+    )
+  }
+
+  // Guard: loading edit data
+  if (cargandoEdit) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-8 h-8 border-2 border-slate-600 border-t-blue-500 rounded-full animate-spin mx-auto mb-3"></div>
+          <div className="text-slate-400">Cargando documento...</div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-slate-950">
       {/* Unsaved changes modal */}
-      {blocker.state === 'blocked' && (
+      {pendingNavigation && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md shadow-2xl">
             <div className="flex items-start gap-4 p-6">
@@ -355,10 +406,10 @@ export default function NuevoDocumentoVentaPage() {
               </div>
             </div>
             <div className="flex justify-end gap-2 px-6 pb-6">
-              <button onClick={() => blocker.reset?.()} className="px-4 py-2 text-sm text-slate-400 hover:text-white border border-slate-700 rounded-lg hover:border-slate-600">
+              <button onClick={() => setPendingNavigation(null)} className="px-4 py-2 text-sm text-slate-400 hover:text-white border border-slate-700 rounded-lg hover:border-slate-600">
                 Seguir editando
               </button>
-              <button onClick={() => blocker.proceed?.()} className="px-4 py-2 text-sm font-medium text-white bg-orange-600 hover:bg-orange-700 rounded-lg">
+              <button onClick={() => { setIsDirty(false); navigate(pendingNavigation); }} className="px-4 py-2 text-sm font-medium text-white bg-orange-600 hover:bg-orange-700 rounded-lg">
                 Salir sin guardar
               </button>
             </div>
@@ -368,7 +419,7 @@ export default function NuevoDocumentoVentaPage() {
       {/* Header */}
       <div className="bg-slate-900 border-b border-slate-700 px-6 py-4">
         <div className="max-w-6xl mx-auto flex items-center gap-4">
-          <button onClick={() => navigate(cfg.redirect)} className="p-2 hover:bg-slate-800 rounded-lg transition-colors text-slate-400 hover:text-white">
+          <button onClick={() => safeNavigate(cfg.redirect)} className="p-2 hover:bg-slate-800 rounded-lg transition-colors text-slate-400 hover:text-white">
             <ArrowLeft size={20} />
           </button>
           <div className="flex items-center gap-3 text-white">
@@ -385,6 +436,13 @@ export default function NuevoDocumentoVentaPage() {
           </div>
         )}
 
+        {estadoDoc === 'COBRADA' && (
+          <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+            <AlertTriangle size={16} className="shrink-0" />
+            Factura cobrada — solo se puede editar el número y las observaciones.
+          </div>
+        )}
+
         {/* Datos principales */}
         <div className="bg-slate-900 rounded-xl border border-slate-800 p-6">
           <h2 className="text-lg font-semibold text-white mb-4">Datos del documento</h2>
@@ -397,7 +455,7 @@ export default function NuevoDocumentoVentaPage() {
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   type="text"
-                  value={clienteSeleccionado ? clienteSeleccionado.nombre : clienteQuery}
+                  value={clienteSeleccionado ? (clienteSeleccionado.nombre || '') : clienteQuery}
                   onChange={e => {
                     setClienteSeleccionado(null)
                     setClienteQuery(e.target.value)
@@ -439,9 +497,38 @@ export default function NuevoDocumentoVentaPage() {
                 type="date"
                 value={fecha}
                 onChange={e => setFecha(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:ring-2 focus:ring-blue-500"
+                disabled={estadoDoc === 'COBRADA'}
+                className={`w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:ring-2 focus:ring-blue-500 ${estadoDoc === 'COBRADA' ? 'opacity-50 cursor-not-allowed' : ''}`}
               />
             </div>
+
+            {/* Número de documento (solo edición de facturas) */}
+            {editId && tipo === 'factura' && (
+              <div>
+                <label className="block text-sm font-medium text-slate-400 mb-1">Número</label>
+                <input
+                  type="text"
+                  value={numeroCompleto}
+                  onChange={e => setNumeroCompleto(e.target.value)}
+                  placeholder="A/2026/00001"
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white font-mono focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            )}
+
+            {/* Fecha de vencimiento (solo edición de facturas) */}
+            {editId && tipo === 'factura' && (
+              <div>
+                <label className="block text-sm font-medium text-slate-400 mb-1">Fecha vencimiento</label>
+                <input
+                  type="date"
+                  value={fechaVencimiento}
+                  onChange={e => setFechaVencimiento(e.target.value)}
+                  disabled={estadoDoc === 'COBRADA'}
+                  className={`w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:ring-2 focus:ring-blue-500 ${estadoDoc === 'COBRADA' ? 'opacity-50 cursor-not-allowed' : ''}`}
+                />
+              </div>
+            )}
 
             {/* Forma de pago */}
             <div>
@@ -559,7 +646,7 @@ export default function NuevoDocumentoVentaPage() {
                                 >
                                   <span className="font-mono text-xs text-blue-400">{a.referencia}</span>
                                   <span className="ml-2 text-slate-300">{a.descripcion}</span>
-                                  <span className="ml-auto text-slate-500 float-right">{a.precioVenta.toFixed(2)}</span>
+                                  <span className="ml-auto text-slate-500 float-right">{(a.precioVenta ?? 0).toFixed(2)}</span>
                                 </button>
                               ))}
                             </div>
@@ -575,7 +662,7 @@ export default function NuevoDocumentoVentaPage() {
                       </td>
                       <td className="py-2 px-1">
                         <input
-                          type="number" min="0" step="0.001"
+                          type="number" step="0.001"
                           value={linea.cantidad}
                           onChange={e => updateLinea(idx, 'cantidad', parseFloat(e.target.value) || 0)}
                           className="w-full text-right px-2 py-1 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:ring-1 focus:ring-blue-400"
@@ -586,8 +673,18 @@ export default function NuevoDocumentoVentaPage() {
                           type="number" min="0" step="0.01"
                           value={linea.precioUnitario}
                           onChange={e => updateLinea(idx, 'precioUnitario', parseFloat(e.target.value) || 0)}
-                          className="w-full text-right px-2 py-1 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:ring-1 focus:ring-blue-400"
+                          className={`w-full text-right px-2 py-1 border rounded text-xs text-white focus:ring-1 focus:ring-blue-400 ${linea.ivaIncluido ? 'bg-yellow-900/30 border-yellow-600/50' : 'bg-slate-800 border-slate-700'}`}
+                          title={linea.ivaIncluido ? 'PVP con IVA incluido' : 'Precio sin IVA'}
                         />
+                        <label className="flex items-center gap-1 cursor-pointer mt-0.5" title="Precio incluye IVA">
+                          <input
+                            type="checkbox"
+                            className="w-3 h-3 accent-yellow-500"
+                            checked={linea.ivaIncluido || false}
+                            onChange={e => updateLinea(idx, 'ivaIncluido', e.target.checked)}
+                          />
+                          <span className={`text-[10px] ${linea.ivaIncluido ? 'text-yellow-400' : 'text-slate-500'}`}>c/IVA</span>
+                        </label>
                       </td>
                       <td className="py-2 px-1">
                         <input
@@ -626,10 +723,10 @@ export default function NuevoDocumentoVentaPage() {
                         </select>
                       </td>
                       <td className="py-2 px-1 text-right text-slate-400 font-mono text-xs whitespace-nowrap">
-                        {linea.baseLinea.toFixed(2)}
+                        {(Number(linea.baseLinea) || 0).toFixed(2)}
                       </td>
                       <td className="py-2 px-1 text-right font-semibold text-white font-mono text-xs whitespace-nowrap">
-                        {linea.totalLinea.toFixed(2)}
+                        {(Number(linea.totalLinea) || 0).toFixed(2)}
                       </td>
                       <td className="py-2 pl-1">
                         <button
@@ -654,18 +751,18 @@ export default function NuevoDocumentoVentaPage() {
               <div className="w-full max-w-sm space-y-2">
                 <div className="flex justify-between text-sm text-slate-400">
                   <span>Base imponible</span>
-                  <span className="font-mono text-white">{totalBase.toFixed(2)} EUR</span>
+                  <span className="font-mono text-white">{(Number(totalBase) || 0).toFixed(2)} EUR</span>
                 </div>
-                {Object.entries(desgloseIva).map(([tipoIva, vals]) => (
+                {Object.entries(desgloseIva).filter(([tipoIva]) => Number(tipoIva) > 0).map(([tipoIva, vals]) => (
                   <div key={tipoIva} className="flex justify-between text-sm text-slate-400">
                     <span>IVA {tipoIva}%</span>
-                    <span className="font-mono text-white">{vals.cuota.toFixed(2)} EUR</span>
+                    <span className="font-mono text-white">{(Number(vals.cuota) || 0).toFixed(2)} EUR</span>
                   </div>
                 ))}
                 {retencion > 0 && (
                   <div className="flex justify-between text-sm text-red-400">
                     <span>- Retención ({retencion}%)</span>
-                    <span className="font-mono">-{importeRetencion.toFixed(2)} EUR</span>
+                    <span className="font-mono">-{(Number(importeRetencion) || 0).toFixed(2)} EUR</span>
                   </div>
                 )}
                 <div className="border-t border-slate-700 pt-2 flex justify-between text-lg font-bold text-white">
@@ -680,7 +777,7 @@ export default function NuevoDocumentoVentaPage() {
         {/* Botones */}
         <div className="flex justify-end gap-3 pb-6">
           <button
-            onClick={() => navigate(cfg.redirect)}
+            onClick={() => safeNavigate(cfg.redirect)}
             className="px-6 py-2 border border-slate-600 text-slate-300 rounded-lg hover:bg-slate-800 transition-colors"
           >
             Cancelar

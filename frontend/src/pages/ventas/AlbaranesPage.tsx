@@ -19,6 +19,7 @@ const headers = () => ({ 'Content-Type': 'application/json', Authorization: 'Bea
 
 const ESTADO: Record<string, { label: string; color: string }> = {
   PENDIENTE:  { label: 'Pendiente',  color: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30' },
+  ENTREGADO:  { label: 'Entregado',  color: 'bg-green-500/20 text-green-300 border-green-500/30' },
   FACTURADO:  { label: 'Facturado',  color: 'bg-purple-500/20 text-purple-300 border-purple-500/30' },
 };
 

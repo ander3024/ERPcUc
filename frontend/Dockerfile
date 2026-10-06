@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install --legacy-peer-deps
 COPY . .
+RUN rm -rf node_modules/.vite
 ARG VITE_API_URL=/api
 ARG VITE_APP_NAME="ERP Web"
 ENV VITE_API_URL=$VITE_API_URL

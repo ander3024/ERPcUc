@@ -703,6 +703,7 @@ model AlbaranVenta {
 
 enum EstadoAlbaran {
   PENDIENTE
+  ENTREGADO
   FACTURADO
 }
 
