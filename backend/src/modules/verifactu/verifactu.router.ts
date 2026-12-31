@@ -1,335 +1,195 @@
 import { Router, Response } from 'express';
-import { createHash } from 'crypto';
 import { prisma } from '../../config/database';
 import { AuthRequest } from '../../middleware/auth';
+import { fiskalyService } from '../fiskaly/fiskaly.service';
+import { FiskalyClient } from '../fiskaly/fiskaly.client';
 
 const router = Router();
 
 // ============================================
-// VeriFactu - Sistema de facturacion electronica
-// Reglamento VeriFactu (RD 1007/2023 - Espana)
+// VeriFactu / Fiskaly - Facturación electrónica
+// RD 1007/2023 (España) via Fiskaly REST API
 // ============================================
 
-// Helper: Generar hash SHA-256 encadenado
-function generarHash(datos: {
-  nifEmisor: string;
-  numFactura: string;
-  fecha: string;
-  tipoFactura: string;
-  cuotaTotal: number;
-  importeTotal: number;
-  hashAnterior: string | null;
-  sistemaInformatico: string;
-}): string {
-  const cadena = [
-    `IDEmisorFactura=${datos.nifEmisor}`,
-    `NumSerieFactura=${datos.numFactura}`,
-    `FechaExpedicionFactura=${datos.fecha}`,
-    `TipoFactura=${datos.tipoFactura}`,
-    `CuotaTotal=${datos.cuotaTotal.toFixed(2)}`,
-    `ImporteTotal=${datos.importeTotal.toFixed(2)}`,
-    `Huella=${datos.hashAnterior || ''}`,
-    `SistemaInformatico=${datos.sistemaInformatico}`,
-  ].join('&');
-
-  return createHash('sha256').update(cadena).digest('hex');
-}
-
-// Helper: Generar URL QR VeriFactu
-function generarQR(datos: {
-  nif: string;
-  numFactura: string;
-  importe: number;
-  fecha: string;
-}): string {
-  const base = 'https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR';
-  const params = new URLSearchParams({
-    nif: datos.nif,
-    numserie: datos.numFactura,
-    fecha: datos.fecha,
-    importe: datos.importe.toFixed(2),
-  });
-  return `${base}?${params.toString()}`;
-}
-
-// Helper: Generar XML VeriFactu (estructura simplificada)
-function generarXML(factura: any, config: any, hashAnterior: string | null): string {
-  const fecha = new Date(factura.fecha);
-  const fechaStr = `${fecha.getDate().toString().padStart(2, '0')}-${(fecha.getMonth() + 1).toString().padStart(2, '0')}-${fecha.getFullYear()}`;
-
-  // Agrupar lineas por tipo IVA
-  const tiposIva: Record<number, { base: number; cuota: number }> = {};
-  for (const linea of (factura.lineas || [])) {
-    const tipo = linea.tipoIva || 21;
-    if (!tiposIva[tipo]) tiposIva[tipo] = { base: 0, cuota: 0 };
-    tiposIva[tipo].base += linea.baseLinea || 0;
-    tiposIva[tipo].cuota += linea.ivaLinea || 0;
-  }
-
-  const desglose = Object.entries(tiposIva).map(([tipo, vals]) => `
-        <DetalleIVA>
-          <TipoImpositivo>${parseFloat(tipo).toFixed(2)}</TipoImpositivo>
-          <BaseImponible>${vals.base.toFixed(2)}</BaseImponible>
-          <CuotaRepercutida>${vals.cuota.toFixed(2)}</CuotaRepercutida>
-        </DetalleIVA>`).join('');
-
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
-  xmlns:sifei="https://www2.agenciatributaria.gob.es/static_files/common/internet/dep/aplicaciones/es/aeat/tike/cont/ws/SusFactuSistemaFacturacion.xsd">
-  <soapenv:Body>
-    <sifei:RegFactuSistemaFacturacion>
-      <sifei:Cabecera>
-        <sifei:ObligadoEmision>
-          <sifei:NombreRazon>${config.verifactuNombreRazon || config.nombre}</sifei:NombreRazon>
-          <sifei:NIF>${config.verifactuNIF || config.cif}</sifei:NIF>
-        </sifei:ObligadoEmision>
-      </sifei:Cabecera>
-      <sifei:RegistroFactura>
-        <sifei:RegistroAlta>
-          <sifei:IDFactura>
-            <sifei:IDEmisorFactura>${config.verifactuNIF || config.cif}</sifei:IDEmisorFactura>
-            <sifei:NumSerieFactura>${factura.numeroCompleto}</sifei:NumSerieFactura>
-            <sifei:FechaExpedicionFactura>${fechaStr}</sifei:FechaExpedicionFactura>
-          </sifei:IDFactura>
-          <sifei:NombreRazonDestinatario>${factura.nombreCliente || factura.cliente?.nombre || ''}</sifei:NombreRazonDestinatario>
-          <sifei:NIFDestinatario>${factura.cifNif || factura.cliente?.cifNif || ''}</sifei:NIFDestinatario>
-          <sifei:TipoFactura>${factura.esRectificativa ? 'R1' : 'F1'}</sifei:TipoFactura>
-          <sifei:DescripcionOperacion>Prestacion de servicios / Entrega de bienes</sifei:DescripcionOperacion>
-          <sifei:Desglose>${desglose}
-          </sifei:Desglose>
-          <sifei:CuotaTotal>${factura.totalIva.toFixed(2)}</sifei:CuotaTotal>
-          <sifei:ImporteTotal>${factura.total.toFixed(2)}</sifei:ImporteTotal>
-          <sifei:Huella>${factura.verifactuHash || ''}</sifei:Huella>
-          <sifei:SistemaInformatico>
-            <sifei:NombreSistemaInformatico>${config.verifactuNombreSistema || 'ERP-Web'}</sifei:NombreSistemaInformatico>
-            <sifei:Version>${config.verifactuVersionSistema || '1.0'}</sifei:Version>
-          </sifei:SistemaInformatico>
-          <sifei:FechaHoraHusoGenRegistro>${new Date().toISOString()}</sifei:FechaHoraHusoGenRegistro>
-          ${hashAnterior ? `<sifei:EncadenamientoFacturaAnterior>
-            <sifei:Huella>${hashAnterior}</sifei:Huella>
-          </sifei:EncadenamientoFacturaAnterior>` : ''}
-        </sifei:RegistroAlta>
-      </sifei:RegistroFactura>
-    </sifei:RegFactuSistemaFacturacion>
-  </soapenv:Body>
-</soapenv:Envelope>`;
-}
-
-// ============================================
-// GET /verifactu/estado - Estado general VeriFactu
-// ============================================
+// GET /verifactu/estado - Estado general del sistema
 router.get('/estado', async (_req: AuthRequest, res: Response) => {
   try {
     const config = await prisma.configEmpresa.findFirst();
     if (!config) return res.json({ activo: false, configurado: false });
 
-    const [totalFacturas, pendientes, enviadas, errores] = await Promise.all([
+    const fiskalyConfigurado = !!(config.fiskalyApiKey && config.fiskalyClientId);
+
+    const [totalFacturas, pendientes, porFirmar, firmadas, errores] = await Promise.all([
       prisma.factura.count({ where: { estado: { not: 'ANULADA' } } }),
-      prisma.factura.count({ where: { verifactuEnviado: false, estado: { not: 'ANULADA' } } }),
-      prisma.factura.count({ where: { verifactuEnviado: true } }),
-      prisma.factura.count({ where: { verifactuEstado: 'ERROR' } }),
+      prisma.factura.count({ where: { estadoExpedicion: 'EMITIDA', estado: { not: 'ANULADA' } } }),
+      prisma.factura.count({ where: { estadoExpedicion: 'POR_FIRMAR' } }),
+      prisma.factura.count({ where: { estadoExpedicion: 'FIRMADA' } }),
+      prisma.factura.count({ where: { estadoExpedicion: 'ERROR_FIRMA' } }),
     ]);
 
     res.json({
       activo: config.verifactuActivo,
-      configurado: !!(config.verifactuNIF || config.cif),
+      configurado: fiskalyConfigurado,
       entornoPruebas: config.verifactuEntornoPruebas,
+      fiskalyEntorno: config.fiskalyEntorno,
       sistema: config.verifactuNombreSistema,
       version: config.verifactuVersionSistema,
-      stats: { totalFacturas, pendientes, enviadas, errores },
+      stats: { totalFacturas, pendientes, porFirmar, firmadas, errores },
     });
-  } catch (error) {
-    res.status(500).json({ error: 'Error obteniendo estado VeriFactu' });
+  } catch (error: any) {
+    res.status(500).json({ error: 'Error obteniendo estado VeriFactu', details: error.message });
   }
 });
 
-// ============================================
-// POST /verifactu/generar-hash/:id - Generar hash para factura
-// ============================================
-router.post('/generar-hash/:id', async (req: AuthRequest, res: Response) => {
+// POST /verifactu/firmar/:id - Firmar una factura via Fiskaly
+router.post('/firmar/:id', async (req: AuthRequest, res: Response) => {
   try {
-    const config = await prisma.configEmpresa.findFirst();
-    if (!config) return res.status(400).json({ error: 'Configuracion de empresa no encontrada' });
-
-    const factura = await prisma.factura.findUnique({
-      where: { id: req.params.id },
-      include: { lineas: true, cliente: true },
-    });
-    if (!factura) return res.status(404).json({ error: 'Factura no encontrada' });
-
-    // Obtener hash de la factura anterior (encadenamiento)
-    const facturaAnterior = await prisma.factura.findFirst({
-      where: {
-        id: { not: factura.id },
-        fecha: { lte: factura.fecha },
-        verifactuHash: { not: null },
-        estado: { not: 'ANULADA' },
-      },
-      orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }],
-      select: { verifactuHash: true },
-    });
-
-    const nif = config.verifactuNIF || config.cif;
-    const fecha = new Date(factura.fecha);
-    const fechaStr = `${fecha.getDate().toString().padStart(2, '0')}-${(fecha.getMonth() + 1).toString().padStart(2, '0')}-${fecha.getFullYear()}`;
-
-    const hash = generarHash({
-      nifEmisor: nif,
-      numFactura: factura.numeroCompleto,
-      fecha: fechaStr,
-      tipoFactura: factura.esRectificativa ? 'R1' : 'F1',
-      cuotaTotal: factura.totalIva,
-      importeTotal: factura.total,
-      hashAnterior: facturaAnterior?.verifactuHash || null,
-      sistemaInformatico: config.verifactuNombreSistema || 'ERP-Web',
-    });
-
-    const qrUrl = generarQR({
-      nif,
-      numFactura: factura.numeroCompleto,
-      importe: factura.total,
-      fecha: fechaStr,
-    });
-
-    const xml = generarXML(factura, config, facturaAnterior?.verifactuHash || null);
-
-    // Guardar en la factura
-    const updated = await prisma.factura.update({
-      where: { id: req.params.id },
-      data: {
-        verifactuHash: hash,
-        verifactuHashPrev: facturaAnterior?.verifactuHash || null,
-        verifactuQR: qrUrl,
-        verifactuXML: xml,
-        verifactuEstado: 'GENERADO',
-      },
-    });
-
-    res.json({
-      hash,
-      qrUrl,
-      hashAnterior: facturaAnterior?.verifactuHash || null,
-      estado: 'GENERADO',
-    });
-  } catch (error) {
-    console.error('Error generando hash VeriFactu:', error);
-    res.status(500).json({ error: 'Error generando hash VeriFactu' });
-  }
-});
-
-// ============================================
-// POST /verifactu/generar-lote - Generar hashes para todas las facturas pendientes
-// ============================================
-router.post('/generar-lote', async (req: AuthRequest, res: Response) => {
-  try {
-    const config = await prisma.configEmpresa.findFirst();
-    if (!config) return res.status(400).json({ error: 'Configuracion no encontrada' });
-
-    const facturas = await prisma.factura.findMany({
-      where: {
-        verifactuHash: null,
-        estado: { notIn: ['ANULADA', 'BORRADOR'] },
-      },
-      orderBy: [{ fecha: 'asc' }, { createdAt: 'asc' }],
-      include: { lineas: true, cliente: true },
-    });
-
-    const nif = config.verifactuNIF || config.cif;
-    let hashAnterior: string | null = null;
-
-    // Obtener ultimo hash existente
-    const ultimaConHash = await prisma.factura.findFirst({
-      where: { verifactuHash: { not: null } },
-      orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }],
-      select: { verifactuHash: true },
-    });
-    hashAnterior = ultimaConHash?.verifactuHash || null;
-
-    let procesadas = 0;
-    for (const factura of facturas) {
-      const fecha = new Date(factura.fecha);
-      const fechaStr = `${fecha.getDate().toString().padStart(2, '0')}-${(fecha.getMonth() + 1).toString().padStart(2, '0')}-${fecha.getFullYear()}`;
-
-      const hash = generarHash({
-        nifEmisor: nif,
-        numFactura: factura.numeroCompleto,
-        fecha: fechaStr,
-        tipoFactura: factura.esRectificativa ? 'R1' : 'F1',
-        cuotaTotal: factura.totalIva,
-        importeTotal: factura.total,
-        hashAnterior,
-        sistemaInformatico: config.verifactuNombreSistema || 'ERP-Web',
-      });
-
-      const qrUrl = generarQR({ nif, numFactura: factura.numeroCompleto, importe: factura.total, fecha: fechaStr });
-      const xml = generarXML(factura, config, hashAnterior);
-
-      await prisma.factura.update({
-        where: { id: factura.id },
-        data: {
-          verifactuHash: hash,
-          verifactuHashPrev: hashAnterior,
-          verifactuQR: qrUrl,
-          verifactuXML: xml,
-          verifactuEstado: 'GENERADO',
-        },
-      });
-
-      hashAnterior = hash;
-      procesadas++;
+    const enabled = await fiskalyService.isEnabled();
+    if (!enabled) {
+      return res.status(400).json({ error: 'Fiskaly no está activado o configurado' });
     }
 
-    res.json({ procesadas, total: facturas.length });
-  } catch (error) {
-    console.error('Error generando lote VeriFactu:', error);
-    res.status(500).json({ error: 'Error generando lote' });
+    const result = await fiskalyService.signInvoice(req.params.id);
+    res.json(result);
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
   }
 });
 
-// ============================================
-// GET /verifactu/factura/:id - Datos VeriFactu de una factura
-// ============================================
+// POST /verifactu/firmar-lote - Firmar múltiples facturas
+router.post('/firmar-lote', async (req: AuthRequest, res: Response) => {
+  try {
+    const enabled = await fiskalyService.isEnabled();
+    if (!enabled) {
+      return res.status(400).json({ error: 'Fiskaly no está activado o configurado' });
+    }
+
+    let ids: string[] = req.body.ids;
+
+    if (!ids || !ids.length) {
+      const facturas = await prisma.factura.findMany({
+        where: {
+          estadoExpedicion: { in: ['EMITIDA', 'ERROR_FIRMA'] },
+          estado: { notIn: ['ANULADA', 'BORRADOR'] },
+        },
+        orderBy: [{ fecha: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true },
+      });
+      ids = facturas.map(f => f.id);
+    }
+
+    if (!ids.length) {
+      return res.json({ total: 0, success: 0, errors: [], message: 'No hay facturas pendientes de firmar' });
+    }
+
+    const result = await fiskalyService.signBatch(ids);
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /verifactu/consultar/:id - Consultar estado de firma de una factura
+router.get('/consultar/:id', async (req: AuthRequest, res: Response) => {
+  try {
+    const result = await fiskalyService.queryInvoiceStatus(req.params.id);
+    res.json(result);
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// POST /verifactu/consultar-pendientes - Consultar todas las facturas POR_FIRMAR
+router.post('/consultar-pendientes', async (req: AuthRequest, res: Response) => {
+  try {
+    const enabled = await fiskalyService.isEnabled();
+    if (!enabled) {
+      return res.status(400).json({ error: 'Fiskaly no está activado o configurado' });
+    }
+
+    const result = await fiskalyService.queryPending();
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /verifactu/factura/:id - Datos de firma fiscal de una factura
 router.get('/factura/:id', async (req: AuthRequest, res: Response) => {
   try {
+    const status = await fiskalyService.getSigningStatus(req.params.id);
+    if (!status) {
+      const factura = await prisma.factura.findUnique({
+        where: { id: req.params.id },
+        select: {
+          id: true, numeroCompleto: true, estadoExpedicion: true,
+          verifactuEstado: true, verifactuQR: true,
+          verifactuEnviado: true, verifactuFechaEnvio: true,
+        },
+      });
+      if (!factura) return res.status(404).json({ error: 'Factura no encontrada' });
+      return res.json({ ...factura, firmada: false, firma: null });
+    }
+
     const factura = await prisma.factura.findUnique({
       where: { id: req.params.id },
-      select: {
-        id: true, numeroCompleto: true,
-        verifactuHash: true, verifactuHashPrev: true,
-        verifactuQR: true, verifactuEnviado: true,
-        verifactuFechaEnvio: true, verifactuEstado: true,
-        verifactuIdPeticion: true,
-      },
+      select: { id: true, numeroCompleto: true, estadoExpedicion: true },
     });
-    if (!factura) return res.status(404).json({ error: 'Factura no encontrada' });
-    res.json(factura);
-  } catch (error) {
-    res.status(500).json({ error: 'Error obteniendo datos VeriFactu' });
+
+    res.json({ ...factura, firma: status });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
   }
 });
 
-// ============================================
-// GET /verifactu/factura/:id/xml - Descargar XML
-// ============================================
-router.get('/factura/:id/xml', async (req: AuthRequest, res: Response) => {
+// GET /verifactu/errores - Facturas con error de firma
+router.get('/errores', async (_req: AuthRequest, res: Response) => {
+  try {
+    const firmas = await prisma.firmaFiscalFactura.findMany({
+      where: { estado: 'ERROR_FIRMA' },
+      include: {
+        factura: {
+          select: { id: true, numeroCompleto: true, fecha: true, total: true, cliente: { select: { nombre: true } } },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    res.json(firmas.map(f => ({
+      facturaId: f.factura.id,
+      numero: f.factura.numeroCompleto,
+      fecha: f.factura.fecha,
+      total: f.factura.total,
+      cliente: f.factura.cliente.nombre,
+      error: f.incidenciaMotivo,
+      fechaError: f.incidenciaFecha,
+    })));
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /verifactu/reintentar/:id - Reintentar firma de factura con error
+router.post('/reintentar/:id', async (req: AuthRequest, res: Response) => {
   try {
     const factura = await prisma.factura.findUnique({
       where: { id: req.params.id },
-      select: { verifactuXML: true, numeroCompleto: true },
+      select: { estadoExpedicion: true },
     });
-    if (!factura?.verifactuXML) return res.status(404).json({ error: 'XML no generado' });
+    if (!factura) return res.status(404).json({ error: 'Factura no encontrada' });
 
-    res.setHeader('Content-Type', 'application/xml');
-    res.setHeader('Content-Disposition', `attachment; filename="verifactu_${factura.numeroCompleto}.xml"`);
-    res.send(factura.verifactuXML);
-  } catch (error) {
-    res.status(500).json({ error: 'Error descargando XML' });
+    if (factura.estadoExpedicion !== 'ERROR_FIRMA') {
+      return res.status(400).json({ error: 'Solo se pueden reintentar facturas con ERROR_FIRMA' });
+    }
+
+    const result = await fiskalyService.signInvoice(req.params.id);
+    res.json(result);
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
   }
 });
 
-// ============================================
-// GET /verifactu/config - Configuracion VeriFactu
-// ============================================
+// GET /verifactu/config - Configuración Fiskaly/VeriFactu
 router.get('/config', async (_req: AuthRequest, res: Response) => {
   try {
     const config = await prisma.configEmpresa.findFirst();
@@ -341,38 +201,94 @@ router.get('/config', async (_req: AuthRequest, res: Response) => {
       verifactuNIF: config.verifactuNIF || config.cif,
       verifactuNombreRazon: config.verifactuNombreRazon || config.nombre,
       verifactuEntornoPruebas: config.verifactuEntornoPruebas,
+      fiskalyApiKey: config.fiskalyApiKey ? '***' + config.fiskalyApiKey.slice(-4) : null,
+      fiskalyClientId: config.fiskalyClientId,
+      fiskalyUrl: config.fiskalyUrl,
+      fiskalyEntorno: config.fiskalyEntorno,
+      fiskalyConfigurado: !!(config.fiskalyApiKey && config.fiskalyClientId),
     });
-  } catch (error) {
+  } catch (error: any) {
     res.status(500).json({ error: 'Error obteniendo config' });
   }
 });
 
-// ============================================
-// PUT /verifactu/config - Actualizar configuracion
-// ============================================
+// PUT /verifactu/config - Actualizar configuración
 router.put('/config', async (req: AuthRequest, res: Response) => {
   try {
-    const { verifactuActivo, verifactuNombreSistema, verifactuVersionSistema,
-      verifactuNIF, verifactuNombreRazon, verifactuEntornoPruebas } = req.body;
+    const {
+      verifactuActivo, verifactuNombreSistema, verifactuVersionSistema,
+      verifactuNIF, verifactuNombreRazon, verifactuEntornoPruebas,
+      fiskalyApiKey, fiskalyClientId, fiskalyUrl, fiskalyEntorno,
+    } = req.body;
 
     const config = await prisma.configEmpresa.findFirst();
-    if (!config) return res.status(400).json({ error: 'Configuracion no encontrada' });
+    if (!config) return res.status(400).json({ error: 'Configuración no encontrada' });
 
-    const updated = await prisma.configEmpresa.update({
+    const data: Record<string, unknown> = {};
+    if (verifactuActivo !== undefined) data.verifactuActivo = verifactuActivo;
+    if (verifactuNombreSistema) data.verifactuNombreSistema = verifactuNombreSistema;
+    if (verifactuVersionSistema) data.verifactuVersionSistema = verifactuVersionSistema;
+    if (verifactuNIF) data.verifactuNIF = verifactuNIF;
+    if (verifactuNombreRazon) data.verifactuNombreRazon = verifactuNombreRazon;
+    if (verifactuEntornoPruebas !== undefined) data.verifactuEntornoPruebas = verifactuEntornoPruebas;
+    if (fiskalyApiKey) data.fiskalyApiKey = fiskalyApiKey;
+    if (req.body.fiskalyApiSecret) data.fiskalyApiSecret = req.body.fiskalyApiSecret;
+    if (fiskalyClientId) data.fiskalyClientId = fiskalyClientId;
+    if (fiskalyUrl) data.fiskalyUrl = fiskalyUrl;
+    if (fiskalyEntorno) data.fiskalyEntorno = fiskalyEntorno;
+
+    await prisma.configEmpresa.update({
       where: { id: config.id },
-      data: {
-        ...(verifactuActivo !== undefined ? { verifactuActivo } : {}),
-        ...(verifactuNombreSistema ? { verifactuNombreSistema } : {}),
-        ...(verifactuVersionSistema ? { verifactuVersionSistema } : {}),
-        ...(verifactuNIF ? { verifactuNIF } : {}),
-        ...(verifactuNombreRazon ? { verifactuNombreRazon } : {}),
-        ...(verifactuEntornoPruebas !== undefined ? { verifactuEntornoPruebas } : {}),
-      },
+      data: data as any,
     });
 
     res.json({ ok: true });
-  } catch (error) {
+  } catch (error: any) {
     res.status(500).json({ error: 'Error actualizando config' });
+  }
+});
+
+// POST /verifactu/setup - Full Fiskaly setup (taxpayer + signer + client)
+router.post('/setup', async (req: AuthRequest, res: Response) => {
+  try {
+    const { apiKey, apiSecret, entorno } = req.body;
+    if (!apiKey || !apiSecret) {
+      return res.status(400).json({ error: 'Se requieren apiKey y apiSecret' });
+    }
+
+    const config = await prisma.configEmpresa.findFirst();
+    if (!config) return res.status(400).json({ error: 'Configuración no encontrada' });
+
+    // Save credentials first
+    await prisma.configEmpresa.update({
+      where: { id: config.id },
+      data: {
+        fiskalyApiKey: apiKey,
+        fiskalyApiSecret: apiSecret,
+        fiskalyEntorno: entorno || 'TEST',
+        fiskalyUrl: (entorno || 'TEST') === 'LIVE'
+          ? 'https://live.es.sign.fiskaly.com/api/v1'
+          : 'https://test.es.sign.fiskaly.com/api/v1',
+      },
+    });
+
+    const client = await FiskalyClient.createForSetup(apiKey, apiSecret, entorno || 'TEST');
+    const result = await client.fullSetup();
+
+    // Activate verifactu
+    await prisma.configEmpresa.update({
+      where: { id: config.id },
+      data: { verifactuActivo: true },
+    });
+
+    res.json({
+      ok: true,
+      signerId: result.signerId,
+      clientId: result.clientId,
+      message: 'Fiskaly configurado correctamente. Taxpayer, signer y client creados.',
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: `Error en setup Fiskaly: ${error.message}` });
   }
 });
 

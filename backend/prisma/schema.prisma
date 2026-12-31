@@ -125,6 +125,14 @@ model ConfigEmpresa {
   verifactuNIF            String?
   verifactuNombreRazon    String?
   verifactuEntornoPruebas Boolean @default(true)
+  // Fiskaly VeriFACTU
+  fiskalyApiKey           String?
+  fiskalyApiSecret        String?
+  fiskalyClientId         String?
+  fiskalySignerId         String?
+  fiskalyUrl              String?   @default("https://test.es.sign.fiskaly.com/api/v1")
+  fiskalyEntorno          String?   @default("TEST")
+  fiskalyTokens           Json?
   updatedAt       DateTime @updatedAt
 
   @@map("config_empresa")
@@ -165,6 +173,7 @@ model Cliente {
   formaPagoId      String?
   tipoIva          Float     @default(21)
   regimenIva       String?   @default("General")  // General, Simplificado, Recargo...
+  facturaSimplificada Boolean @default(false)
   descuento        Float     @default(0)
   limiteCredito    Float?
   riesgoActual     Float     @default(0)
@@ -772,7 +781,7 @@ model Factura {
   ciudad          String?
   provincia       String?
   codigoPostal    String?
-  // VeriFactu
+  // VeriFactu / Fiskaly
   verifactuHash       String?
   verifactuHashPrev   String?
   verifactuQR         String?
@@ -781,6 +790,7 @@ model Factura {
   verifactuFechaEnvio DateTime?
   verifactuEstado     String?   @default("PENDIENTE")
   verifactuIdPeticion String?
+  estadoExpedicion    EstadoExpedicion @default(BORRADOR)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -796,6 +806,7 @@ model Factura {
   formaPago       FormaPago?    @relation(fields: [formaPagoId], references: [id])
   facturaOriginal Factura?      @relation("Rectificativas", fields: [facturaOriginalId], references: [id])
   rectificativas  Factura[]     @relation("Rectificativas")
+  firmasFiscales  FirmaFiscalFactura[]
   facturaRecurrenteId String?
   facturaRecurrente   FacturaRecurrente? @relation(fields: [facturaRecurrenteId], references: [id])
   ejercicioId     Int?
@@ -811,6 +822,38 @@ enum EstadoFactura {
   COBRADA
   VENCIDA
   ANULADA
+}
+
+enum EstadoExpedicion {
+  BORRADOR
+  EMITIDA
+  POR_FIRMAR
+  FIRMADA
+  ERROR_FIRMA
+  ANULADA
+  PRE_VERIFACTU
+}
+
+model FirmaFiscalFactura {
+  id              String    @id @default(cuid())
+  facturaId       String
+  invoiceUuid     String    @unique @default(uuid())
+  estado          EstadoExpedicion @default(EMITIDA)
+  fiskalyState    String?
+  responseData    Json?
+  qrUrl           String?
+  qrText          String?
+  qrImage         String?   @db.Text
+  incidenciaMotivo String?
+  incidenciaFecha  DateTime?
+  enviadoAt       DateTime?
+  firmadoAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  factura         Factura   @relation(fields: [facturaId], references: [id], onDelete: Cascade)
+
+  @@map("firmas_fiscales_factura")
 }
 
 model LineaFactura {

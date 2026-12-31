@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { asientoFacturaVenta } from '../../services/contabilidad.service';
 import { generarVencimientos, calcularEstadoVencimiento } from '../../services/vencimientos.service';
+import { fiskalyService } from '../fiskaly/fiskaly.service';
 
 const prisma = new PrismaClient();
 
@@ -182,6 +183,20 @@ export const createFactura = async (req: Request, res: Response) => {
 
     // Asiento contable automático
     asientoFacturaVenta(factura, creadorId).catch(() => {});
+
+    // Firma fiscal Fiskaly (async, no bloquea la respuesta)
+    fiskalyService.isEnabled().then(enabled => {
+      if (enabled) {
+        prisma.factura.update({
+          where: { id: factura.id },
+          data: { estadoExpedicion: 'EMITIDA' },
+        }).then(() => {
+          fiskalyService.signInvoice(factura.id).catch(err => {
+            console.error(`Auto-sign failed for ${factura.id}:`, err.message);
+          });
+        });
+      }
+    });
 
     res.status(201).json({ ...factura, numero: numeroCompleto });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
