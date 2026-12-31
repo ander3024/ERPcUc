@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, Component, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BarChart3, TrendingUp, Download, Calendar, AlertTriangle, Euro, Package, Printer, ArrowUpDown, Users, ShoppingCart, Clock, Wallet, FileText } from 'lucide-react';
+import { BarChart3, TrendingUp, Download, Calendar, AlertTriangle, Euro, Package, Printer, ArrowUpDown, Users, ShoppingCart, Clock, Wallet, FileText, BookOpen } from 'lucide-react';
 
 class InformesErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: string }> {
   state = { hasError: false, error: '' };
@@ -94,6 +94,15 @@ export default function InformesPage() {
         if (vClienteId) url += '&clienteId=' + vClienteId;
       }
       else if (tab === 'cartera') url = API + '/informes/cartera-cobros';
+      else if (tab === 'libros') {
+        const [emitidas, recibidas] = await Promise.all([
+          fetch(API + '/informes/libro-facturas-emitidas?year=' + year + '&trimestre=' + trimestre, { headers }).then(r => r.ok ? r.json() : null),
+          fetch(API + '/informes/libro-facturas-recibidas?year=' + year + '&trimestre=' + trimestre, { headers }).then(r => r.ok ? r.json() : null),
+        ]);
+        setData({ emitidas, recibidas });
+        setLoading(false);
+        return;
+      }
       const r = await fetch(url, { headers });
       if (r.ok) setData(await r.json());
     } catch { setData(null); } finally { setLoading(false); }
@@ -174,6 +183,7 @@ export default function InformesPage() {
     { id: 'modelo303', label: 'Modelo 303', icon: FileText },
     { id: 'vencimientos', label: 'Vencimientos', icon: Clock },
     { id: 'cartera', label: 'Cartera cobros', icon: Wallet },
+    { id: 'libros', label: 'Libros oficiales', icon: BookOpen },
   ];
 
   // ============================================
@@ -210,7 +220,7 @@ export default function InformesPage() {
             {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
-        {(tab === 'iva' || tab === 'modelo303') && (
+        {(tab === 'iva' || tab === 'modelo303' || tab === 'libros') && (
           <div className="flex items-center gap-2">
             <label className="text-slate-400 text-sm">Trimestre:</label>
             <select className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white"
@@ -1140,6 +1150,196 @@ export default function InformesPage() {
                 <p>No hay datos de cartera de cobros disponibles.</p>
               </div>
             )}
+          </div>
+        );
+      })()}
+
+      {/* ============ LIBROS OFICIALES ============ */}
+      {tab === 'libros' && data && (() => {
+        const emitidas = data.emitidas;
+        const recibidas = data.recibidas;
+
+        const imprimirLibro = (tipo: 'emitidas' | 'recibidas') => {
+          const libro = tipo === 'emitidas' ? emitidas : recibidas;
+          if (!libro) return;
+          const titulo = tipo === 'emitidas' ? 'Libro registro de facturas expedidas' : 'Libro registro de facturas recibidas';
+          const tercero = tipo === 'emitidas' ? 'Destinatario' : 'Proveedor';
+          const rows = libro.facturas.map((f: any) =>
+            '<tr>' +
+            '<td>' + (f.numero || '') + '</td>' +
+            '<td>' + fmtDate(f.fecha) + '</td>' +
+            '<td>' + (tipo === 'emitidas' ? (f.cifCliente || '') : (f.cifProveedor || '')) + '</td>' +
+            '<td>' + (tipo === 'emitidas' ? (f.cliente || '') : (f.proveedor || '')) + '</td>' +
+            '<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis">' + (f.descripcion || '') + '</td>' +
+            '<td style="text-align:right">' + fmt(f.baseImponible) + '</td>' +
+            '<td style="text-align:center">' + f.tipoIva + '%</td>' +
+            '<td style="text-align:right">' + fmt(f.cuotaIva) + '</td>' +
+            (tipo === 'emitidas' ? '<td style="text-align:right">' + fmt(f.retencionIRPF) + '</td>' : '') +
+            '<td style="text-align:right">' + fmt(f.totalFactura) + '</td>' +
+            '<td style="text-align:center">' + (f.claveOperacion || '01') + '</td>' +
+            '</tr>'
+          ).join('');
+          const html = '<html><head><meta charset="UTF-8"><title>' + titulo + '</title>' +
+            '<style>body{font-family:Arial;padding:20px;font-size:11px}table{width:100%;border-collapse:collapse}' +
+            'th{background:#f3f4f6;padding:6px;text-align:left;border-bottom:2px solid #ccc;font-size:10px}' +
+            'td{padding:4px 6px;border-bottom:1px solid #eee;font-size:10px}h1{font-size:16px}h2{font-size:12px;color:#666}' +
+            '.totales{margin-top:16px;background:#f9fafb;padding:12px;border-radius:6px;font-size:12px}' +
+            '.totales td{padding:4px 8px;border:none}</style></head><body>' +
+            '<h1>' + titulo + '</h1>' +
+            '<h2>' + (libro.empresa?.nombre || '') + ' - CIF: ' + (libro.empresa?.cif || '') + '</h2>' +
+            '<h2>Periodo: ' + (libro.periodo?.desde || '') + ' a ' + (libro.periodo?.hasta || '') + '</h2>' +
+            '<table><thead><tr><th>N Factura</th><th>Fecha</th><th>NIF ' + tercero + '</th><th>Nombre</th><th>Descripcion</th>' +
+            '<th>Base imp.</th><th>Tipo%</th><th>Cuota IVA</th>' +
+            (tipo === 'emitidas' ? '<th>IRPF</th>' : '') +
+            '<th>Total</th><th>Clave</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+            '<div class="totales"><table>' +
+            '<tr><td><b>Total facturas:</b></td><td>' + libro.totales.numFacturas + '</td>' +
+            '<td><b>Base:</b></td><td>' + fmt(libro.totales.totalBase) + '</td>' +
+            '<td><b>IVA:</b></td><td>' + fmt(libro.totales.totalIva) + '</td>' +
+            '<td><b>Total:</b></td><td>' + fmt(libro.totales.totalFacturado) + '</td></tr>' +
+            '</table></div></body></html>';
+          const w = window.open('', '_blank', 'width=1100,height=700');
+          if (w) { w.document.write(html); w.document.close(); setTimeout(() => w.print(), 500); }
+        };
+
+        const exportarLibroCSV = (tipo: 'emitidas' | 'recibidas') => {
+          const libro = tipo === 'emitidas' ? emitidas : recibidas;
+          if (!libro) return;
+          const sep = ';';
+          const titulo = tipo === 'emitidas' ? 'LIBRO FACTURAS EMITIDAS' : 'LIBRO FACTURAS RECIBIDAS';
+          const tercero = tipo === 'emitidas' ? 'NIF Destinatario' : 'NIF Proveedor';
+          const nombre = tipo === 'emitidas' ? 'Destinatario' : 'Proveedor';
+          let csv = titulo + ' - ' + year + ' T' + trimestre + '\n';
+          csv += ['N Factura','Fecha',tercero,nombre,'Descripcion','Base imponible','Tipo IVA','Cuota IVA',
+            ...(tipo === 'emitidas' ? ['IRPF'] : []),'Total','Clave op.'].join(sep) + '\n';
+          libro.facturas.forEach((f: any) => {
+            csv += [
+              f.numero, fmtDate(f.fecha),
+              tipo === 'emitidas' ? f.cifCliente : f.cifProveedor,
+              (tipo === 'emitidas' ? f.cliente : f.proveedor).replace(/;/g, ','),
+              (f.descripcion || '').replace(/;/g, ','),
+              (f.baseImponible || 0).toFixed(2).replace('.', ','),
+              f.tipoIva + '%',
+              (f.cuotaIva || 0).toFixed(2).replace('.', ','),
+              ...(tipo === 'emitidas' ? [(f.retencionIRPF || 0).toFixed(2).replace('.', ',')] : []),
+              (f.totalFactura || 0).toFixed(2).replace('.', ','),
+              f.claveOperacion || '01',
+            ].join(sep) + '\n';
+          });
+          downloadCSV(csv, 'libro_' + tipo + '_' + year + '_T' + trimestre + '.csv');
+        };
+
+        const renderLibro = (tipo: 'emitidas' | 'recibidas', libro: any) => {
+          if (!libro) return <div className="p-8 text-center text-slate-500">No se pudieron cargar los datos.</div>;
+          const terceroLabel = tipo === 'emitidas' ? 'NIF Destinatario' : 'NIF Proveedor';
+          const nombreLabel = tipo === 'emitidas' ? 'Destinatario' : 'Proveedor';
+          return (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="bg-slate-800 rounded-lg px-3 py-1.5 text-sm">
+                  <span className="text-slate-400">Periodo: </span>
+                  <span className="text-white font-medium">{libro.periodo?.desde} - {libro.periodo?.hasta}</span>
+                </div>
+                <div className="ml-auto flex gap-2">
+                  <button onClick={() => imprimirLibro(tipo)}
+                    className="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium">
+                    <Printer className="w-3.5 h-3.5" />Imprimir
+                  </button>
+                  <button onClick={() => exportarLibroCSV(tipo)}
+                    className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium">
+                    <Download className="w-3.5 h-3.5" />CSV
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-700">
+                      <th className="text-left py-2 px-3 text-slate-400 font-medium text-xs">N Factura</th>
+                      <th className="text-left py-2 px-3 text-slate-400 font-medium text-xs">Fecha</th>
+                      <th className="text-left py-2 px-3 text-slate-400 font-medium text-xs">{terceroLabel}</th>
+                      <th className="text-left py-2 px-3 text-slate-400 font-medium text-xs">{nombreLabel}</th>
+                      <th className="text-left py-2 px-3 text-slate-400 font-medium text-xs">Descripcion</th>
+                      <th className="text-right py-2 px-3 text-slate-400 font-medium text-xs">Base imp.</th>
+                      <th className="text-center py-2 px-3 text-slate-400 font-medium text-xs">Tipo%</th>
+                      <th className="text-right py-2 px-3 text-slate-400 font-medium text-xs">Cuota IVA</th>
+                      {tipo === 'emitidas' && <th className="text-right py-2 px-3 text-slate-400 font-medium text-xs">IRPF</th>}
+                      <th className="text-right py-2 px-3 text-slate-400 font-medium text-xs">Total</th>
+                      <th className="text-center py-2 px-3 text-slate-400 font-medium text-xs">Clave</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {libro.facturas.map((f: any, i: number) => (
+                      <tr key={i} className="border-b border-slate-800 hover:bg-slate-800/50">
+                        <td className="py-1.5 px-3 text-white font-mono text-xs">{f.numero}</td>
+                        <td className="py-1.5 px-3 text-slate-300 text-xs">{fmtDate(f.fecha)}</td>
+                        <td className="py-1.5 px-3 text-slate-300 text-xs font-mono">{tipo === 'emitidas' ? f.cifCliente : f.cifProveedor}</td>
+                        <td className="py-1.5 px-3 text-white text-xs max-w-[180px] truncate">{tipo === 'emitidas' ? f.cliente : f.proveedor}</td>
+                        <td className="py-1.5 px-3 text-slate-400 text-xs max-w-[200px] truncate">{f.descripcion}</td>
+                        <td className="py-1.5 px-3 text-right text-slate-300 text-xs">{fmt(f.baseImponible)}</td>
+                        <td className="py-1.5 px-3 text-center text-slate-400 text-xs">{f.tipoIva}%</td>
+                        <td className="py-1.5 px-3 text-right text-slate-300 text-xs">{fmt(f.cuotaIva)}</td>
+                        {tipo === 'emitidas' && <td className="py-1.5 px-3 text-right text-red-400 text-xs">{f.retencionIRPF ? fmt(f.retencionIRPF) : '-'}</td>}
+                        <td className="py-1.5 px-3 text-right text-white font-medium text-xs">{fmt(f.totalFactura)}</td>
+                        <td className="py-1.5 px-3 text-center text-xs">
+                          <span className={'px-1.5 py-0.5 rounded text-[10px] font-medium ' +
+                            (f.claveOperacion === '01' ? 'bg-slate-700 text-slate-300' :
+                             f.claveOperacion === '02' ? 'bg-blue-900/50 text-blue-300' : 'bg-purple-900/50 text-purple-300')}>
+                            {f.claveOperacion}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-slate-600 bg-slate-800/50">
+                      <td colSpan={5} className="py-2 px-3 text-white font-bold text-xs">{libro.totales.numFacturas} facturas</td>
+                      <td className="py-2 px-3 text-right text-white font-bold text-xs">{fmt(libro.totales.totalBase)}</td>
+                      <td></td>
+                      <td className="py-2 px-3 text-right text-white font-bold text-xs">{fmt(libro.totales.totalIva)}</td>
+                      {tipo === 'emitidas' && <td className="py-2 px-3 text-right text-red-400 font-bold text-xs">{fmt(libro.totales.totalIRPF)}</td>}
+                      <td className="py-2 px-3 text-right text-emerald-400 font-bold text-xs">{fmt(libro.totales.totalFacturado)}</td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              {libro.totales.desglosePorTipo && libro.totales.desglosePorTipo.length > 0 && (
+                <div className="bg-slate-800 rounded-lg p-3">
+                  <p className="text-slate-400 text-xs font-medium mb-2">Desglose por tipo de IVA</p>
+                  <div className="flex gap-4 flex-wrap">
+                    {libro.totales.desglosePorTipo.map((d: any) => (
+                      <div key={d.tipo} className="text-xs">
+                        <span className="text-slate-400">IVA {d.tipo}%:</span>{' '}
+                        <span className="text-white">Base {fmt(d.base)}</span>{' '}
+                        <span className="text-emerald-400">Cuota {fmt(d.cuota)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        };
+
+        return (
+          <div className="space-y-6">
+            <div className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden">
+              <div className="p-4 border-b border-slate-800 flex items-center gap-3">
+                <BookOpen className="w-5 h-5 text-indigo-400" />
+                <h3 className="text-white font-semibold">Libro registro de facturas expedidas</h3>
+                <span className="text-slate-500 text-sm">(Art. 63 RIVA)</span>
+              </div>
+              <div className="p-4">{renderLibro('emitidas', emitidas)}</div>
+            </div>
+            <div className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden">
+              <div className="p-4 border-b border-slate-800 flex items-center gap-3">
+                <BookOpen className="w-5 h-5 text-orange-400" />
+                <h3 className="text-white font-semibold">Libro registro de facturas recibidas</h3>
+                <span className="text-slate-500 text-sm">(Art. 64 RIVA)</span>
+              </div>
+              <div className="p-4">{renderLibro('recibidas', recibidas)}</div>
+            </div>
           </div>
         );
       })()}

@@ -872,6 +872,21 @@ export default function FacturasVentaPage() {
               <option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
             </select>
             <button onClick={exportCSV} className="p-2 text-slate-400 hover:text-green-400 hover:bg-slate-700 rounded-lg" title="Exportar CSV"><Download className="w-4 h-4"/></button>
+            <button onClick={async () => {
+              try {
+                const params = new URLSearchParams();
+                if (estadoFilter) params.set('estado', estadoFilter);
+                if (desde) params.set('desde', desde);
+                if (hasta) params.set('hasta', hasta);
+                const token = localStorage.getItem('accessToken');
+                const r = await fetch(`/api/exportar/facturas?${params}`, { headers: { Authorization: `Bearer ${token}` } });
+                if (!r.ok) throw new Error('Error');
+                const blob = await r.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url; a.download = `facturas_${new Date().toISOString().slice(0,10)}.xlsx`; a.click();
+                URL.revokeObjectURL(url);
+              } catch { toast.error('Error exportando Excel'); }
+            }} className="p-2 text-slate-400 hover:text-emerald-400 hover:bg-slate-700 rounded-lg" title="Exportar Excel"><FileText className="w-4 h-4"/></button>
             <ColumnConfigButton storageKey="facturas-venta" columns={FACTURA_COLUMNS} visibleColumns={visibleCols} onChange={setVisibleCols} />
             <button onClick={() => cargar(1)} className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg"><RefreshCw className="w-4 h-4"/></button>
           </div>

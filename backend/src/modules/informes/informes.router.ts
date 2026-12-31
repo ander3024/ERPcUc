@@ -591,6 +591,202 @@ router.get('/cartera-cobros', async (req: any, res: any) => {
 });
 
 // ============================================
+// GET /informes/libro-facturas-emitidas?year=2026&trimestre=1
+// ============================================
+router.get('/libro-facturas-emitidas', async (req: any, res: any) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const trimestre = parseInt(req.query.trimestre as string) || Math.ceil((new Date().getMonth() + 1) / 3);
+    const mesInicio = (trimestre - 1) * 3 + 1;
+    const mesFin = trimestre * 3;
+    const fechaInicio = new Date(year, mesInicio - 1, 1);
+    const fechaFin = new Date(year, mesFin, 0, 23, 59, 59);
+
+    const empresa = await prisma.configEmpresa.findFirst();
+    const facturas = await prisma.factura.findMany({
+      where: { fecha: { gte: fechaInicio, lte: fechaFin }, estado: { not: 'ANULADA' } },
+      include: {
+        cliente: { select: { nombre: true, cifNif: true, pais: true } },
+        lineas: true,
+        facturaOriginal: { select: { numeroCompleto: true } },
+      },
+      orderBy: { fecha: 'asc' },
+    });
+
+    const EU_COUNTRIES = ['AT','BE','BG','CY','CZ','DE','DK','EE','FI','FR','GR','HR','HU','IE','IT','LT','LU','LV','MT','NL','PL','PT','RO','SE','SI','SK'];
+
+    const registros = facturas.map(f => {
+      const lineas = f.lineas || [];
+      const desgloseIva: Record<number, { base: number; cuota: number }> = {};
+      let totalRecargoEq = 0;
+      let totalIrpf = 0;
+
+      lineas.forEach((l: any) => {
+        const tipo = l.tipoIva || 0;
+        if (!desgloseIva[tipo]) desgloseIva[tipo] = { base: 0, cuota: 0 };
+        desgloseIva[tipo].base += l.baseLinea || 0;
+        desgloseIva[tipo].cuota += l.ivaLinea || 0;
+        if (l.irpf) totalIrpf += (l.baseLinea || 0) * (l.irpf / 100);
+      });
+
+      const tipos = Object.keys(desgloseIva).map(Number);
+      const tipoIvaPrincipal = tipos.length > 0 ? tipos.reduce((a, b) => desgloseIva[b].base > desgloseIva[a].base ? b : a, tipos[0]) : 0;
+      const pais = (f.cliente as any)?.pais || 'ES';
+      let claveOperacion = '01';
+      if (pais !== 'ES' && EU_COUNTRIES.includes(pais)) claveOperacion = '02';
+      else if (pais !== 'ES') claveOperacion = '03';
+
+      const descripcion = lineas.length > 0 ? (lineas[0].descripcion || 'Venta de bienes/servicios') : 'Venta de bienes/servicios';
+
+      return {
+        numero: f.numeroCompleto,
+        fecha: f.fecha.toISOString().slice(0, 10),
+        cliente: (f.cliente as any)?.nombre || f.nombreCliente || '',
+        cifCliente: f.cifNif || (f.cliente as any)?.cifNif || '',
+        descripcion: descripcion.length > 80 ? descripcion.slice(0, 77) + '...' : descripcion,
+        baseImponible: Math.round((f.baseImponible || 0) * 100) / 100,
+        tipoIva: tipoIvaPrincipal,
+        cuotaIva: Math.round((f.totalIva || 0) * 100) / 100,
+        tipoRecargoEq: 0,
+        cuotaRecargoEq: Math.round(totalRecargoEq * 100) / 100,
+        retencionIRPF: Math.round((f.totalIrpf || totalIrpf) * 100) / 100,
+        totalFactura: Math.round((f.total || 0) * 100) / 100,
+        claveOperacion,
+        esRectificativa: f.esRectificativa,
+        facturaRectificada: f.facturaOriginal?.numeroCompleto || null,
+        desglose: Object.entries(desgloseIva).map(([tipo, v]) => ({
+          tipo: parseFloat(tipo), base: Math.round(v.base * 100) / 100, cuota: Math.round(v.cuota * 100) / 100,
+        })),
+      };
+    });
+
+    const totalBase = registros.reduce((s, r) => s + r.baseImponible, 0);
+    const totalIva = registros.reduce((s, r) => s + r.cuotaIva, 0);
+    const totalRecargoEq = registros.reduce((s, r) => s + r.cuotaRecargoEq, 0);
+    const totalIRPF = registros.reduce((s, r) => s + r.retencionIRPF, 0);
+    const totalFacturado = registros.reduce((s, r) => s + r.totalFactura, 0);
+
+    const desglosePorTipo: Record<number, { base: number; cuota: number }> = {};
+    registros.forEach(r => {
+      (r.desglose || []).forEach(d => {
+        if (!desglosePorTipo[d.tipo]) desglosePorTipo[d.tipo] = { base: 0, cuota: 0 };
+        desglosePorTipo[d.tipo].base += d.base;
+        desglosePorTipo[d.tipo].cuota += d.cuota;
+      });
+    });
+
+    res.json({
+      year, trimestre,
+      periodo: { desde: fechaInicio.toISOString().slice(0, 10), hasta: fechaFin.toISOString().slice(0, 10) },
+      empresa: { nombre: empresa?.nombre || '', cif: empresa?.cif || '', direccion: empresa?.direccion || '' },
+      facturas: registros,
+      totales: {
+        numFacturas: registros.length,
+        totalBase: Math.round(totalBase * 100) / 100,
+        totalIva: Math.round(totalIva * 100) / 100,
+        totalRecargoEq: Math.round(totalRecargoEq * 100) / 100,
+        totalIRPF: Math.round(totalIRPF * 100) / 100,
+        totalFacturado: Math.round(totalFacturado * 100) / 100,
+        desglosePorTipo: Object.entries(desglosePorTipo)
+          .map(([tipo, v]) => ({ tipo: parseFloat(tipo), base: Math.round(v.base * 100) / 100, cuota: Math.round(v.cuota * 100) / 100 }))
+          .sort((a, b) => a.tipo - b.tipo),
+      },
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
+// GET /informes/libro-facturas-recibidas?year=2026&trimestre=1
+// ============================================
+router.get('/libro-facturas-recibidas', async (req: any, res: any) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const trimestre = parseInt(req.query.trimestre as string) || Math.ceil((new Date().getMonth() + 1) / 3);
+    const mesInicio = (trimestre - 1) * 3 + 1;
+    const mesFin = trimestre * 3;
+    const fechaInicio = new Date(year, mesInicio - 1, 1);
+    const fechaFin = new Date(year, mesFin, 0, 23, 59, 59);
+
+    const empresa = await prisma.configEmpresa.findFirst();
+    const facturas = await prisma.facturaCompra.findMany({
+      where: { fecha: { gte: fechaInicio, lte: fechaFin }, estado: { not: 'ANULADA' } },
+      include: {
+        proveedor: { select: { nombre: true, cifNif: true, pais: true } },
+        lineas: true,
+      },
+      orderBy: { fecha: 'asc' },
+    });
+
+    const EU_COUNTRIES = ['AT','BE','BG','CY','CZ','DE','DK','EE','FI','FR','GR','HR','HU','IE','IT','LT','LU','LV','MT','NL','PL','PT','RO','SE','SI','SK'];
+
+    const registros = facturas.map(f => {
+      const lineas = f.lineas || [];
+      const desgloseIva: Record<number, { base: number; cuota: number }> = {};
+      lineas.forEach((l: any) => {
+        const tipo = l.tipoIva || 0;
+        if (!desgloseIva[tipo]) desgloseIva[tipo] = { base: 0, cuota: 0 };
+        desgloseIva[tipo].base += l.baseLinea || 0;
+        desgloseIva[tipo].cuota += l.ivaLinea || 0;
+      });
+
+      const tipos = Object.keys(desgloseIva).map(Number);
+      const tipoIvaPrincipal = tipos.length > 0 ? tipos.reduce((a, b) => desgloseIva[b].base > desgloseIva[a].base ? b : a, tipos[0]) : 0;
+      const pais = (f.proveedor as any)?.pais || 'ES';
+      let claveOperacion = '01';
+      if (pais !== 'ES' && EU_COUNTRIES.includes(pais)) claveOperacion = '02';
+      else if (pais !== 'ES') claveOperacion = '03';
+
+      const descripcion = lineas.length > 0 ? (lineas[0].descripcion || 'Compra de bienes/servicios') : 'Compra de bienes/servicios';
+
+      return {
+        numero: f.numeroProveedor,
+        fecha: f.fecha.toISOString().slice(0, 10),
+        proveedor: (f.proveedor as any)?.nombre || '',
+        cifProveedor: (f.proveedor as any)?.cifNif || '',
+        descripcion: descripcion.length > 80 ? descripcion.slice(0, 77) + '...' : descripcion,
+        baseImponible: Math.round((f.baseImponible || 0) * 100) / 100,
+        tipoIva: tipoIvaPrincipal,
+        cuotaIva: Math.round((f.totalIva || 0) * 100) / 100,
+        totalFactura: Math.round((f.total || 0) * 100) / 100,
+        claveOperacion,
+        desglose: Object.entries(desgloseIva).map(([tipo, v]) => ({
+          tipo: parseFloat(tipo), base: Math.round(v.base * 100) / 100, cuota: Math.round(v.cuota * 100) / 100,
+        })),
+      };
+    });
+
+    const totalBase = registros.reduce((s, r) => s + r.baseImponible, 0);
+    const totalIva = registros.reduce((s, r) => s + r.cuotaIva, 0);
+    const totalFacturado = registros.reduce((s, r) => s + r.totalFactura, 0);
+
+    const desglosePorTipo: Record<number, { base: number; cuota: number }> = {};
+    registros.forEach(r => {
+      (r.desglose || []).forEach(d => {
+        if (!desglosePorTipo[d.tipo]) desglosePorTipo[d.tipo] = { base: 0, cuota: 0 };
+        desglosePorTipo[d.tipo].base += d.base;
+        desglosePorTipo[d.tipo].cuota += d.cuota;
+      });
+    });
+
+    res.json({
+      year, trimestre,
+      periodo: { desde: fechaInicio.toISOString().slice(0, 10), hasta: fechaFin.toISOString().slice(0, 10) },
+      empresa: { nombre: empresa?.nombre || '', cif: empresa?.cif || '', direccion: empresa?.direccion || '' },
+      facturas: registros,
+      totales: {
+        numFacturas: registros.length,
+        totalBase: Math.round(totalBase * 100) / 100,
+        totalIva: Math.round(totalIva * 100) / 100,
+        totalFacturado: Math.round(totalFacturado * 100) / 100,
+        desglosePorTipo: Object.entries(desglosePorTipo)
+          .map(([tipo, v]) => ({ tipo: parseFloat(tipo), base: Math.round(v.base * 100) / 100, cuota: Math.round(v.cuota * 100) / 100 }))
+          .sort((a, b) => a.tipo - b.tipo),
+      },
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
 // GET /informes/modelo-303?year=2026&trimestre=1&compensar=0
 // ============================================
 router.get('/modelo-303', async (req: any, res: any) => {

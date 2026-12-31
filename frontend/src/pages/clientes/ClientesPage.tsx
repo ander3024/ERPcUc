@@ -136,7 +136,20 @@ export default function ClientesPage() {
         <div className="flex gap-2">
           <button onClick={() => window.open(`${API}/clientes/export?token=${token}`, '_blank')}
             className="px-3 py-2 text-sm text-slate-400 border border-slate-700 rounded-xl hover:border-slate-600 hover:text-white transition-colors">
-            ⬇ CSV
+            CSV
+          </button>
+          <button onClick={async () => {
+            try {
+              const r = await fetch(`${API}/exportar/clientes`, { headers: { Authorization: `Bearer ${token}` } });
+              if (!r.ok) throw new Error('Error');
+              const blob = await r.blob();
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a'); a.href = url; a.download = `clientes_${new Date().toISOString().slice(0,10)}.xlsx`; a.click();
+              URL.revokeObjectURL(url);
+            } catch { toast.error('Error exportando Excel'); }
+          }}
+            className="px-3 py-2 text-sm text-slate-400 border border-slate-700 rounded-xl hover:border-emerald-600 hover:text-emerald-400 transition-colors">
+            Excel
           </button>
           <button onClick={openModal}
             className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors">
