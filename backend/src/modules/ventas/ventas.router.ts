@@ -8,6 +8,7 @@ import * as fact from './facturas.controller';
 import * as cobros from './cobros.controller';
 import { generarVencimientos, sincronizarVencimientosConCobros } from '../../services/vencimientos.service';
 import { registrarFacturaVerifactu, generarQRImagen } from '../../services/verifactuService';
+import { checkVencimientos } from '../../services/alertas-vencimientos.service';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -340,5 +341,15 @@ router.get('/cobros/:id', cobros.getCobro);
 router.post('/cobros', cobros.createCobro);
 router.put('/cobros/:id', cobros.updateCobro);
 router.delete('/cobros/:id', cobros.deleteCobro);
+
+// Alertas vencimientos - trigger manual
+router.post('/alertas-vencimientos', async (req: any, res: Response) => {
+  try {
+    const result = await checkVencimientos();
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 export default router;

@@ -65,6 +65,8 @@ import mapaRouter from './routers/mapaRouter';
 import whatsappRouter, { whatsappWebhookHandler } from './routers/whatsappRouter';
 import cron from 'node-cron';
 import { MagentoSyncService } from './services/magentoSyncService';
+import cierresTPVRouter from './modules/tpv/cierres.router';
+import { checkVencimientos } from './services/alertas-vencimientos.service';
 
 const app = express();
 const httpServer = createServer(app);
@@ -117,6 +119,7 @@ app.use('/notificaciones', authMiddleware, notificacionesRouter);
 app.use('/compras', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), comprasRouter);
 app.use('/contabilidad', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), contabilidadRouter);
 app.use('/tpv', authMiddleware, tpvRouter);
+app.use('/tpv', authMiddleware, cierresTPVRouter);
 app.use('/rrhh', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'RRHH'), rrhhRouter);
 // Para /config/documentos/preview, inyectar token de query string en header Authorization
 app.use('/config/documentos/preview', (req: any, _res, next) => {
@@ -303,3 +306,21 @@ setTimeout(async () => {
   facturarContratos();
   setInterval(facturarContratos, 24 * 60 * 60 * 1000);
 }, 30000);
+
+// Alertas de vencimientos: diario a las 8:00
+cron.schedule('0 8 * * *', async () => {
+  try {
+    const result = await checkVencimientos();
+    logger.info(`[Alertas Vencimientos] ${result.proximosNotificados} próximos, ${result.vencidosNotificados} vencidos, ${result.emailsEnviados} emails`);
+  } catch (err: any) {
+    logger.error(`[Alertas Vencimientos] Error: ${err.message}`);
+  }
+});
+setTimeout(async () => {
+  try {
+    const result = await checkVencimientos();
+    logger.info(`[Alertas Vencimientos] Startup: ${result.proximosNotificados} próximos, ${result.vencidosNotificados} vencidos`);
+  } catch (err: any) {
+    logger.error(`[Alertas Vencimientos] Startup error: ${err.message}`);
+  }
+}, 60000);

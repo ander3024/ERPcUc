@@ -63,6 +63,7 @@ model Usuario {
   importaciones   ImportacionMasiva[]
   empresas        EmpresaUsuario[]
   remesasCreadas  RemesaSEPA[]    @relation("RemesaCreador")
+  cierresCaja     CierreCaja[]    @relation("CierreCajaCerrador")
 
   @@map("usuarios")
 }
@@ -1227,8 +1228,39 @@ model CajaTPV {
 
   cajero          Usuario    @relation(fields: [cajeroId], references: [id])
   tickets         TicketTPV[]
+  cierres         CierreCaja[]
 
   @@map("cajas_tpv")
+}
+
+model CierreCaja {
+  id              String    @id @default(cuid())
+  cajaId          String
+  tipo            String    @default("Z")
+  fechaApertura   DateTime
+  fechaCierre     DateTime  @default(now())
+  fondoInicial    Float     @default(0)
+  totalEfectivo   Float     @default(0)
+  totalTarjeta    Float     @default(0)
+  totalOtros      Float     @default(0)
+  totalVentas     Float     @default(0)
+  numTickets      Int       @default(0)
+  efectivoContado Float?
+  diferencia      Float?
+  baseImponible21 Float     @default(0)
+  iva21           Float     @default(0)
+  baseImponible10 Float     @default(0)
+  iva10           Float     @default(0)
+  baseImponible4  Float     @default(0)
+  iva4            Float     @default(0)
+  observaciones   String?
+  cerradoPorId    String
+  createdAt       DateTime  @default(now())
+
+  caja            CajaTPV   @relation(fields: [cajaId], references: [id])
+  cerradoPor      Usuario   @relation("CierreCajaCerrador", fields: [cerradoPorId], references: [id])
+
+  @@map("cierres_caja")
 }
 
 enum EstadoCaja {

@@ -443,7 +443,89 @@ function Historial({ cajaId }: { cajaId: number }) {
   );
 }
 
-// ─── Cerrar Caja Modal ────────────────────────────────────────────────────────
+// ─── Informe X Modal (read-only summary) ─────────────────────────────────────
+
+interface InformeData {
+  cajaNombre: string;
+  fechaApertura: string;
+  fondoInicial: number;
+  totalEfectivo: number;
+  totalTarjeta: number;
+  totalOtros: number;
+  totalVentas: number;
+  numTickets: number;
+  efectivoEsperado: number;
+  desglose: { baseImponible21: number; iva21: number; baseImponible10: number; iva10: number; baseImponible4: number; iva4: number };
+}
+
+function InformeXModal({ caja, onClose, toast }: { caja: Caja; onClose: () => void; toast: (type: Toast['type'], msg: string) => void }) {
+  const [data, setData] = useState<InformeData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch(`/api/tpv/informe-x/${caja.id}`, { method: 'POST', headers: authHeaders() });
+        if (!res.ok) throw new Error(`Error ${res.status}`);
+        setData(await res.json());
+      } catch (e: any) {
+        toast('error', e.message || 'Error generando informe X');
+        onClose();
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70">
+      <div className="bg-gray-900 border border-gray-700 rounded-2xl p-8 text-white">Generando informe X...</div>
+    </div>
+  );
+
+  if (!data) return null;
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 overflow-y-auto py-8">
+      <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl" id="informe-x-print">
+        <h2 className="text-xl font-bold text-white mb-1">Informe X (parcial)</h2>
+        <p className="text-gray-400 text-sm mb-4">{data.cajaNombre} - {new Date().toLocaleString('es-ES')}</p>
+
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          <div className="bg-gray-800 rounded-lg p-3"><p className="text-gray-400 text-xs">Tickets</p><p className="text-white text-lg font-bold">{data.numTickets}</p></div>
+          <div className="bg-gray-800 rounded-lg p-3"><p className="text-gray-400 text-xs">Total ventas</p><p className="text-emerald-400 text-lg font-bold">{fmt(data.totalVentas)}</p></div>
+        </div>
+
+        <div className="space-y-2 mb-4">
+          <div className="flex justify-between text-sm"><span className="text-gray-400">Efectivo</span><span className="text-white">{fmt(data.totalEfectivo)}</span></div>
+          <div className="flex justify-between text-sm"><span className="text-gray-400">Tarjeta</span><span className="text-white">{fmt(data.totalTarjeta)}</span></div>
+          {data.totalOtros > 0 && <div className="flex justify-between text-sm"><span className="text-gray-400">Otros</span><span className="text-white">{fmt(data.totalOtros)}</span></div>}
+          <div className="border-t border-gray-700 pt-2 flex justify-between text-sm"><span className="text-gray-400">Fondo inicial</span><span className="text-white">{fmt(data.fondoInicial)}</span></div>
+          <div className="flex justify-between text-sm font-bold"><span className="text-gray-300">Efectivo esperado</span><span className="text-yellow-400">{fmt(data.efectivoEsperado)}</span></div>
+        </div>
+
+        <div className="bg-gray-800 rounded-lg p-3 mb-4">
+          <p className="text-gray-400 text-xs mb-2 font-medium">Desglose IVA</p>
+          <table className="w-full text-xs">
+            <thead><tr className="text-gray-500"><th className="text-left">Tipo</th><th className="text-right">Base</th><th className="text-right">IVA</th></tr></thead>
+            <tbody className="text-gray-300">
+              {data.desglose.baseImponible21 > 0 && <tr><td>21%</td><td className="text-right">{fmt(data.desglose.baseImponible21)}</td><td className="text-right">{fmt(data.desglose.iva21)}</td></tr>}
+              {data.desglose.baseImponible10 > 0 && <tr><td>10%</td><td className="text-right">{fmt(data.desglose.baseImponible10)}</td><td className="text-right">{fmt(data.desglose.iva10)}</td></tr>}
+              {data.desglose.baseImponible4 > 0 && <tr><td>4%</td><td className="text-right">{fmt(data.desglose.baseImponible4)}</td><td className="text-right">{fmt(data.desglose.iva4)}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex gap-3">
+          <button onClick={() => { window.print(); }} className="flex-1 bg-blue-700 hover:bg-blue-600 text-white py-2.5 rounded-xl font-medium transition-colors">Imprimir</button>
+          <button onClick={onClose} className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-2.5 rounded-xl font-medium transition-colors">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Cerrar Caja Modal (Informe Z) ───────────────────────────────────────────
 
 function CerrarCajaModal({
   caja,
@@ -456,20 +538,35 @@ function CerrarCajaModal({
   onClosed: () => void;
   toast: (type: Toast['type'], msg: string) => void;
 }) {
+  const [data, setData] = useState<InformeData | null>(null);
   const [cierreReal, setCierreReal] = useState('');
   const [loading, setLoading] = useState(false);
+  const [infoLoading, setInfoLoading] = useState(true);
+  const [closed, setClosed] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch(`/api/tpv/informe-x/${caja.id}`, { method: 'POST', headers: authHeaders() });
+        if (res.ok) setData(await res.json());
+      } catch {} finally { setInfoLoading(false); }
+    })();
+  }, []);
 
   const handleCerrar = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/tpv/caja/${caja.id}/cerrar`, {
+      const body: any = {};
+      const contado = parseFloat(cierreReal);
+      if (!isNaN(contado)) body.efectivoContado = contado;
+      const res = await fetch(`/api/tpv/informe-z/${caja.id}`, {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify({ cierreReal: parseFloat(cierreReal) || 0 }),
+        body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error(`Error ${res.status}`);
-      toast('success', 'Caja cerrada correctamente');
-      onClosed();
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
+      toast('success', 'Caja cerrada - Informe Z generado');
+      setClosed(true);
     } catch (e: any) {
       toast('error', e.message || 'Error al cerrar caja');
     } finally {
@@ -477,44 +574,203 @@ function CerrarCajaModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70">
-      <div className="bg-gray-900 border border-gray-700 rounded-2xl p-8 w-full max-w-sm shadow-2xl">
-        <h2 className="text-xl font-bold text-white mb-1">Cerrar Caja</h2>
-        <p className="text-gray-400 text-sm mb-6">{caja.nombre}</p>
+  const contadoNum = parseFloat(cierreReal);
+  const diferencia = data && !isNaN(contadoNum) ? Math.round((contadoNum - data.efectivoEsperado) * 100) / 100 : null;
 
-        <div>
-          <label className="block text-gray-300 text-sm font-medium mb-1">
-            Efectivo en caja (recuento real)
-          </label>
+  if (closed && data) {
+    return (
+      <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 overflow-y-auto py-8">
+        <div className="bg-gray-900 border border-emerald-700 rounded-2xl p-6 w-full max-w-md shadow-2xl">
+          <div className="text-center mb-4">
+            <div className="text-5xl mb-2">&#10003;</div>
+            <h2 className="text-xl font-bold text-emerald-400">Cierre Z completado</h2>
+            <p className="text-gray-400 text-sm">{caja.nombre} &mdash; {new Date().toLocaleString('es-ES')}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            <div className="bg-gray-800 rounded-lg p-2 text-center"><p className="text-gray-500 text-[10px]">Ventas</p><p className="text-emerald-400 font-bold">{fmt(data.totalVentas)}</p></div>
+            <div className="bg-gray-800 rounded-lg p-2 text-center"><p className="text-gray-500 text-[10px]">Tickets</p><p className="text-white font-bold">{data.numTickets}</p></div>
+          </div>
+          <div className="space-y-1 mb-3 text-sm">
+            <div className="flex justify-between"><span className="text-gray-400">Efectivo</span><span className="text-white">{fmt(data.totalEfectivo)}</span></div>
+            <div className="flex justify-between"><span className="text-gray-400">Tarjeta</span><span className="text-white">{fmt(data.totalTarjeta)}</span></div>
+            {data.totalOtros > 0 && <div className="flex justify-between"><span className="text-gray-400">Otros</span><span className="text-white">{fmt(data.totalOtros)}</span></div>}
+          </div>
+          <div className="bg-gray-800 rounded-lg p-3 mb-3">
+            <p className="text-gray-400 text-xs mb-2 font-medium">Desglose IVA</p>
+            <table className="w-full text-xs">
+              <thead><tr className="text-gray-500"><th className="text-left">Tipo</th><th className="text-right">Base</th><th className="text-right">IVA</th></tr></thead>
+              <tbody className="text-gray-300">
+                {data.desglose.baseImponible21 > 0 && <tr><td>21%</td><td className="text-right">{fmt(data.desglose.baseImponible21)}</td><td className="text-right">{fmt(data.desglose.iva21)}</td></tr>}
+                {data.desglose.baseImponible10 > 0 && <tr><td>10%</td><td className="text-right">{fmt(data.desglose.baseImponible10)}</td><td className="text-right">{fmt(data.desglose.iva10)}</td></tr>}
+                {data.desglose.baseImponible4 > 0 && <tr><td>4%</td><td className="text-right">{fmt(data.desglose.baseImponible4)}</td><td className="text-right">{fmt(data.desglose.iva4)}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          {diferencia != null && (
+            <div className={`text-center py-2 rounded-lg mb-3 font-bold ${
+              Math.abs(diferencia) < 0.01 ? 'bg-emerald-900/40 text-emerald-400' :
+              diferencia > 0 ? 'bg-blue-900/40 text-blue-400' : 'bg-red-900/40 text-red-400'
+            }`}>
+              Arqueo: {fmt(contadoNum)} &mdash; Diferencia: {diferencia > 0 ? '+' : ''}{fmt(diferencia)}
+              {Math.abs(diferencia) < 0.01 && ' (cuadra)'}
+            </div>
+          )}
+          <div className="flex gap-3">
+            <button onClick={() => window.print()} className="flex-1 bg-blue-700 hover:bg-blue-600 text-white py-2.5 rounded-xl font-medium transition-colors">Imprimir</button>
+            <button onClick={onClosed} className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-2.5 rounded-xl font-medium transition-colors">Aceptar</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 overflow-y-auto py-8">
+      <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="text-xl font-bold text-white flex items-center gap-2">
+              <span className="bg-red-600 text-xs px-2 py-0.5 rounded font-bold">Z</span> Cierre de Caja
+            </h2>
+            <p className="text-gray-400 text-xs mt-0.5">{caja.nombre}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white text-xl">&times;</button>
+        </div>
+
+        {infoLoading ? (
+          <p className="text-gray-400 text-sm mb-4 animate-pulse">Calculando resumen...</p>
+        ) : data && (
+          <>
+            <div className="grid grid-cols-3 gap-2 mb-4">
+              <div className="bg-gray-800 rounded-lg p-2 text-center"><p className="text-gray-500 text-[10px]">Tickets</p><p className="text-white font-bold">{data.numTickets}</p></div>
+              <div className="bg-gray-800 rounded-lg p-2 text-center"><p className="text-gray-500 text-[10px]">Ventas</p><p className="text-emerald-400 font-bold">{fmt(data.totalVentas)}</p></div>
+              <div className="bg-gray-800 rounded-lg p-2 text-center"><p className="text-gray-500 text-[10px]">Efectivo esp.</p><p className="text-yellow-400 font-bold">{fmt(data.efectivoEsperado)}</p></div>
+            </div>
+            <div className="space-y-1 mb-3 text-sm">
+              <div className="flex justify-between"><span className="text-gray-400">Efectivo</span><span className="text-white">{fmt(data.totalEfectivo)}</span></div>
+              <div className="flex justify-between"><span className="text-gray-400">Tarjeta</span><span className="text-white">{fmt(data.totalTarjeta)}</span></div>
+              {data.totalOtros > 0 && <div className="flex justify-between"><span className="text-gray-400">Otros</span><span className="text-white">{fmt(data.totalOtros)}</span></div>}
+            </div>
+            <div className="bg-gray-800 rounded-lg p-3 mb-3">
+              <p className="text-gray-400 text-xs mb-2 font-medium">Desglose IVA</p>
+              <table className="w-full text-xs">
+                <thead><tr className="text-gray-500"><th className="text-left">Tipo</th><th className="text-right">Base</th><th className="text-right">IVA</th></tr></thead>
+                <tbody className="text-gray-300">
+                  {data.desglose.baseImponible21 > 0 && <tr><td>21%</td><td className="text-right">{fmt(data.desglose.baseImponible21)}</td><td className="text-right">{fmt(data.desglose.iva21)}</td></tr>}
+                  {data.desglose.baseImponible10 > 0 && <tr><td>10%</td><td className="text-right">{fmt(data.desglose.baseImponible10)}</td><td className="text-right">{fmt(data.desglose.iva10)}</td></tr>}
+                  {data.desglose.baseImponible4 > 0 && <tr><td>4%</td><td className="text-right">{fmt(data.desglose.baseImponible4)}</td><td className="text-right">{fmt(data.desglose.iva4)}</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        <div className="mb-3">
+          <label className="block text-gray-300 text-sm font-medium mb-1">Arqueo: Efectivo contado en caja</label>
           <input
-            type="number"
-            min="0"
-            step="0.01"
-            className="w-full bg-gray-800 border border-gray-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-red-500 transition-colors"
-            value={cierreReal}
-            onChange={(e) => setCierreReal(e.target.value)}
-            placeholder="0.00"
-            autoFocus
+            type="number" min="0" step="0.01" autoFocus
+            className="w-full bg-gray-800 border border-gray-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-red-500 transition-colors text-lg font-bold text-right"
+            value={cierreReal} onChange={(e) => setCierreReal(e.target.value)}
+            placeholder={data ? String(data.efectivoEsperado) : '0.00'}
           />
         </div>
 
-        <div className="flex gap-3 mt-6">
-          <button
-            onClick={onClose}
-            className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-2.5 rounded-xl font-medium transition-colors"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={handleCerrar}
-            disabled={loading}
-            className="flex-1 bg-red-700 hover:bg-red-600 disabled:bg-gray-700 disabled:text-gray-500 text-white py-2.5 rounded-xl font-bold transition-colors"
-          >
-            {loading ? 'Cerrando...' : '🔒 Cerrar Caja'}
+        {diferencia != null && (
+          <div className={`text-center py-2 rounded-lg mb-3 font-bold ${
+            Math.abs(diferencia) < 0.01 ? 'bg-emerald-900/40 text-emerald-400' :
+            diferencia > 0 ? 'bg-blue-900/40 text-blue-400' : 'bg-red-900/40 text-red-400'
+          }`}>
+            Diferencia: {diferencia >= 0 ? '+' : ''}{fmt(diferencia)}
+            {Math.abs(diferencia) < 0.01 && ' (cuadra)'}
+          </div>
+        )}
+
+        <div className="bg-red-900/30 border border-red-800 rounded-lg px-3 py-2 text-red-300 text-xs mb-4">
+          Esta accion cierra la caja definitivamente y genera el informe Z oficial.
+        </div>
+
+        <div className="flex gap-3">
+          <button onClick={onClose} className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-2.5 rounded-xl font-medium transition-colors">Cancelar</button>
+          <button onClick={handleCerrar} disabled={loading || infoLoading}
+            className="flex-1 bg-red-700 hover:bg-red-600 disabled:bg-gray-700 disabled:text-gray-500 text-white py-2.5 rounded-xl font-bold transition-colors">
+            {loading ? 'Cerrando...' : 'Cerrar Caja (Z)'}
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ─── Cierres History ─────────────────────────────────────────────────────────
+
+function CierresHistorial({ cajaId }: { cajaId?: string }) {
+  const [cierres, setCierres] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = cajaId ? `?cajaId=${cajaId}&limit=20` : '?limit=20';
+      const res = await fetch(`/api/tpv/cierres${params}`, { headers: authHeaders() });
+      if (res.ok) setCierres(await res.json());
+    } catch { /* ignore */ } finally { setLoading(false); }
+  }, [cajaId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const fmtDate = (iso: string) => {
+    try { return new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+    catch { return iso; }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-gray-300">Historial de Cierres Z</h3>
+        <button onClick={load} className="text-xs text-gray-500 hover:text-gray-300 transition-colors">&#8635; Actualizar</button>
+      </div>
+      {loading ? (
+        <p className="text-gray-500 text-sm text-center py-4">Cargando...</p>
+      ) : cierres.length === 0 ? (
+        <p className="text-gray-600 text-sm text-center py-4">Sin cierres registrados</p>
+      ) : (
+        <div className="overflow-auto max-h-56">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-gray-500 text-xs border-b border-gray-800">
+                <th className="text-left py-1 pr-3">Tipo</th>
+                <th className="text-left py-1 pr-3">Fecha</th>
+                <th className="text-left py-1 pr-3">Caja</th>
+                <th className="text-left py-1 pr-3">Cerrado por</th>
+                <th className="text-right py-1 pr-3">Ventas</th>
+                <th className="text-right py-1 pr-3">Tickets</th>
+                <th className="text-right py-1">Diferencia</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cierres.map((c: any) => (
+                <tr key={c.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
+                  <td className="py-1.5 pr-3">
+                    <span className={`text-xs px-2 py-0.5 rounded font-bold ${c.tipo === 'Z' ? 'bg-red-900/60 text-red-300' : 'bg-blue-900/60 text-blue-300'}`}>{c.tipo}</span>
+                  </td>
+                  <td className="py-1.5 pr-3 text-gray-400 text-xs">{fmtDate(c.fechaCierre)}</td>
+                  <td className="py-1.5 pr-3 text-gray-300 text-xs">{c.caja?.nombre || '—'}</td>
+                  <td className="py-1.5 pr-3 text-gray-400 text-xs">{c.cerradoPor?.nombre || '—'}</td>
+                  <td className="py-1.5 pr-3 text-right text-emerald-400 font-semibold">{fmt(c.totalVentas)}</td>
+                  <td className="py-1.5 pr-3 text-right text-white">{c.numTickets}</td>
+                  <td className="py-1.5 text-right">
+                    {c.diferencia != null ? (
+                      <span className={`font-medium ${Math.abs(c.diferencia) < 0.01 ? 'text-emerald-400' : c.diferencia > 0 ? 'text-blue-400' : 'text-red-400'}`}>
+                        {c.diferencia > 0 ? '+' : ''}{fmt(c.diferencia)}
+                      </span>
+                    ) : <span className="text-gray-600">&mdash;</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -529,6 +785,7 @@ export default function TPVPage() {
   const [caja, setCaja] = useState<Caja | null>(null);
   const [cajaLoading, setCajaLoading] = useState(true);
   const [showCerrarCaja, setShowCerrarCaja] = useState(false);
+  const [showInformeX, setShowInformeX] = useState(false);
 
   // Articulos
   const [articulos, setArticulos] = useState<Articulo[]>([]);
@@ -549,6 +806,7 @@ export default function TPVPage() {
 
   // Historial
   const [showHistorial, setShowHistorial] = useState(false);
+  const [showCierres, setShowCierres] = useState(false);
 
   // ── Load active caja ──────────────────────────────────────────────────────
 
@@ -757,6 +1015,9 @@ export default function TPVPage() {
     <div className="min-h-screen bg-gray-950 text-white flex flex-col select-none">
       <ToastContainer toasts={toasts} remove={removeToast} />
 
+      {showInformeX && (
+        <InformeXModal caja={caja} onClose={() => setShowInformeX(false)} toast={addToast} />
+      )}
       {showCerrarCaja && (
         <CerrarCajaModal
           caja={caja}
@@ -788,7 +1049,7 @@ export default function TPVPage() {
         <div className="flex items-center gap-2 text-xs text-gray-400">
           <span>{new Date().toLocaleDateString('es-ES')}</span>
           <button
-            onClick={() => setShowHistorial((v) => !v)}
+            onClick={() => { setShowHistorial((v) => !v); if (!showHistorial) setShowCierres(false); }}
             className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
               showHistorial
                 ? 'bg-blue-700 text-white'
@@ -798,10 +1059,26 @@ export default function TPVPage() {
             📋 Historial
           </button>
           <button
+            onClick={() => { setShowCierres((v) => !v); if (!showCierres) setShowHistorial(false); }}
+            className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+              showCierres
+                ? 'bg-purple-700 text-white'
+                : 'bg-gray-800 hover:bg-gray-700 text-gray-300'
+            }`}
+          >
+            Cierres
+          </button>
+          <button
+            onClick={() => setShowInformeX(true)}
+            className="px-3 py-1.5 bg-gray-800 hover:bg-blue-900/60 text-gray-300 hover:text-blue-300 rounded-lg font-medium transition-colors"
+          >
+            X
+          </button>
+          <button
             onClick={() => setShowCerrarCaja(true)}
             className="px-3 py-1.5 bg-gray-800 hover:bg-red-900/60 text-gray-300 hover:text-red-300 rounded-lg font-medium transition-colors"
           >
-            🔒 Cerrar caja
+            Z Cerrar
           </button>
         </div>
       </header>
@@ -810,6 +1087,13 @@ export default function TPVPage() {
       {showHistorial && (
         <div className="bg-gray-900 border-b border-gray-800 px-4 py-3 shrink-0">
           <Historial cajaId={caja.id} />
+        </div>
+      )}
+
+      {/* Cierres panel */}
+      {showCierres && (
+        <div className="bg-gray-900 border-b border-gray-800 px-4 py-3 shrink-0">
+          <CierresHistorial />
         </div>
       )}
 
