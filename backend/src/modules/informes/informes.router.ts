@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { generateModelo303 } from './modelo303.service';
 const router = Router();
 const prisma = new PrismaClient();
 
@@ -587,6 +588,19 @@ router.get('/cartera-cobros', async (req: any, res: any) => {
   } catch (error) {
     res.status(500).json({ error: 'Error obteniendo cartera de cobros' });
   }
+});
+
+// ============================================
+// GET /informes/modelo-303?year=2026&trimestre=1&compensar=0
+// ============================================
+router.get('/modelo-303', async (req: any, res: any) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const trimestre = parseInt(req.query.trimestre as string) || Math.ceil((new Date().getMonth() + 1) / 3);
+    const compensar = parseFloat(req.query.compensar as string) || 0;
+    const data = await generateModelo303(year, trimestre, compensar);
+    res.json(data);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 export default router;

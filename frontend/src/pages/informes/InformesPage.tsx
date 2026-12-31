@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, Component, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BarChart3, TrendingUp, Download, Calendar, AlertTriangle, Euro, Package, Printer, ArrowUpDown, Users, ShoppingCart, Clock, Wallet } from 'lucide-react';
+import { BarChart3, TrendingUp, Download, Calendar, AlertTriangle, Euro, Package, Printer, ArrowUpDown, Users, ShoppingCart, Clock, Wallet, FileText } from 'lucide-react';
 
 class InformesErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: string }> {
   state = { hasError: false, error: '' };
@@ -87,6 +87,7 @@ export default function InformesPage() {
       else if (tab === 'cobros') url = API + '/informes/cobros-pagos?year=' + year;
       else if (tab === 'stock') url = API + '/informes/stock';
       else if (tab === 'iva') url = API + '/informes/iva-trimestral?year=' + year + '&trimestre=' + trimestre;
+      else if (tab === 'modelo303') url = API + '/informes/modelo-303?year=' + year + '&trimestre=' + trimestre;
       else if (tab === 'vencimientos') {
         url = API + '/informes/vencimientos?desde=' + vDesde + '&hasta=' + vHasta;
         if (vEstado) url += '&estado=' + vEstado;
@@ -98,6 +99,7 @@ export default function InformesPage() {
     } catch { setData(null); } finally { setLoading(false); }
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { cargar(); }, [tab, year, trimestre, mes, vDesde, vHasta, vEstado, vClienteId]);
 
   // Fetch clientes for vencimientos filter
@@ -169,6 +171,7 @@ export default function InformesPage() {
     { id: 'cobros', label: 'Cobros y Pagos', icon: ArrowUpDown },
     { id: 'stock', label: 'Stock', icon: Package },
     { id: 'iva', label: 'IVA Trimestral', icon: Euro },
+    { id: 'modelo303', label: 'Modelo 303', icon: FileText },
     { id: 'vencimientos', label: 'Vencimientos', icon: Clock },
     { id: 'cartera', label: 'Cartera cobros', icon: Wallet },
   ];
@@ -207,7 +210,7 @@ export default function InformesPage() {
             {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
-        {tab === 'iva' && (
+        {(tab === 'iva' || tab === 'modelo303') && (
           <div className="flex items-center gap-2">
             <label className="text-slate-400 text-sm">Trimestre:</label>
             <select className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white"
@@ -749,6 +752,228 @@ export default function InformesPage() {
           </TableWrapper>
         </div>
       )}
+
+      {/* ============================================ */}
+      {/* TAB: MODELO 303 */}
+      {/* ============================================ */}
+      {!loading && tab === 'modelo303' && data && (() => {
+        const d = data.devengado || {};
+        const ded = data.deducible || {};
+        const res = data.resultado || {};
+        const casillas: any[] = data.casillas || [];
+        const getCasilla = (num: number) => casillas.find((c: any) => c.num === num)?.value || 0;
+
+        const imprimirModelo303 = () => {
+          const casillasRows = casillas.map((c: any) =>
+            '<tr><td style="padding:4px 8px;border-bottom:1px solid #eee;color:#666;font-size:12px">[' + c.num + ']</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #eee;font-size:12px">' + c.label + '</td>' +
+            '<td style="padding:4px 8px;border-bottom:1px solid #eee;text-align:right;font-weight:bold;font-size:12px">' + fmt(c.value) + '</td></tr>'
+          ).join('');
+          const html = '<html><head><meta charset="UTF-8"><title>Modelo 303</title>' +
+            '<style>body{font-family:Arial;padding:30px;font-size:13px;max-width:800px;margin:0 auto}' +
+            'h1{font-size:20px;color:#1e40af;border-bottom:3px solid #1e40af;padding-bottom:8px}' +
+            'h2{font-size:14px;color:#333;margin-top:24px;margin-bottom:8px;background:#f3f4f6;padding:6px 12px;border-radius:4px}' +
+            'table{width:100%;border-collapse:collapse;margin-bottom:16px}' +
+            '.header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px}' +
+            '.resultado{font-size:20px;font-weight:bold;padding:16px;text-align:center;border-radius:8px;margin-top:20px}' +
+            '.positivo{background:#fef2f2;color:#dc2626;border:2px solid #dc2626}' +
+            '.negativo{background:#f0fdf4;color:#16a34a;border:2px solid #16a34a}' +
+            '</style></head><body>' +
+            '<h1>Modelo 303 - Autoliquidacion IVA</h1>' +
+            '<div class="header"><div><strong>Sujeto pasivo:</strong> ' + (data.empresa?.nombre || '') + '<br>' +
+            '<strong>NIF:</strong> ' + (data.empresa?.cif || '') + '</div>' +
+            '<div style="text-align:right"><strong>Periodo:</strong> ' + data.periodo + '<br>' +
+            '<strong>Facturas emitidas:</strong> ' + data.numFacturasEmitidas + '<br>' +
+            '<strong>Facturas recibidas:</strong> ' + data.numFacturasRecibidas + '</div></div>' +
+            '<h2>IVA devengado</h2>' +
+            '<table>' + casillas.filter((c: any) => c.num <= 27).map((c: any) =>
+              '<tr><td style="padding:4px 8px;border-bottom:1px solid #eee;color:#666;width:40px;font-size:12px">[' + c.num + ']</td>' +
+              '<td style="padding:4px 8px;border-bottom:1px solid #eee;font-size:12px">' + c.label + '</td>' +
+              '<td style="padding:4px 8px;border-bottom:1px solid #eee;text-align:right;font-weight:bold;font-size:12px">' + fmt(c.value) + '</td></tr>'
+            ).join('') + '</table>' +
+            '<h2>IVA deducible</h2>' +
+            '<table>' + casillas.filter((c: any) => c.num >= 28 && c.num <= 45).map((c: any) =>
+              '<tr><td style="padding:4px 8px;border-bottom:1px solid #eee;color:#666;width:40px;font-size:12px">[' + c.num + ']</td>' +
+              '<td style="padding:4px 8px;border-bottom:1px solid #eee;font-size:12px">' + c.label + '</td>' +
+              '<td style="padding:4px 8px;border-bottom:1px solid #eee;text-align:right;font-weight:bold;font-size:12px">' + fmt(c.value) + '</td></tr>'
+            ).join('') + '</table>' +
+            '<h2>Resultado</h2>' +
+            '<table>' + casillas.filter((c: any) => c.num >= 46).map((c: any) =>
+              '<tr><td style="padding:4px 8px;border-bottom:1px solid #eee;color:#666;width:40px;font-size:12px">[' + c.num + ']</td>' +
+              '<td style="padding:4px 8px;border-bottom:1px solid #eee;font-size:12px">' + c.label + '</td>' +
+              '<td style="padding:4px 8px;border-bottom:1px solid #eee;text-align:right;font-weight:bold;font-size:12px">' + fmt(c.value) + '</td></tr>'
+            ).join('') + '</table>' +
+            '<div class="resultado ' + (res.aIngresarDevolver >= 0 ? 'positivo' : 'negativo') + '">' +
+            'RESULTADO: ' + fmt(res.aIngresarDevolver) + ' (' + (res.aIngresarDevolver >= 0 ? 'A INGRESAR' : 'A DEVOLVER') + ')</div>' +
+            '</body></html>';
+          const w = window.open('', '_blank', 'width=900,height=700');
+          if (w) { w.document.write(html); w.document.close(); setTimeout(() => w.print(), 500); }
+        };
+
+        return (
+          <div className="space-y-6">
+            {/* Header info */}
+            <div className="bg-slate-900 rounded-xl border border-slate-800 p-4 flex items-center justify-between">
+              <div>
+                <h3 className="text-white font-semibold">Modelo 303 - Autoliquidacion IVA</h3>
+                <p className="text-slate-400 text-sm">
+                  {data.empresa?.nombre} &middot; NIF: {data.empresa?.cif} &middot; Periodo: {data.periodo}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-500">
+                  {data.numFacturasEmitidas} emitidas / {data.numFacturasRecibidas} recibidas
+                </span>
+                <button onClick={imprimirModelo303}
+                  className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-sm font-medium">
+                  <Printer className="w-4 h-4" />Imprimir
+                </button>
+              </div>
+            </div>
+
+            {/* Result card */}
+            <div className={'rounded-xl border-2 p-6 text-center ' +
+              (res.aIngresarDevolver >= 0
+                ? 'border-red-500/50 bg-red-950/20'
+                : 'border-green-500/50 bg-green-950/20')}>
+              <div className="text-slate-400 text-sm mb-1">Resultado liquidacion [71]</div>
+              <div className={'text-3xl font-bold ' + (res.aIngresarDevolver >= 0 ? 'text-red-400' : 'text-green-400')}>
+                {fmt(res.aIngresarDevolver)}
+              </div>
+              <div className={'text-sm mt-1 ' + (res.aIngresarDevolver >= 0 ? 'text-red-400' : 'text-green-400')}>
+                {res.aIngresarDevolver >= 0 ? 'A INGRESAR' : 'A DEVOLVER'}
+              </div>
+            </div>
+
+            {/* Summary KPIs */}
+            <div className="grid grid-cols-4 gap-4">
+              <StatCard label="Total cuotas devengadas [27]" value={fmt(d.totalCuotasDevengadas)} color="text-blue-400" />
+              <StatCard label="Total a deducir [45]" value={fmt(ded.totalDeducir)} color="text-orange-400" />
+              <StatCard label="Diferencia [46]" value={fmt(res.diferencia)} color="text-white" />
+              <StatCard label="Compensar ant. [65]" value={fmt(res.compensar)} color="text-purple-400" />
+            </div>
+
+            {/* IVA Devengado */}
+            <TableWrapper title="IVA Devengado" subtitle="Regimen general">
+              <table className="w-full">
+                <thead><tr className="border-b border-slate-800">
+                  {['Casilla', 'Concepto', 'Base imponible', 'Tipo %', 'Cuota'].map(h =>
+                    <th key={h} className="text-left text-slate-400 text-xs font-medium px-3 py-3">{h}</th>
+                  )}
+                </tr></thead>
+                <tbody>
+                  {[
+                    { label: 'Regimen general 21%', base: d.regimen21?.base, tipo: 21, cuota: d.regimen21?.cuota, cas: [1, 2, 3] },
+                    { label: 'Regimen general 10%', base: d.regimen10?.base, tipo: 10, cuota: d.regimen10?.cuota, cas: [4, 5, 6] },
+                    { label: 'Regimen general 4%', base: d.regimen4?.base, tipo: 4, cuota: d.regimen4?.cuota, cas: [7, 8, 9] },
+                    { label: 'Recargo equivalencia', base: d.recargoEquiv?.base, tipo: d.recargoEquiv?.tipo, cuota: d.recargoEquiv?.cuota, cas: [10, 11, 12] },
+                  ].map((row, i) => (
+                    <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/30">
+                      <td className="px-3 py-2 text-xs text-slate-500 font-mono">[{row.cas.join(',')}]</td>
+                      <td className="px-3 py-2 text-sm text-white">{row.label}</td>
+                      <td className="px-3 py-2 text-sm text-right text-slate-300">{fmt(row.base)}</td>
+                      <td className="px-3 py-2 text-sm text-center text-slate-400">{row.tipo}%</td>
+                      <td className="px-3 py-2 text-sm text-right font-bold text-blue-400">{fmt(row.cuota)}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-slate-600 bg-slate-800/50">
+                    <td className="px-3 py-2 text-xs text-slate-500 font-mono">[27]</td>
+                    <td colSpan={3} className="px-3 py-2 text-sm font-bold text-white">Total cuotas devengadas</td>
+                    <td className="px-3 py-2 text-sm text-right font-bold text-blue-400">{fmt(d.totalCuotasDevengadas)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </TableWrapper>
+
+            {/* IVA Deducible */}
+            <TableWrapper title="IVA Deducible">
+              <table className="w-full">
+                <thead><tr className="border-b border-slate-800">
+                  {['Casilla', 'Concepto', 'Base imponible', 'Cuota'].map(h =>
+                    <th key={h} className="text-left text-slate-400 text-xs font-medium px-3 py-3">{h}</th>
+                  )}
+                </tr></thead>
+                <tbody>
+                  {[
+                    { label: 'Op. interiores corrientes', base: ded.opInteriores?.base, cuota: ded.opInteriores?.cuota, cas: [28, 29] },
+                    { label: 'Bienes de inversion', base: ded.bienesInversion?.base, cuota: ded.bienesInversion?.cuota, cas: [30, 31] },
+                    { label: 'Importaciones', base: ded.importaciones?.base, cuota: ded.importaciones?.cuota, cas: [34, 35] },
+                  ].map((row, i) => (
+                    <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/30">
+                      <td className="px-3 py-2 text-xs text-slate-500 font-mono">[{row.cas.join(',')}]</td>
+                      <td className="px-3 py-2 text-sm text-white">{row.label}</td>
+                      <td className="px-3 py-2 text-sm text-right text-slate-300">{fmt(row.base)}</td>
+                      <td className="px-3 py-2 text-sm text-right font-bold text-orange-400">{fmt(row.cuota)}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-slate-600 bg-slate-800/50">
+                    <td className="px-3 py-2 text-xs text-slate-500 font-mono">[45]</td>
+                    <td colSpan={2} className="px-3 py-2 text-sm font-bold text-white">Total a deducir</td>
+                    <td className="px-3 py-2 text-sm text-right font-bold text-orange-400">{fmt(ded.totalDeducir)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </TableWrapper>
+
+            {/* Resultado */}
+            <TableWrapper title="Resultado de la liquidacion">
+              <table className="w-full">
+                <thead><tr className="border-b border-slate-800">
+                  {['Casilla', 'Concepto', 'Importe'].map(h =>
+                    <th key={h} className="text-left text-slate-400 text-xs font-medium px-3 py-3">{h}</th>
+                  )}
+                </tr></thead>
+                <tbody>
+                  {[
+                    { num: 46, label: 'Diferencia (cuotas devengadas - deducciones)', value: res.diferencia },
+                    { num: 64, label: 'Resultado liquidacion', value: res.resultadoLiquidacion },
+                    { num: 65, label: 'A compensar periodos anteriores', value: res.compensar },
+                    { num: 69, label: 'Resultado', value: res.resultado },
+                  ].map((row, i) => (
+                    <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/30">
+                      <td className="px-3 py-2 text-xs text-slate-500 font-mono">[{row.num}]</td>
+                      <td className="px-3 py-2 text-sm text-white">{row.label}</td>
+                      <td className="px-3 py-2 text-sm text-right font-bold text-white">{fmt(row.value)}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-slate-600 bg-slate-800/50">
+                    <td className="px-3 py-2 text-xs text-slate-500 font-mono">[71]</td>
+                    <td className="px-3 py-2 text-sm font-bold text-white">Resultado a ingresar / devolver</td>
+                    <td className={'px-3 py-2 text-lg text-right font-bold ' +
+                      (res.aIngresarDevolver >= 0 ? 'text-red-400' : 'text-green-400')}>
+                      {fmt(res.aIngresarDevolver)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </TableWrapper>
+
+            {/* All casillas */}
+            <TableWrapper title="Todas las casillas" subtitle={casillas.length + ' casillas'}>
+              <table className="w-full">
+                <thead><tr className="border-b border-slate-800">
+                  {['Casilla', 'Descripcion', 'Valor'].map(h =>
+                    <th key={h} className="text-left text-slate-400 text-xs font-medium px-3 py-3">{h}</th>
+                  )}
+                </tr></thead>
+                <tbody>
+                  {casillas.map((c: any, i: number) => (
+                    <tr key={i} className={'border-b border-slate-800/50 hover:bg-slate-800/30' +
+                      ([27, 45, 46, 69, 71].includes(c.num) ? ' bg-slate-800/40' : '')}>
+                      <td className="px-3 py-2 text-xs font-mono text-indigo-400 font-bold">[{c.num}]</td>
+                      <td className="px-3 py-2 text-sm text-white">{c.label}</td>
+                      <td className={'px-3 py-2 text-sm text-right font-bold ' +
+                        ([27, 45, 46, 69, 71].includes(c.num) ? 'text-indigo-400' : 'text-slate-300')}>
+                        {c.num === 2 || c.num === 5 || c.num === 8 || c.num === 11 ? c.value + '%' : fmt(c.value)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableWrapper>
+          </div>
+        );
+      })()}
 
       {/* ============================================ */}
       {/* TAB: VENCIMIENTOS */}
