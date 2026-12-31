@@ -65,6 +65,8 @@ model Usuario {
   remesasCreadas  RemesaSEPA[]    @relation("RemesaCreador")
   cierresCaja     CierreCaja[]    @relation("CierreCajaCerrador")
   pickingsAsignados OrdenPicking[] @relation("PickingAsignado")
+  notasGasto        NotaGasto[]    @relation("NotaGastoEmpleado")
+  notasGastoAprobadas NotaGasto[]  @relation("NotaGastoAprobador")
 
   @@map("usuarios")
 }
@@ -2490,4 +2492,57 @@ enum EstadoRecibo {
   PENDIENTE
   COBRADO
   DEVUELTO
+}
+
+// ============================================
+// NOTAS DE GASTO
+// ============================================
+
+model NotaGasto {
+  id              String          @id @default(cuid())
+  numero          String          @unique
+  empleadoId      String
+  aprobadorId     String?
+  fecha           DateTime        @default(now())
+  periodo         String
+  estado          EstadoNotaGasto @default(BORRADOR)
+  totalImporte    Float           @default(0)
+  observaciones   String?
+  fechaAprobacion DateTime?
+  fechaPago       DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  empleado        Usuario         @relation("NotaGastoEmpleado", fields: [empleadoId], references: [id])
+  aprobador       Usuario?        @relation("NotaGastoAprobador", fields: [aprobadorId], references: [id])
+  lineas          LineaGasto[]
+
+  @@map("notas_gasto")
+}
+
+model LineaGasto {
+  id              String    @id @default(cuid())
+  notaGastoId     String
+  fecha           DateTime
+  concepto        String
+  categoria       String
+  importe         Float
+  tipoIva         Float     @default(21)
+  baseImponible   Float     @default(0)
+  iva             Float     @default(0)
+  justificante    String?
+  observaciones   String?
+  createdAt       DateTime  @default(now())
+
+  notaGasto       NotaGasto @relation(fields: [notaGastoId], references: [id], onDelete: Cascade)
+
+  @@map("lineas_gasto")
+}
+
+enum EstadoNotaGasto {
+  BORRADOR
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+  PAGADA
 }

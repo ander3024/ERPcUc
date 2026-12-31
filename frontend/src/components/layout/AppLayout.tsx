@@ -140,6 +140,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Albaranes', path: '/compras/albaranes' },
       { label: 'Facturas', path: '/compras/facturas' },
       { label: 'Pagos', path: '/compras/pagos' },
+      { label: 'Notas de gasto', path: '/gastos' },
       { label: 'Captura de gastos', path: '/gastos/captura' },
     ],
   },

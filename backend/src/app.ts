@@ -68,6 +68,7 @@ import whatsappRouter, { whatsappWebhookHandler } from './routers/whatsappRouter
 import cron from 'node-cron';
 import { MagentoSyncService } from './services/magentoSyncService';
 import cierresTPVRouter from './modules/tpv/cierres.router';
+import gastosRouter from './modules/gastos/gastos.router';
 import { checkVencimientos } from './services/alertas-vencimientos.service';
 
 const app = express();
@@ -162,6 +163,7 @@ app.use('/contratos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCI
 app.use('/dashboard-kpi', authMiddleware, dashboardKpiRouter);
 app.use('/mapa', authMiddleware, mapaRouter);
 app.use('/whatsapp', authMiddleware, whatsappRouter);
+app.use('/gastos', authMiddleware, gastosRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {

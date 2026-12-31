@@ -66,6 +66,7 @@ const ProyectosPage        = lazy(() => import('./pages/proyectos/ProyectosPage'
 const FabricacionPage      = lazy(() => import('./pages/fabricacion/FabricacionPage'));
 const NotificacionesPage   = lazy(() => import('./pages/notificaciones/NotificacionesPage'));
 const CapturaGastoPage     = lazy(() => import('./pages/CapturaGastoPage'));
+const GastosPage           = lazy(() => import('./pages/gastos/GastosPage'));
 const ImportacionPage      = lazy(() => import('./pages/ImportacionPage'));
 const BIPage               = lazy(() => import('./pages/BIPage'));
 const EmpresasPage         = lazy(() => import('./pages/config/EmpresasPage'));
@@ -149,6 +150,7 @@ export default function App() {
                   <Route path="/proyectos" element={<ProyectosPage />} />
                   <Route path="/fabricacion" element={<FabricacionPage />} />
                   <Route path="/notificaciones" element={<NotificacionesPage />} />
+                  <Route path="/gastos" element={<GastosPage />} />
                   <Route path="/gastos/captura" element={<CapturaGastoPage />} />
                   <Route path="/importacion" element={<ImportacionPage />} />
                   <Route path="/informes/bi" element={<BIPage />} />
