@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Building2, Save, Upload, X, Settings, Users, FileText, Calendar, Shield, Loader2, ChevronRight, Lock, CheckCircle, AlertTriangle, BarChart3, ArrowRight, Rocket } from 'lucide-react';
+import { Building2, Save, Upload, X, Settings, Users, FileText, Calendar, Shield, Loader2, ChevronRight, Lock, CheckCircle, AlertTriangle, BarChart3, ArrowRight, Rocket, RefreshCw } from 'lucide-react';
 import { ResetOnboarding } from '../../components/ui/Onboarding';
 
 const API = '/api';
@@ -245,70 +245,119 @@ export default function ConfigPage() {
 
 function TabVeriFactu({ token, showToast }: { token: string | null; showToast: (m: string) => void }) {
   const [config, setConfig] = useState<any>({});
+  const [fiskalyEnabled, setFiskalyEnabled] = useState(false);
   const [estado, setEstado] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [generando, setGenerando] = useState(false);
-  const hdrs = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+  const [setupLoading, setSetupLoading] = useState(false);
+  const [firmaLoteLoading, setFirmaLoteLoading] = useState(false);
+  const [consultaLoading, setConsultaLoading] = useState(false);
+  const [setupForm, setSetupForm] = useState({ apiKey: '', apiSecret: '', entorno: 'TEST' });
+  const [setupError, setSetupError] = useState('');
+  const hdrs: any = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
 
-  useEffect(() => {
-    Promise.all([
+  const fetchAll = async () => {
+    const [c, fk, e] = await Promise.all([
       fetch(API + '/verifactu/config', { headers: hdrs }).then(r => r.json()).catch(() => ({})),
+      fetch(API + '/fiskaly/enabled', { headers: hdrs }).then(r => r.json()).catch(() => ({ enabled: false })),
       fetch(API + '/verifactu/estado', { headers: hdrs }).then(r => r.json()).catch(() => ({})),
-    ]).then(([c, e]) => { setConfig(c); setEstado(e); setLoading(false); });
-  }, []);
+    ]);
+    setConfig(c);
+    setFiskalyEnabled(fk.enabled);
+    setEstado(e);
+    setLoading(false);
+  };
+
+  useEffect(() => { fetchAll(); }, []);
 
   const guardar = async () => {
     setSaving(true);
     const r = await fetch(API + '/verifactu/config', { method: 'PUT', headers: hdrs, body: JSON.stringify(config) });
-    if (r.ok) showToast('Configuracion VeriFactu guardada');
+    if (r.ok) showToast('Configuracion guardada');
     else showToast('Error al guardar');
     setSaving(false);
   };
 
-  const generarLote = async () => {
-    setGenerando(true);
+  const fiskalySetup = async () => {
+    if (!setupForm.apiKey || !setupForm.apiSecret) { setSetupError('API Key y API Secret son obligatorios'); return; }
+    setSetupLoading(true);
+    setSetupError('');
     try {
-      const r = await fetch(API + '/verifactu/generar-lote', { method: 'POST', headers: hdrs });
+      const r = await fetch(API + '/fiskaly/setup', { method: 'POST', headers: hdrs, body: JSON.stringify(setupForm) });
       const d = await r.json();
-      if (r.ok) showToast(`VeriFactu: ${d.procesadas} facturas procesadas`);
-      else showToast('Error: ' + (d.error || 'desconocido'));
-      // Refresh estado
-      const e = await fetch(API + '/verifactu/estado', { headers: hdrs }).then(r => r.json()).catch(() => ({}));
-      setEstado(e);
-    } catch { showToast('Error generando hashes'); }
-    setGenerando(false);
+      if (r.ok && d.ok) {
+        showToast('Fiskaly configurado correctamente');
+        setSetupForm({ apiKey: '', apiSecret: '', entorno: 'TEST' });
+        await fetchAll();
+      } else {
+        setSetupError(d.error || 'Error en el setup de Fiskaly');
+      }
+    } catch (err: any) { setSetupError(err.message || 'Error de conexion'); }
+    setSetupLoading(false);
+  };
+
+  const firmarLote = async () => {
+    setFirmaLoteLoading(true);
+    try {
+      const r = await fetch(API + '/fiskaly/firmar-lote', { method: 'POST', headers: hdrs, body: JSON.stringify({}) });
+      const d = await r.json();
+      if (r.ok) {
+        showToast(`Lote: ${d.success}/${d.total} firmadas` + (d.errors?.length ? `, ${d.errors.length} errores` : ''));
+      } else {
+        showToast('Error: ' + (d.error || 'desconocido'));
+      }
+      await fetchAll();
+    } catch { showToast('Error firmando lote'); }
+    setFirmaLoteLoading(false);
+  };
+
+  const consultarPendientes = async () => {
+    setConsultaLoading(true);
+    try {
+      const r = await fetch(API + '/fiskaly/consultar-pendientes', { method: 'POST', headers: hdrs });
+      const d = await r.json();
+      if (r.ok) {
+        showToast(`Consulta: ${d.firmadas} firmadas, ${d.pendientes} pendientes, ${d.errores} errores`);
+      }
+      await fetchAll();
+    } catch { showToast('Error consultando'); }
+    setConsultaLoading(false);
   };
 
   if (loading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 text-slate-400 animate-spin" /></div>;
 
   return (
     <div className="space-y-6">
-      {/* Estado */}
+      {/* Estado Fiskaly */}
       <div className="bg-slate-800 rounded-xl p-6 border border-slate-700">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-white font-semibold flex items-center gap-2"><Shield className="w-5 h-5 text-blue-400" />VeriFactu - Estado</h2>
-          <span className={"text-xs px-3 py-1 rounded-full font-medium " + (config.verifactuActivo ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-slate-600/20 text-slate-400 border border-slate-600/30')}>
-            {config.verifactuActivo ? 'Activo' : 'Inactivo'}
-          </span>
+          <h2 className="text-white font-semibold flex items-center gap-2"><Shield className="w-5 h-5 text-blue-400" />VeriFactu via Fiskaly</h2>
+          <div className="flex items-center gap-2">
+            <span className={"text-xs px-3 py-1 rounded-full font-medium " + (fiskalyEnabled ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-slate-600/20 text-slate-400 border border-slate-600/30')}>
+              Fiskaly {fiskalyEnabled ? 'Conectado' : 'No configurado'}
+            </span>
+            <span className={"text-xs px-3 py-1 rounded-full font-medium " + (config.verifactuActivo ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-slate-600/20 text-slate-400 border border-slate-600/30')}>
+              VeriFactu {config.verifactuActivo ? 'Activo' : 'Inactivo'}
+            </span>
+          </div>
         </div>
         <p className="text-slate-400 text-sm mb-4">
-          Sistema de facturacion electronica conforme al Reglamento VeriFactu (RD 1007/2023).
-          Genera hashes SHA-256 encadenados, codigos QR y XML para cada factura.
+          Firma electronica de facturas conforme al Reglamento VeriFactu (RD 1007/2023).
+          Fiskaly genera el XML, firma XAdES, encadena hashes y envia a la AEAT automaticamente.
         </p>
         {estado?.stats && (
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-4 gap-3 mb-4">
             <div className="bg-slate-700 rounded-lg p-3 text-center">
               <p className="text-white text-lg font-bold">{estado.stats.totalFacturas}</p>
               <p className="text-slate-400 text-[10px]">Total facturas</p>
             </div>
             <div className="bg-slate-700 rounded-lg p-3 text-center">
               <p className="text-amber-400 text-lg font-bold">{estado.stats.pendientes}</p>
-              <p className="text-slate-400 text-[10px]">Sin hash</p>
+              <p className="text-slate-400 text-[10px]">Pendientes firma</p>
             </div>
             <div className="bg-slate-700 rounded-lg p-3 text-center">
               <p className="text-green-400 text-lg font-bold">{estado.stats.enviadas}</p>
-              <p className="text-slate-400 text-[10px]">Con hash</p>
+              <p className="text-slate-400 text-[10px]">Firmadas AEAT</p>
             </div>
             <div className="bg-slate-700 rounded-lg p-3 text-center">
               <p className="text-red-400 text-lg font-bold">{estado.stats.errores}</p>
@@ -316,40 +365,70 @@ function TabVeriFactu({ token, showToast }: { token: string | null; showToast: (
             </div>
           </div>
         )}
-        {estado?.stats?.pendientes > 0 && (
-          <button onClick={generarLote} disabled={generando}
-            className="mt-4 w-full flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white py-2.5 rounded-lg text-sm font-medium">
-            {generando ? <><Loader2 className="w-4 h-4 animate-spin" />Generando...</> : <>Generar hashes para {estado.stats.pendientes} facturas pendientes</>}
-          </button>
+        {fiskalyEnabled && (
+          <div className="flex gap-3">
+            <button onClick={firmarLote} disabled={firmaLoteLoading}
+              className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white py-2.5 rounded-lg text-sm font-medium">
+              {firmaLoteLoading ? <><Loader2 className="w-4 h-4 animate-spin" />Firmando...</> : <><Shield className="w-4 h-4" />Firmar lote pendiente</>}
+            </button>
+            <button onClick={consultarPendientes} disabled={consultaLoading}
+              className="flex-1 flex items-center justify-center gap-2 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white py-2.5 rounded-lg text-sm font-medium">
+              {consultaLoading ? <><Loader2 className="w-4 h-4 animate-spin" />Consultando...</> : <><RefreshCw className="w-4 h-4" />Consultar estado AEAT</>}
+            </button>
+          </div>
         )}
       </div>
 
-      {/* Configuracion */}
+      {/* Setup Fiskaly */}
+      {!fiskalyEnabled && (
+        <div className="bg-gradient-to-br from-indigo-900/40 to-slate-800 rounded-xl p-6 border border-indigo-500/30">
+          <h2 className="text-white font-semibold mb-2 flex items-center gap-2"><Rocket className="w-5 h-5 text-indigo-400" />Configurar Fiskaly</h2>
+          <p className="text-slate-400 text-sm mb-4">
+            Introduce tus credenciales de Fiskaly para activar la firma electronica. Puedes obtenerlas en el dashboard de Fiskaly.
+          </p>
+          {setupError && (
+            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-400 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />{setupError}
+            </div>
+          )}
+          <div className="space-y-3">
+            <div>
+              <label className="text-slate-400 text-xs mb-1 block">API Key</label>
+              <input className={inp} value={setupForm.apiKey} onChange={e => setSetupForm(f => ({ ...f, apiKey: e.target.value }))} placeholder="fiskaly_api_key_..." />
+            </div>
+            <div>
+              <label className="text-slate-400 text-xs mb-1 block">API Secret</label>
+              <input className={inp} type="password" value={setupForm.apiSecret} onChange={e => setSetupForm(f => ({ ...f, apiSecret: e.target.value }))} placeholder="fiskaly_api_secret_..." />
+            </div>
+            <div>
+              <label className="text-slate-400 text-xs mb-1 block">Entorno</label>
+              <select className={inp} value={setupForm.entorno} onChange={e => setSetupForm(f => ({ ...f, entorno: e.target.value }))}>
+                <option value="TEST">Test (pruebas)</option>
+                <option value="LIVE">Live (produccion)</option>
+              </select>
+            </div>
+            <button onClick={fiskalySetup} disabled={setupLoading}
+              className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white py-3 rounded-lg text-sm font-semibold">
+              {setupLoading ? <><Loader2 className="w-4 h-4 animate-spin" />Configurando Fiskaly...</> : <><ArrowRight className="w-4 h-4" />Conectar con Fiskaly</>}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Datos empresa VeriFactu */}
       <div className="bg-slate-800 rounded-xl p-6 border border-slate-700">
-        <h2 className="text-white font-semibold mb-4">Configuracion VeriFactu</h2>
+        <h2 className="text-white font-semibold mb-4">Datos del obligado tributario</h2>
         <div className="space-y-4">
           <div className="flex items-center justify-between bg-slate-700 rounded-lg p-4">
             <div>
               <p className="text-white text-sm font-medium">Activar VeriFactu</p>
-              <p className="text-slate-400 text-xs mt-0.5">Genera automaticamente hashes para nuevas facturas</p>
+              <p className="text-slate-400 text-xs mt-0.5">Firma automaticamente las facturas al emitirlas</p>
             </div>
             <button onClick={() => setConfig((c: any) => ({ ...c, verifactuActivo: !c.verifactuActivo }))}
               className={"w-12 h-6 rounded-full transition-colors relative " + (config.verifactuActivo ? 'bg-blue-600' : 'bg-slate-600')}>
               <div className={"w-5 h-5 bg-white rounded-full absolute top-0.5 transition-transform " + (config.verifactuActivo ? 'translate-x-6' : 'translate-x-0.5')} />
             </button>
           </div>
-
-          <div className="flex items-center justify-between bg-slate-700 rounded-lg p-4">
-            <div>
-              <p className="text-white text-sm font-medium">Entorno de pruebas</p>
-              <p className="text-slate-400 text-xs mt-0.5">Usa el endpoint de pruebas de la AEAT</p>
-            </div>
-            <button onClick={() => setConfig((c: any) => ({ ...c, verifactuEntornoPruebas: !c.verifactuEntornoPruebas }))}
-              className={"w-12 h-6 rounded-full transition-colors relative " + (config.verifactuEntornoPruebas ? 'bg-amber-600' : 'bg-slate-600')}>
-              <div className={"w-5 h-5 bg-white rounded-full absolute top-0.5 transition-transform " + (config.verifactuEntornoPruebas ? 'translate-x-6' : 'translate-x-0.5')} />
-            </button>
-          </div>
-
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-slate-400 text-xs mb-1 block">NIF del obligado tributario</label>
@@ -361,7 +440,7 @@ function TabVeriFactu({ token, showToast }: { token: string | null; showToast: (
             </div>
             <div>
               <label className="text-slate-400 text-xs mb-1 block">Nombre sistema informatico</label>
-              <input className={inp} value={config.verifactuNombreSistema || ''} onChange={e => setConfig((c: any) => ({ ...c, verifactuNombreSistema: e.target.value }))} placeholder="ERP-Web" />
+              <input className={inp} value={config.verifactuNombreSistema || ''} onChange={e => setConfig((c: any) => ({ ...c, verifactuNombreSistema: e.target.value }))} placeholder="NEXO ERP" />
             </div>
             <div>
               <label className="text-slate-400 text-xs mb-1 block">Version sistema</label>
@@ -374,7 +453,7 @@ function TabVeriFactu({ token, showToast }: { token: string | null; showToast: (
       <div className="flex justify-end">
         <button onClick={guardar} disabled={saving}
           className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-2 rounded-lg font-medium">
-          <Save className="w-4 h-4" />{saving ? 'Guardando...' : 'Guardar configuracion VeriFactu'}
+          <Save className="w-4 h-4" />{saving ? 'Guardando...' : 'Guardar configuracion'}
         </button>
       </div>
     </div>

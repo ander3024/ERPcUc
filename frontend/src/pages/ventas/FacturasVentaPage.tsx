@@ -350,55 +350,115 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
           </div>
         )}
 
-        {/* VeriFactu section */}
+        {/* VeriFactu / Fiskaly section */}
         <div className="mt-4 p-3 bg-slate-800/50 rounded-lg border border-slate-700/50">
           <div className="flex items-center justify-between mb-2">
             <h4 className="text-xs font-semibold text-slate-400 uppercase flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5" /> VeriFactu
             </h4>
           </div>
-          {doc.verifactuEstado === 'GENERADO' ? (
+          {doc.estadoExpedicion === 'FIRMADA' || doc.verifactuEstado === 'FIRMADA' ? (
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-green-500/20 text-green-400 border border-green-500/30">VF</span>
-                <span className="text-xs text-green-400">Registrado</span>
+                <span className="text-xs text-green-400">Firmada AEAT</span>
+              </div>
+              {doc.verifactuFechaEnvio && (
+                <div className="text-xs text-slate-500">
+                  <span className="text-slate-400">Fecha firma:</span> {fmtDate(doc.verifactuFechaEnvio)}
+                </div>
+              )}
+              {doc.verifactuQR && (
+                <div className="mt-2">
+                  <img src={doc.verifactuQR} alt="QR VeriFactu" className="w-32 h-32 rounded bg-white p-1" />
+                </div>
+              )}
+            </div>
+          ) : doc.estadoExpedicion === 'POR_FIRMAR' || doc.verifactuEstado === 'POR_FIRMAR' ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30">VF</span>
+                <span className="text-xs text-blue-400">Enviada, pendiente firma</span>
+              </div>
+              <button
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  setVerifactuLoading(true);
+                  try {
+                    const r = await fetch(API + '/fiskaly/consultar/' + id, { headers: headers() });
+                    const d = await r.json();
+                    if (d.estadoExpedicion === 'FIRMADA') toast.success('Factura firmada por AEAT');
+                    else toast.success('Estado: ' + (d.estadoExpedicion || 'consultando...'));
+                    cargar();
+                    onRefresh();
+                  } catch (err: any) { toast.error(err.message || 'Error consultando'); }
+                  setVerifactuLoading(false);
+                }}
+                disabled={verifactuLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded transition-colors disabled:opacity-50"
+              >
+                {verifactuLoading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
+                Consultar estado
+              </button>
+            </div>
+          ) : doc.estadoExpedicion === 'ERROR_FIRMA' || doc.verifactuEstado === 'ERROR_FIRMA' ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-red-500/20 text-red-400 border border-red-500/30">VF</span>
+                <span className="text-xs text-red-400">Error en firma</span>
+              </div>
+              <button
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  setVerifactuLoading(true);
+                  try {
+                    const r = await fetch(API + '/fiskaly/firmar/' + id, { method: 'POST', headers: headers() });
+                    const d = await r.json();
+                    if (r.ok && d.success) toast.success('Factura enviada a Fiskaly');
+                    else toast.error(d.error || 'Error al firmar');
+                    cargar();
+                    onRefresh();
+                  } catch (err: any) { toast.error(err.message || 'Error firmando'); }
+                  setVerifactuLoading(false);
+                }}
+                disabled={verifactuLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-600 hover:bg-red-500 text-white rounded transition-colors disabled:opacity-50"
+              >
+                {verifactuLoading ? <Loader2 size={12} className="animate-spin" /> : <ShieldCheck size={12} />}
+                Reintentar firma
+              </button>
+            </div>
+          ) : doc.verifactuEstado === 'GENERADO' ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-green-500/20 text-green-400 border border-green-500/30">VF</span>
+                <span className="text-xs text-green-400">Hash generado</span>
               </div>
               {doc.verifactuHash && (
                 <div className="text-xs text-slate-500">
                   <span className="text-slate-400">Hash:</span> {doc.verifactuHash.substring(0, 16)}...
                 </div>
               )}
-              {doc.verifactuFechaEnvio && (
-                <div className="text-xs text-slate-500">
-                  <span className="text-slate-400">Fecha registro:</span> {fmtDate(doc.verifactuFechaEnvio)}
-                </div>
-              )}
-              {doc.verifactuQR && (
-                <div className="mt-2">
-                  <img src={API + '/ventas/facturas/' + id + '/verifactu-qr?t=' + Date.now()} alt="QR VeriFactu" className="w-32 h-32 rounded bg-white p-1" />
-                </div>
-              )}
-              {doc.verifactuQR && (
-                <button
-                  onClick={async (e) => {
-                    e.stopPropagation();
-                    try {
-                      const r = await fetch(API + '/ventas/facturas/' + id + '/verifactu-qr', { headers: headers() });
-                      if (!r.ok) throw new Error('Error descargando QR');
-                      const blob = await r.blob();
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = 'verifactu-qr-' + (doc.numeroCompleto || id) + '.png';
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    } catch (err: any) { toast.error(err.message || 'Error descargando QR'); }
-                  }}
-                  className="flex items-center gap-1.5 px-2 py-1 text-xs bg-slate-700 hover:bg-slate-600 text-slate-300 rounded transition-colors"
-                >
-                  <Download size={12} /> Descargar QR
-                </button>
-              )}
+              <button
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  setVerifactuLoading(true);
+                  try {
+                    const r = await fetch(API + '/fiskaly/firmar/' + id, { method: 'POST', headers: headers() });
+                    const d = await r.json();
+                    if (r.ok && d.success) toast.success('Factura enviada a Fiskaly');
+                    else toast.error(d.error || 'Error al firmar');
+                    cargar();
+                    onRefresh();
+                  } catch (err: any) { toast.error(err.message || 'Error firmando'); }
+                  setVerifactuLoading(false);
+                }}
+                disabled={verifactuLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-indigo-600 hover:bg-indigo-500 text-white rounded transition-colors disabled:opacity-50"
+              >
+                {verifactuLoading ? <Loader2 size={12} className="animate-spin" /> : <ShieldCheck size={12} />}
+                Firmar con Fiskaly
+              </button>
             </div>
           ) : (
             <div className="space-y-2">
@@ -411,19 +471,20 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
                   e.stopPropagation();
                   setVerifactuLoading(true);
                   try {
-                    const r = await fetch(API + '/ventas/facturas/' + id + '/verifactu', { method: 'POST', headers: headers() });
-                    if (!r.ok) { const err = await r.json().catch(() => ({})); throw new Error(err.error || 'Error generando VeriFactu'); }
-                    toast.success('VeriFactu generado correctamente');
+                    const r = await fetch(API + '/fiskaly/firmar/' + id, { method: 'POST', headers: headers() });
+                    const d = await r.json();
+                    if (r.ok && d.success) toast.success('Factura enviada a Fiskaly');
+                    else toast.error(d.error || 'Error al firmar');
                     cargar();
                     onRefresh();
-                  } catch (err: any) { toast.error(err.message || 'Error generando VeriFactu'); }
+                  } catch (err: any) { toast.error(err.message || 'Error firmando'); }
                   setVerifactuLoading(false);
                 }}
                 disabled={verifactuLoading}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-indigo-600 hover:bg-indigo-500 text-white rounded transition-colors disabled:opacity-50"
               >
                 {verifactuLoading ? <Loader2 size={12} className="animate-spin" /> : <ShieldCheck size={12} />}
-                Generar VeriFactu
+                Firmar con Fiskaly
               </button>
             </div>
           )}
@@ -850,6 +911,20 @@ export default function FacturasVentaPage() {
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-600 hover:bg-slate-500 text-white rounded text-xs font-medium">
                 <Printer className="w-3.5 h-3.5" />Imprimir
               </button>
+              <button onClick={async () => {
+                setBulkLoading(true);
+                try {
+                  const r = await fetch(API + '/fiskaly/firmar-lote', { method: 'POST', headers: headers(), body: JSON.stringify({ facturaIds: Array.from(checkedIds) }) });
+                  const d = await r.json();
+                  if (r.ok) toast.success(`Firmadas: ${d.success}/${d.total}` + (d.errors?.length ? ` (${d.errors.length} errores)` : ''));
+                  else toast.error(d.error || 'Error firmando lote');
+                  cargar(pagination.page);
+                } catch { toast.error('Error firmando lote'); }
+                setBulkLoading(false);
+              }} disabled={bulkLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600/80 hover:bg-indigo-600 disabled:opacity-50 text-white rounded text-xs font-medium">
+                <ShieldCheck className="w-3.5 h-3.5" />Firmar Fiskaly
+              </button>
               <button onClick={() => setCheckedIds(new Set())} className="ml-auto text-xs text-slate-400 hover:text-white">
                 Deseleccionar
               </button>
@@ -914,8 +989,19 @@ export default function FacturasVentaPage() {
                     {visibleCols.includes('base') && <td className="px-4 py-3 text-sm text-slate-300" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{fmt(f.baseImponible)}</td>}
                     {visibleCols.includes('total') && <td className="px-4 py-3 text-sm font-semibold text-white" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>{fmt(f.total)}</td>}
                     {visibleCols.includes('verifactu') && <td className="px-4 py-3" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>
-                      <Tooltip text={f.verifactuEstado === 'GENERADO' ? 'VeriFactu generado' : 'VeriFactu pendiente'}>
-                        <span className={"text-[10px] px-1.5 py-0.5 rounded font-bold " + (f.verifactuEstado === 'GENERADO' ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-orange-500/20 text-orange-400 border border-orange-500/30')}>VF</span>
+                      <Tooltip text={
+                        f.estadoExpedicion === 'FIRMADA' || f.verifactuEstado === 'FIRMADA' ? 'Firmada AEAT' :
+                        f.estadoExpedicion === 'POR_FIRMAR' || f.verifactuEstado === 'POR_FIRMAR' ? 'Enviada, pendiente firma' :
+                        f.estadoExpedicion === 'ERROR_FIRMA' || f.verifactuEstado === 'ERROR_FIRMA' ? 'Error en firma' :
+                        f.verifactuEstado === 'GENERADO' ? 'Hash generado' : 'Pendiente'
+                      }>
+                        <span className={"text-[10px] px-1.5 py-0.5 rounded font-bold " + (
+                          f.estadoExpedicion === 'FIRMADA' || f.verifactuEstado === 'FIRMADA' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                          f.estadoExpedicion === 'POR_FIRMAR' || f.verifactuEstado === 'POR_FIRMAR' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' :
+                          f.estadoExpedicion === 'ERROR_FIRMA' || f.verifactuEstado === 'ERROR_FIRMA' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
+                          f.verifactuEstado === 'GENERADO' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                          'bg-orange-500/20 text-orange-400 border border-orange-500/30'
+                        )}>VF</span>
                       </Tooltip>
                     </td>}
                     {visibleCols.includes('estado') && <td className="px-4 py-3" onClick={() => setSelectedId(f.id === selectedId ? null : f.id)}>
