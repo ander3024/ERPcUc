@@ -251,6 +251,16 @@ export default function AlbaranDetalle({ id, onClose, onRefresh }: Props) {
 
             {/* Acciones principales */}
             <div className="flex gap-2">
+              <button onClick={() => {
+                  const token = localStorage.getItem('accessToken');
+                  fetch(`/api/ventas/albaranes/${id}/pdf`, { headers: { Authorization: `Bearer ${token}` } })
+                    .then(r => r.blob())
+                    .then(blob => { const url = URL.createObjectURL(blob); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 5000); })
+                    .catch(() => showToast('Error al generar PDF'));
+                }}
+                className="flex-1 py-2.5 text-sm text-emerald-400 border border-emerald-500/20 rounded-xl hover:bg-emerald-500/10 hover:border-emerald-500/40 transition-colors font-medium">
+                PDF
+              </button>
               <button onClick={() => imprimirDocumento(albaran, 'Albarán')}
                 className="flex-1 py-2.5 text-sm text-slate-400 border border-slate-700 rounded-xl hover:border-slate-500 hover:text-white transition-colors">
                 Imprimir

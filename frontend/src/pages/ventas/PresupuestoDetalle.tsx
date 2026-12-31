@@ -174,7 +174,14 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
               <button onClick={() => cambiarEstado('CADUCADO')} disabled={!!working} className="px-3 py-2 text-xs bg-slate-700 text-slate-400 rounded-lg hover:bg-slate-600 transition-colors">Caducar</button>
             )}
             <div className="flex-1" />
-            <button onClick={() => imprimirDocumento(doc, 'PRESUPUESTO')} className="px-3 py-2 text-xs bg-slate-800 text-slate-300 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors">🖨 Imprimir</button>
+            <button onClick={() => {
+              const tk = localStorage.getItem('accessToken');
+              fetch(`/api/ventas/presupuestos/${presupuestoId}/pdf`, { headers: { Authorization: `Bearer ${tk}` } })
+                .then(r => r.blob())
+                .then(blob => { const url = URL.createObjectURL(blob); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 5000); })
+                .catch(() => showToast('Error al generar PDF'));
+            }} className="px-3 py-2 text-xs bg-purple-600/10 text-purple-400 border border-purple-500/20 rounded-lg hover:bg-purple-600/20 transition-colors font-medium">PDF</button>
+            <button onClick={() => imprimirDocumento(doc, 'PRESUPUESTO')} className="px-3 py-2 text-xs bg-slate-800 text-slate-300 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors">Imprimir</button>
             {!confirmDel ? (
               <button onClick={() => setConfirmDel(true)} className="px-3 py-2 text-xs bg-red-500/10 text-red-400 border border-red-500/20 rounded-lg hover:bg-red-500/20 transition-colors">🗑 Eliminar</button>
             ) : (

@@ -9,6 +9,8 @@ import * as cobros from './cobros.controller';
 import { generarVencimientos, sincronizarVencimientosConCobros } from '../../services/vencimientos.service';
 import { registrarFacturaVerifactu, generarQRImagen } from '../../services/verifactuService';
 import { checkVencimientos } from '../../services/alertas-vencimientos.service';
+import { generarAlbaranPDF } from './albaran-pdf.generator';
+import { generarPresupuestoPDF } from './presupuesto-pdf.generator';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -75,6 +77,16 @@ router.post('/presupuestos', pres.createPresupuesto);
 router.put('/presupuestos/:id', pres.updatePresupuesto);
 router.delete('/presupuestos/:id', pres.deletePresupuesto);
 router.post('/presupuestos/:id/convertir-pedido', pres.convertirAPedido);
+router.get('/presupuestos/:id/pdf', async (req: Request, res: Response) => {
+  try {
+    const buffer = await generarPresupuestoPDF(req.params.id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="Presupuesto_${req.params.id}.pdf"`);
+    res.send(buffer);
+  } catch (err: any) {
+    res.status(err.message.includes('no encontrado') ? 404 : 500).json({ error: err.message });
+  }
+});
 
 // ── PEDIDOS VENTA ──
 router.get('/pedidos/stats', ped.getStats);
@@ -102,6 +114,16 @@ router.post('/albaranes', alb.createAlbaran);
 router.put('/albaranes/:id', alb.updateAlbaran);
 router.delete('/albaranes/:id', alb.deleteAlbaran);
 router.post('/albaranes/:id/convertir-factura', alb.convertirAFactura);
+router.get('/albaranes/:id/pdf', async (req: Request, res: Response) => {
+  try {
+    const buffer = await generarAlbaranPDF(req.params.id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="Albaran_${req.params.id}.pdf"`);
+    res.send(buffer);
+  } catch (err: any) {
+    res.status(err.message.includes('no encontrado') ? 404 : 500).json({ error: err.message });
+  }
+});
 
 // ── FACTURAS VENTA ──
 router.get('/facturas/stats', fact.getStats);

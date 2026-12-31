@@ -175,6 +175,244 @@ router.post('/ejecutar', async (req: any, res: Response) => {
   }
 });
 
+// --- ADVANCED ANALYTICS ---
+
+router.get('/comparativa-anual', async (req: any, res: Response) => {
+  try {
+    const anio = parseInt(req.query.anio as string) || new Date().getFullYear();
+    const anioAnterior = anio - 1;
+
+    const [facturasActual, facturasAnterior, comprasActual, comprasAnterior] = await Promise.all([
+      prisma.factura.findMany({
+        where: { fecha: { gte: new Date(`${anio}-01-01`), lt: new Date(`${anio + 1}-01-01`) }, estado: { not: 'ANULADA' } },
+        select: { fecha: true, total: true, baseImponible: true },
+      }),
+      prisma.factura.findMany({
+        where: { fecha: { gte: new Date(`${anioAnterior}-01-01`), lt: new Date(`${anio}-01-01`) }, estado: { not: 'ANULADA' } },
+        select: { fecha: true, total: true, baseImponible: true },
+      }),
+      prisma.facturaCompra.findMany({
+        where: { fecha: { gte: new Date(`${anio}-01-01`), lt: new Date(`${anio + 1}-01-01`) } },
+        select: { fecha: true, total: true },
+      }),
+      prisma.facturaCompra.findMany({
+        where: { fecha: { gte: new Date(`${anioAnterior}-01-01`), lt: new Date(`${anio}-01-01`) } },
+        select: { fecha: true, total: true },
+      }),
+    ]);
+
+    const meses = Array.from({ length: 12 }, (_, i) => i + 1);
+    const byMonth = (items: any[], year: number) => {
+      const map: Record<number, number> = {};
+      items.forEach(f => { const m = f.fecha.getMonth() + 1; map[m] = (map[m] || 0) + f.total; });
+      return meses.map(m => map[m] || 0);
+    };
+
+    const ventasActual = byMonth(facturasActual, anio);
+    const ventasAnteriorArr = byMonth(facturasAnterior, anioAnterior);
+    const gastosActual = byMonth(comprasActual, anio);
+    const gastosAnteriorArr = byMonth(comprasAnterior, anioAnterior);
+
+    const totalActual = ventasActual.reduce((s, v) => s + v, 0);
+    const totalAnterior = ventasAnteriorArr.reduce((s, v) => s + v, 0);
+    const totalGastosActual = gastosActual.reduce((s, v) => s + v, 0);
+    const totalGastosAnterior = gastosAnteriorArr.reduce((s, v) => s + v, 0);
+
+    res.json({
+      anio,
+      anioAnterior,
+      meses: meses.map((m, i) => ({
+        mes: m,
+        ventasActual: Math.round(ventasActual[i] * 100) / 100,
+        ventasAnterior: Math.round(ventasAnteriorArr[i] * 100) / 100,
+        gastosActual: Math.round(gastosActual[i] * 100) / 100,
+        gastosAnterior: Math.round(gastosAnteriorArr[i] * 100) / 100,
+        margenActual: Math.round((ventasActual[i] - gastosActual[i]) * 100) / 100,
+        margenAnterior: Math.round((ventasAnteriorArr[i] - gastosAnteriorArr[i]) * 100) / 100,
+      })),
+      resumen: {
+        ventasActual: Math.round(totalActual * 100) / 100,
+        ventasAnterior: Math.round(totalAnterior * 100) / 100,
+        variacionVentas: totalAnterior > 0 ? Math.round(((totalActual / totalAnterior) - 1) * 10000) / 100 : 0,
+        gastosActual: Math.round(totalGastosActual * 100) / 100,
+        gastosAnterior: Math.round(totalGastosAnterior * 100) / 100,
+        margenActual: Math.round((totalActual - totalGastosActual) * 100) / 100,
+        margenAnterior: Math.round((totalAnterior - totalGastosAnterior) * 100) / 100,
+        numFacturasActual: facturasActual.length,
+        numFacturasAnterior: facturasAnterior.length,
+        ticketMedioActual: facturasActual.length > 0 ? Math.round((totalActual / facturasActual.length) * 100) / 100 : 0,
+        ticketMedioAnterior: facturasAnterior.length > 0 ? Math.round((totalAnterior / facturasAnterior.length) * 100) / 100 : 0,
+      },
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/analisis-ventas', async (req: any, res: Response) => {
+  try {
+    const anio = parseInt(req.query.anio as string) || new Date().getFullYear();
+    const mes = req.query.mes ? parseInt(req.query.mes as string) : undefined;
+
+    const dateFrom = mes ? new Date(`${anio}-${String(mes).padStart(2, '0')}-01`) : new Date(`${anio}-01-01`);
+    const dateTo = mes
+      ? new Date(anio, mes, 1)
+      : new Date(`${anio + 1}-01-01`);
+
+    const [facturas, familias] = await Promise.all([
+      prisma.factura.findMany({
+        where: { fecha: { gte: dateFrom, lt: dateTo }, estado: { not: 'ANULADA' } },
+        select: {
+          fecha: true, total: true, formaPagoId: true,
+          formaPago: { select: { nombre: true } },
+          lineas: { select: { articuloId: true, descripcion: true, cantidad: true, totalLinea: true, baseLinea: true, articulo: { select: { nombre: true, familiaId: true } } } },
+          cliente: { select: { id: true, nombre: true } },
+        },
+      }),
+      prisma.familiaArticulo.findMany({ select: { id: true, nombre: true } }),
+    ]);
+    const famMap: Record<string, string> = {};
+    familias.forEach(f => { famMap[f.id] = f.nombre; });
+
+    const porDiaSemana: Record<number, { count: number; total: number }> = {};
+    const porHora: Record<number, { count: number; total: number }> = {};
+    const porFormaPago: Record<string, { count: number; total: number }> = {};
+    const porProducto: Record<string, { nombre: string; cantidad: number; total: number }> = {};
+    const porCliente: Record<string, { nombre: string; count: number; total: number }> = {};
+    const porFamilia: Record<string, { nombre: string; total: number }> = {};
+
+    for (const f of facturas) {
+      const dia = f.fecha.getDay();
+      const hora = f.fecha.getHours();
+      if (!porDiaSemana[dia]) porDiaSemana[dia] = { count: 0, total: 0 };
+      porDiaSemana[dia].count++;
+      porDiaSemana[dia].total += f.total;
+
+      if (!porHora[hora]) porHora[hora] = { count: 0, total: 0 };
+      porHora[hora].count++;
+      porHora[hora].total += f.total;
+
+      const fp = f.formaPago?.nombre || 'Sin definir';
+      if (!porFormaPago[fp]) porFormaPago[fp] = { count: 0, total: 0 };
+      porFormaPago[fp].count++;
+      porFormaPago[fp].total += f.total;
+
+      const cId = f.cliente?.id || 'N/A';
+      if (!porCliente[cId]) porCliente[cId] = { nombre: f.cliente?.nombre || 'N/A', count: 0, total: 0 };
+      porCliente[cId].count++;
+      porCliente[cId].total += f.total;
+
+      for (const l of f.lineas) {
+        const pId = l.articuloId || l.descripcion;
+        if (!porProducto[pId]) porProducto[pId] = { nombre: l.articulo?.nombre || l.descripcion, cantidad: 0, total: 0 };
+        porProducto[pId].cantidad += l.cantidad;
+        porProducto[pId].total += l.totalLinea;
+
+        const fam = (l.articulo?.familiaId ? famMap[l.articulo.familiaId] : null) || 'Sin familia';
+        if (!porFamilia[fam]) porFamilia[fam] = { nombre: fam, total: 0 };
+        porFamilia[fam].total += l.totalLinea;
+      }
+    }
+
+    const diasNombres = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const r = (n: number) => Math.round(n * 100) / 100;
+
+    res.json({
+      totalFacturas: facturas.length,
+      totalVentas: r(facturas.reduce((s, f) => s + f.total, 0)),
+      porDiaSemana: Array.from({ length: 7 }, (_, i) => ({
+        dia: diasNombres[i],
+        count: porDiaSemana[i]?.count || 0,
+        total: r(porDiaSemana[i]?.total || 0),
+      })),
+      porHora: Array.from({ length: 24 }, (_, i) => ({
+        hora: `${String(i).padStart(2, '0')}:00`,
+        count: porHora[i]?.count || 0,
+        total: r(porHora[i]?.total || 0),
+      })),
+      porFormaPago: Object.entries(porFormaPago)
+        .map(([nombre, v]) => ({ nombre, count: v.count, total: r(v.total) }))
+        .sort((a, b) => b.total - a.total),
+      topProductos: Object.values(porProducto)
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 15)
+        .map(p => ({ ...p, total: r(p.total) })),
+      topClientes: Object.values(porCliente)
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 15)
+        .map(c => ({ ...c, total: r(c.total) })),
+      porFamilia: Object.values(porFamilia)
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 10)
+        .map(f => ({ ...f, total: r(f.total) })),
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/tendencias', async (req: any, res: Response) => {
+  try {
+    const mesesAtras = parseInt(req.query.meses as string) || 12;
+    const ahora = new Date();
+    const desde = new Date(ahora.getFullYear(), ahora.getMonth() - mesesAtras + 1, 1);
+
+    const [facturas, compras, clientes, cobros] = await Promise.all([
+      prisma.factura.findMany({
+        where: { fecha: { gte: desde }, estado: { not: 'ANULADA' } },
+        select: { fecha: true, total: true },
+      }),
+      prisma.facturaCompra.findMany({
+        where: { fecha: { gte: desde } },
+        select: { fecha: true, total: true },
+      }),
+      prisma.cliente.findMany({
+        where: { createdAt: { gte: desde } },
+        select: { createdAt: true },
+      }),
+      prisma.cobro.findMany({
+        where: { fecha: { gte: desde } },
+        select: { fecha: true, importe: true },
+      }),
+    ]);
+
+    const mesKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const mesesArr: string[] = [];
+    for (let i = 0; i < mesesAtras; i++) {
+      const d = new Date(ahora.getFullYear(), ahora.getMonth() - mesesAtras + 1 + i, 1);
+      mesesArr.push(mesKey(d));
+    }
+
+    const ventasMap: Record<string, number> = {};
+    const countMap: Record<string, number> = {};
+    const comprasMap: Record<string, number> = {};
+    const clientesMap: Record<string, number> = {};
+    const cobrosMap: Record<string, number> = {};
+
+    facturas.forEach(f => { const k = mesKey(f.fecha); ventasMap[k] = (ventasMap[k] || 0) + f.total; countMap[k] = (countMap[k] || 0) + 1; });
+    compras.forEach(c => { const k = mesKey(c.fecha); comprasMap[k] = (comprasMap[k] || 0) + c.total; });
+    clientes.forEach(c => { const k = mesKey(c.createdAt); clientesMap[k] = (clientesMap[k] || 0) + 1; });
+    cobros.forEach(c => { const k = mesKey(c.fecha); cobrosMap[k] = (cobrosMap[k] || 0) + c.importe; });
+
+    const r = (n: number) => Math.round(n * 100) / 100;
+
+    res.json({
+      meses: mesesArr.map(m => ({
+        mes: m,
+        ventas: r(ventasMap[m] || 0),
+        numFacturas: countMap[m] || 0,
+        gastos: r(comprasMap[m] || 0),
+        margen: r((ventasMap[m] || 0) - (comprasMap[m] || 0)),
+        clientesNuevos: clientesMap[m] || 0,
+        cobros: r(cobrosMap[m] || 0),
+        ticketMedio: countMap[m] ? r((ventasMap[m] || 0) / countMap[m]) : 0,
+      })),
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // CRUD informes
 router.get('/informes', async (req: any, res: Response) => {
   const informes = await prisma.informePersonalizado.findMany({ orderBy: { createdAt: 'desc' } });
