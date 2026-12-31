@@ -50,6 +50,8 @@ const UsuariosPage         = lazy(() => import('./pages/config/UsuariosPage'));
 const EmailConfigPage      = lazy(() => import('./pages/config/EmailConfigPage'));
 const PlantillasPage       = lazy(() => import('./pages/config/PlantillasPage'));
 const AgentesPage          = lazy(() => import('./pages/config/AgentesPage'));
+const AuditLogPage         = lazy(() => import('./pages/config/AuditLogPage'));
+const DivisasPage          = lazy(() => import('./pages/config/DivisasPage'));
 const FormasPagoPage       = lazy(() => import('./pages/config/FormasPagoPage'));
 const SeriesPage           = lazy(() => import('./pages/config/SeriesPage'));
 const CRMPage              = lazy(() => import('./pages/crm/CRMPage'));
@@ -138,6 +140,8 @@ export default function App() {
                   <Route path="/config/email" element={<EmailConfigPage />} />
                   <Route path="/config/plantillas" element={<PlantillasPage />} />
                   <Route path="/config/agentes" element={<AgentesPage />} />
+                  <Route path="/config/audit" element={<AuditLogPage />} />
+                  <Route path="/config/divisas" element={<DivisasPage />} />
                   <Route path="/config/formas-pago" element={<FormasPagoPage />} />
                   <Route path="/config/series" element={<SeriesPage />} />
                   <Route path="/integraciones" element={<IntegracionesPage />} />

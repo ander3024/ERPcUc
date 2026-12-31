@@ -69,6 +69,7 @@ model Usuario {
   notasGastoAprobadas NotaGasto[]  @relation("NotaGastoAprobador")
   almacenesResponsable Almacen[]  @relation("AlmacenResponsable")
   traspasosCreados TraspasoStock[] @relation("TraspasoCreador")
+  auditLogs        AuditLog[]     @relation("AuditLogUsuario")
 
   @@map("usuarios")
 }
@@ -2547,6 +2548,62 @@ enum EstadoNotaGasto {
   APROBADA
   RECHAZADA
   PAGADA
+}
+
+// ─── Multimoneda ─────────────────────────────────
+
+model Divisa {
+  id          String   @id @default(cuid())
+  codigo      String   @unique
+  nombre      String
+  simbolo     String
+  tasaCambio  Float    @default(1)
+  activa      Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+
+  @@map("divisas")
+}
+
+model HistorialTasaCambio {
+  id          String   @id @default(cuid())
+  divisaCode  String
+  tasa        Float
+  fecha       DateTime @default(now())
+
+  @@index([divisaCode, fecha])
+  @@map("historial_tasas_cambio")
+}
+
+// ─── Auditoría ───────────────────────────────────
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  usuarioId   String?
+  accion      AccionAudit
+  entidad     String
+  entidadId   String?
+  datos       Json?
+  datosAnteriores Json?
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  usuario     Usuario? @relation("AuditLogUsuario", fields: [usuarioId], references: [id])
+
+  @@index([entidad, entidadId])
+  @@index([usuarioId])
+  @@index([createdAt])
+  @@map("audit_log")
+}
+
+enum AccionAudit {
+  CREAR
+  MODIFICAR
+  ELIMINAR
+  LOGIN
+  LOGOUT
+  EXPORTAR
+  IMPRIMIR
 }
 
 // ─── Multi-almacén ───────────────────────────────

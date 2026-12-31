@@ -71,6 +71,8 @@ import cierresTPVRouter from './modules/tpv/cierres.router';
 import gastosRouter from './modules/gastos/gastos.router';
 import traspasosRouter from './modules/almacen/traspasos.router';
 import conciliacionRouter from './modules/banco/conciliacion.router';
+import auditRouter from './modules/audit/audit.router';
+import divisasRouter from './modules/divisas/divisas.router';
 import { checkVencimientos } from './services/alertas-vencimientos.service';
 
 const app = express();
@@ -147,6 +149,8 @@ app.use('/tesoreria', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABL
 app.use('/comisiones', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), comisionesRouter);
 app.use('/banco', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), bancoRouter);
 app.use('/banco', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), conciliacionRouter);
+app.use('/audit', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), auditRouter);
+app.use('/divisas', authMiddleware, divisasRouter);
 app.use('/automatizaciones', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), automatizacionesRouter);
 app.use('/proyectos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), proyectosRouter);
 app.use('/lotes', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), lotesRouter);

@@ -202,6 +202,8 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Automatizaciones', path: '/config/automatizaciones' },
       { label: 'NEXO Autopilot', path: '/config/autopilot' },
       { label: 'Seguridad 2FA', path: '/config/2fa' },
+      { label: 'Auditoría', path: '/config/audit' },
+      { label: 'Divisas', path: '/config/divisas' },
       { label: 'Mis empresas', path: '/config/empresas' },
       { label: 'Importar datos', path: '/importacion' },
       { label: 'Notificaciones', path: '/notificaciones' },
