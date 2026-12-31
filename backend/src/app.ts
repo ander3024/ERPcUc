@@ -69,6 +69,8 @@ import cron from 'node-cron';
 import { MagentoSyncService } from './services/magentoSyncService';
 import cierresTPVRouter from './modules/tpv/cierres.router';
 import gastosRouter from './modules/gastos/gastos.router';
+import traspasosRouter from './modules/almacen/traspasos.router';
+import conciliacionRouter from './modules/banco/conciliacion.router';
 import { checkVencimientos } from './services/alertas-vencimientos.service';
 
 const app = express();
@@ -113,6 +115,7 @@ app.post('/clientes/:id/portal-token', authMiddleware, requireRol('SUPERADMIN', 
 app.use('/articulos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN', 'COMERCIAL'), articulosRouter);
 app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), almacenRouter);
 app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), pickingRouter);
+app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), traspasosRouter);
 app.post('/ventas/presupuestos/:id/generar-firma', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), generarFirmaToken);
 app.use('/ventas/recurrentes', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), recurrentesRouter);
 app.use('/ventas/recordatorios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), recordatoriosRouter);
@@ -143,6 +146,7 @@ app.use('/ejercicios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTAB
 app.use('/tesoreria', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), tesoreriaRouter);
 app.use('/comisiones', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), comisionesRouter);
 app.use('/banco', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), bancoRouter);
+app.use('/banco', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), conciliacionRouter);
 app.use('/automatizaciones', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), automatizacionesRouter);
 app.use('/proyectos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), proyectosRouter);
 app.use('/lotes', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), lotesRouter);

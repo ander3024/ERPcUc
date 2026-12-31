@@ -23,6 +23,7 @@ const InventarioPage       = lazy(() => import('./pages/almacen/InventarioPage')
 const ReposicionPage       = lazy(() => import('./pages/almacen/ReposicionPage'));
 const LotesPage            = lazy(() => import('./pages/almacen/LotesPage'));
 const PickingPage          = lazy(() => import('./pages/almacen/PickingPage'));
+const TraspasosPage        = lazy(() => import('./pages/almacen/TraspasosPage'));
 const NuevoDocumentoVentaPage = lazy(() => import('./pages/ventas/NuevoDocumentoVentaPage'));
 const PresupuestosPage     = lazy(() => import('./pages/ventas/PresupuestosPage'));
 const PedidosVentaPage     = lazy(() => import('./pages/ventas/PedidosVentaPage'));
@@ -41,6 +42,7 @@ const PagosCompraPage      = lazy(() => import('./pages/compras/PagosCompraPage'
 const NuevoDocumentoCompraPage = lazy(() => import('./pages/compras/NuevoDocumentoCompraPage'));
 const InformesPage         = lazy(() => import('./pages/informes/InformesPage'));
 const ContabilidadPage     = lazy(() => import('./pages/contabilidad/ContabilidadPage'));
+const ConciliacionPage     = lazy(() => import('./pages/contabilidad/ConciliacionPage'));
 const TPVPage              = lazy(() => import('./pages/tpv/TPVPage'));
 const RRHHPage             = lazy(() => import('./pages/rrhh/RRHHPage'));
 const ConfigPage           = lazy(() => import('./pages/config/ConfigPage'));
@@ -105,6 +107,7 @@ export default function App() {
                   <Route path="/almacen/reposicion" element={<ReposicionPage />} />
                   <Route path="/almacen/lotes" element={<LotesPage />} />
                   <Route path="/almacen/picking" element={<PickingPage />} />
+                  <Route path="/almacen/traspasos" element={<TraspasosPage />} />
                   <Route path="/ventas" element={<Navigate to="/ventas/presupuestos" replace />} />
                   <Route path="/ventas/nuevo/:tipo" element={<NuevoDocumentoVentaPage />} />
                   <Route path="/ventas/presupuestos" element={<PresupuestosPage />} />
@@ -125,6 +128,7 @@ export default function App() {
                   <Route path="/compras/pagos" element={<PagosCompraPage />} />
                   <Route path="/informes" element={<InformesPage />} />
                   <Route path="/contabilidad" element={<ContabilidadPage />} />
+                  <Route path="/contabilidad/conciliacion" element={<ConciliacionPage />} />
                   <Route path="/tpv" element={<TPVPage />} />
                   <Route path="/crm" element={<CRMPage />} />
                   <Route path="/email" element={<EmailPage />} />

@@ -126,6 +126,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Reposicion', path: '/almacen/reposicion' },
       { label: 'Lotes/Series', path: '/almacen/lotes' },
       { label: 'Picking', path: '/almacen/picking' },
+      { label: 'Traspasos', path: '/almacen/traspasos' },
       { label: 'Familias', path: '/almacen?tab=familias' },
       { label: 'Movimientos', path: '/almacen?tab=movimientos' },
       { label: 'Fabricacion', path: '/fabricacion' },
@@ -161,6 +162,7 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['SUPERADMIN', 'ADMIN', 'CONTABLE'],
     children: [
       { label: 'Plan contable', path: '/contabilidad' },
+      { label: 'Conciliación', path: '/contabilidad/conciliacion' },
       { label: 'Cash Flow', path: '/tesoreria/cashflow' },
       { label: 'Remesas SEPA', path: '/tesoreria/remesas' },
       { label: 'Impagados', path: '/tesoreria/impagados' },

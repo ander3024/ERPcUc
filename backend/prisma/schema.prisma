@@ -67,6 +67,8 @@ model Usuario {
   pickingsAsignados OrdenPicking[] @relation("PickingAsignado")
   notasGasto        NotaGasto[]    @relation("NotaGastoEmpleado")
   notasGastoAprobadas NotaGasto[]  @relation("NotaGastoAprobador")
+  almacenesResponsable Almacen[]  @relation("AlmacenResponsable")
+  traspasosCreados TraspasoStock[] @relation("TraspasoCreador")
 
   @@map("usuarios")
 }
@@ -2545,4 +2547,64 @@ enum EstadoNotaGasto {
   APROBADA
   RECHAZADA
   PAGADA
+}
+
+// ─── Multi-almacén ───────────────────────────────
+
+model Almacen {
+  id            String   @id @default(cuid())
+  codigo        String   @unique
+  nombre        String
+  direccion     String?
+  responsableId String?
+  activo        Boolean  @default(true)
+  principal     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  responsable      Usuario?        @relation("AlmacenResponsable", fields: [responsableId], references: [id])
+  traspasosSalida  TraspasoStock[] @relation("TraspasoOrigen")
+  traspasosEntrada TraspasoStock[] @relation("TraspasoDestino")
+
+  @@map("almacenes")
+}
+
+model TraspasoStock {
+  id               String         @id @default(cuid())
+  numero           String         @unique
+  almacenOrigenId  String
+  almacenDestinoId String
+  fecha            DateTime       @default(now())
+  estado           EstadoTraspaso @default(PENDIENTE)
+  observaciones    String?
+  creadoPorId      String
+  createdAt        DateTime       @default(now())
+
+  almacenOrigen  Almacen  @relation("TraspasoOrigen", fields: [almacenOrigenId], references: [id])
+  almacenDestino Almacen  @relation("TraspasoDestino", fields: [almacenDestinoId], references: [id])
+  creadoPor      Usuario  @relation("TraspasoCreador", fields: [creadoPorId], references: [id])
+  lineas         LineaTraspaso[]
+
+  @@map("traspasos_stock")
+}
+
+model LineaTraspaso {
+  id               String @id @default(cuid())
+  traspasoId       String
+  articuloId       String
+  cantidad         Float
+  cantidadRecibida Float  @default(0)
+  observaciones    String?
+
+  traspaso TraspasoStock @relation(fields: [traspasoId], references: [id], onDelete: Cascade)
+
+  @@map("lineas_traspaso")
+}
+
+enum EstadoTraspaso {
+  PENDIENTE
+  EN_TRANSITO
+  RECIBIDO_PARCIAL
+  COMPLETADO
+  CANCELADO
 }
