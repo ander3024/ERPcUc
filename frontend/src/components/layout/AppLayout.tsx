@@ -155,6 +155,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Vencimientos', path: '/informes?tab=vencimientos' },
       { label: 'Cartera cobros', path: '/informes?tab=cartera' },
       { label: 'Constructor BI', path: '/informes/bi' },
+      { label: 'Analytics', path: '/informes/analytics' },
     ],
   },
   {

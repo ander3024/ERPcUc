@@ -73,6 +73,7 @@ const CapturaGastoPage     = lazy(() => import('./pages/CapturaGastoPage'));
 const GastosPage           = lazy(() => import('./pages/gastos/GastosPage'));
 const ImportacionPage      = lazy(() => import('./pages/ImportacionPage'));
 const BIPage               = lazy(() => import('./pages/BIPage'));
+const AnalyticsPage        = lazy(() => import('./pages/AnalyticsPage'));
 const EmpresasPage         = lazy(() => import('./pages/config/EmpresasPage'));
 const CalendarioPage       = lazy(() => import('./pages/CalendarioPage'));
 const DocumentosPage       = lazy(() => import('./pages/DocumentosPage'));
@@ -162,6 +163,7 @@ export default function App() {
                   <Route path="/gastos/captura" element={<CapturaGastoPage />} />
                   <Route path="/importacion" element={<ImportacionPage />} />
                   <Route path="/informes/bi" element={<BIPage />} />
+                  <Route path="/informes/analytics" element={<AnalyticsPage />} />
                   <Route path="/calendario" element={<CalendarioPage />} />
                   <Route path="/documentos" element={<DocumentosPage />} />
                   <Route path="/crm/recordatorios" element={<RecordatoriosPage />} />
