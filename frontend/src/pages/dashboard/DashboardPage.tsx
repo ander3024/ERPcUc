@@ -21,14 +21,14 @@ import clsx from 'clsx';
 // ── Config key ─────────────────────────────────────────────────────────
 const DASH_CONFIG_KEY = 'erp-dashboard-config';
 
-type WidgetId = 'kpis' | 'chart' | 'topClientes' | 'ultimasFacturas' | 'facturasVencidas' | 'stockBajo' | 'entregas' | 'vencimientosProximos' | 'topArticulos' | 'accesosRapidos' | 'cashFlow30d' | 'magento';
+type WidgetId = 'kpis' | 'chart' | 'topClientes' | 'ultimasFacturas' | 'facturasVencidas' | 'stockBajo' | 'entregas' | 'vencimientosProximos' | 'topArticulos' | 'accesosRapidos' | 'cashFlow30d' | 'magento' | 'rentabilidad';
 
 interface DashConfig {
   order: WidgetId[];
   hidden: WidgetId[];
 }
 
-const DEFAULT_ORDER: WidgetId[] = ['kpis', 'accesosRapidos', 'chart', 'topClientes', 'ultimasFacturas', 'facturasVencidas', 'vencimientosProximos', 'topArticulos', 'stockBajo', 'entregas', 'cashFlow30d', 'magento'];
+const DEFAULT_ORDER: WidgetId[] = ['kpis', 'accesosRapidos', 'chart', 'topClientes', 'rentabilidad', 'ultimasFacturas', 'facturasVencidas', 'vencimientosProximos', 'topArticulos', 'stockBajo', 'entregas', 'cashFlow30d', 'magento'];
 
 const WIDGET_LABELS: Record<WidgetId, string> = {
   kpis: 'KPIs principales',
@@ -43,6 +43,7 @@ const WIDGET_LABELS: Record<WidgetId, string> = {
   accesosRapidos: 'Accesos rápidos',
   cashFlow30d: 'Cash Flow 30d',
   magento: 'Magento',
+  rentabilidad: 'Rentabilidad',
 };
 
 function loadConfig(): DashConfig {
@@ -283,6 +284,19 @@ export default function DashboardPage() {
     queryKey: ['dashboard', 'magento-stats'],
     queryFn: () => api.get('/magento/stats').then(r => r.data).catch(() => null),
     staleTime: 120000,
+  });
+
+  const { data: rentabilidadData } = useQuery({
+    queryKey: ['dashboard', 'rentabilidad'],
+    queryFn: () => api.get('/dashboard/rentabilidad').then(r => r.data),
+  });
+  const { data: rentClientes } = useQuery({
+    queryKey: ['dashboard', 'rentabilidad-clientes'],
+    queryFn: () => api.get('/dashboard/rentabilidad-clientes').then(r => r.data),
+  });
+  const { data: rentArticulos } = useQuery({
+    queryKey: ['dashboard', 'rentabilidad-articulos'],
+    queryFn: () => api.get('/dashboard/rentabilidad-articulos').then(r => r.data),
   });
 
   const totalAlertas = (alertas?.stockBajo?.length || 0) +
@@ -639,6 +653,96 @@ export default function DashboardPage() {
         </SectionCard>
       );
     },
+    rentabilidad: () => {
+      const r = rentabilidadData;
+      const margenColor = !r ? 'text-slate-400' : r.margenPorcentaje > 30 ? 'text-emerald-400' : r.margenPorcentaje > 15 ? 'text-yellow-400' : 'text-red-400';
+      const margenBg = !r ? 'bg-slate-500/10' : r.margenPorcentaje > 30 ? 'bg-emerald-500/10' : r.margenPorcentaje > 15 ? 'bg-yellow-500/10' : 'bg-red-500/10';
+      const maxBar = r?.margenPorMes?.reduce((m: number, d: any) => Math.max(m, d.ventas, d.coste), 0) || 1;
+      return (
+        <SectionCard title="Rentabilidad" badge={r ? <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${margenBg} ${margenColor}`}>Margen {r.margenPorcentaje}%</span> : null}>
+          <div className="space-y-5">
+            {/* KPI row */}
+            <div className="grid grid-cols-4 gap-3">
+              <div className="bg-slate-800 rounded-lg p-3 text-center">
+                <p className="text-[10px] text-slate-500 uppercase font-medium">Ventas</p>
+                <p className="text-sm font-bold text-white mt-1">{formatCurrency(r?.ventasTotales || 0)}</p>
+              </div>
+              <div className="bg-slate-800 rounded-lg p-3 text-center">
+                <p className="text-[10px] text-slate-500 uppercase font-medium">Coste</p>
+                <p className="text-sm font-bold text-red-400 mt-1">{formatCurrency(r?.costeTotales || 0)}</p>
+              </div>
+              <div className="bg-slate-800 rounded-lg p-3 text-center">
+                <p className="text-[10px] text-slate-500 uppercase font-medium">Margen</p>
+                <p className={`text-sm font-bold mt-1 ${margenColor}`}>{formatCurrency(r?.margenBruto || 0)}</p>
+              </div>
+              <div className={`rounded-lg p-3 text-center ${margenBg}`}>
+                <p className="text-[10px] text-slate-500 uppercase font-medium">Margen %</p>
+                <p className={`text-lg font-extrabold mt-0.5 ${margenColor}`}>{r?.margenPorcentaje || 0}%</p>
+              </div>
+            </div>
+
+            {/* Monthly bar chart (CSS) */}
+            <div>
+              <p className="text-xs text-slate-500 font-medium mb-2">Ventas vs Coste mensual</p>
+              <div className="flex items-end gap-1" style={{ height: 100 }}>
+                {(r?.margenPorMes || []).map((d: any) => (
+                  <div key={d.mes} className="flex-1 flex flex-col items-center gap-0.5">
+                    <div className="w-full flex gap-px justify-center" style={{ height: 80 }}>
+                      <div className="w-1/2 bg-blue-500/70 rounded-t" style={{ height: `${maxBar > 0 ? (d.ventas / maxBar) * 100 : 0}%`, marginTop: 'auto' }} />
+                      <div className="w-1/2 bg-red-500/50 rounded-t" style={{ height: `${maxBar > 0 ? (d.coste / maxBar) * 100 : 0}%`, marginTop: 'auto' }} />
+                    </div>
+                    <span className="text-[9px] text-slate-600">{d.mes}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-center gap-4 mt-1.5">
+                <div className="flex items-center gap-1 text-[10px] text-slate-500"><div className="w-2 h-2 rounded-sm bg-blue-500/70" /> Ventas</div>
+                <div className="flex items-center gap-1 text-[10px] text-slate-500"><div className="w-2 h-2 rounded-sm bg-red-500/50" /> Coste</div>
+              </div>
+            </div>
+
+            {/* Top clientes by margin */}
+            {rentClientes?.clientes?.length > 0 && (
+              <div>
+                <p className="text-xs text-slate-500 font-medium mb-2">Top clientes por margen</p>
+                <div className="space-y-0 divide-y divide-slate-800">
+                  {rentClientes.clientes.slice(0, 5).map((c: any) => (
+                    <div key={c.id} className="flex items-center justify-between py-1.5 text-xs">
+                      <span className="text-slate-300 truncate flex-1">{c.nombre}</span>
+                      <span className="text-slate-500 mx-2">{c.numFacturas}f</span>
+                      <span className="text-emerald-400 font-medium w-16 text-right">{formatCurrency(c.margen)}</span>
+                      <span className={clsx('w-12 text-right font-bold', c.margenPct > 30 ? 'text-emerald-400' : c.margenPct > 15 ? 'text-yellow-400' : 'text-red-400')}>
+                        {c.margenPct}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Top articulos by margin */}
+            {rentArticulos?.articulos?.length > 0 && (
+              <div>
+                <p className="text-xs text-slate-500 font-medium mb-2">Top artículos más rentables</p>
+                <div className="space-y-0 divide-y divide-slate-800">
+                  {rentArticulos.articulos.slice(0, 5).map((a: any) => (
+                    <div key={a.id} className="flex items-center justify-between py-1.5 text-xs">
+                      <span className="text-slate-400 w-14 shrink-0">{a.referencia}</span>
+                      <span className="text-slate-300 truncate flex-1 mx-1">{a.nombre}</span>
+                      <span className="text-slate-500 w-10 text-right">{a.unidadesVendidas}u</span>
+                      <span className="text-emerald-400 font-medium w-16 text-right">{formatCurrency(a.margen)}</span>
+                      <span className={clsx('w-12 text-right font-bold', a.margenPct > 30 ? 'text-emerald-400' : a.margenPct > 15 ? 'text-yellow-400' : 'text-red-400')}>
+                        {a.margenPct}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </SectionCard>
+      );
+    },
     magento: () => {
       if (!magentoStats || magentoStats.conexiones === 0) return null;
       const syncAgo = magentoStats.ultimaSync
@@ -679,7 +783,7 @@ export default function DashboardPage() {
     let i = 0;
     while (i < visibleOrder.length) {
       const id = visibleOrder[i];
-      if (id === 'kpis' || id === 'entregas' || id === 'accesosRapidos' || id === 'cashFlow30d') {
+      if (id === 'kpis' || id === 'entregas' || id === 'accesosRapidos' || id === 'cashFlow30d' || id === 'rentabilidad') {
         layoutGroups.push({ ids: [id] });
         i++;
       } else if (id === 'chart') {

@@ -367,4 +367,150 @@ router.get('/evolucion', async (req: any, res: any) => {
   }
 });
 
+// ── Rentabilidad: KPIs de margen ──────────────────────────────────────
+router.get('/rentabilidad', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year) || new Date().getFullYear();
+    const desde = req.query.desde ? new Date(req.query.desde) : new Date(year, 0, 1);
+    const hasta = req.query.hasta ? new Date(req.query.hasta + 'T23:59:59') : new Date(year + 1, 0, 1);
+
+    const facturas = await prisma.factura.findMany({
+      where: { fecha: { gte: desde, lt: hasta }, estado: { not: 'ANULADA' } },
+      include: {
+        lineas: { include: { articulo: { select: { precioCoste: true } } } },
+      },
+    });
+
+    let ventasTotales = 0;
+    let costeTotales = 0;
+    const porMes: Record<number, { ventas: number; coste: number }> = {};
+
+    for (const f of facturas) {
+      const mes = f.fecha.getMonth();
+      if (!porMes[mes]) porMes[mes] = { ventas: 0, coste: 0 };
+
+      ventasTotales += Number(f.baseImponible || 0);
+      porMes[mes].ventas += Number(f.baseImponible || 0);
+
+      for (const l of f.lineas) {
+        const costeUnit = l.articulo?.precioCoste || 0;
+        const costeLinea = costeUnit * Number(l.cantidad);
+        costeTotales += costeLinea;
+        porMes[mes].coste += costeLinea;
+      }
+    }
+
+    const margenBruto = ventasTotales - costeTotales;
+    const margenPorcentaje = ventasTotales > 0 ? (margenBruto / ventasTotales) * 100 : 0;
+
+    const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const margenPorMes = meses.map((nombre, i) => ({
+      mes: nombre,
+      ventas: Math.round((porMes[i]?.ventas || 0) * 100) / 100,
+      coste: Math.round((porMes[i]?.coste || 0) * 100) / 100,
+      margen: Math.round(((porMes[i]?.ventas || 0) - (porMes[i]?.coste || 0)) * 100) / 100,
+    }));
+
+    res.json({
+      ventasTotales: Math.round(ventasTotales * 100) / 100,
+      costeTotales: Math.round(costeTotales * 100) / 100,
+      margenBruto: Math.round(margenBruto * 100) / 100,
+      margenPorcentaje: Math.round(margenPorcentaje * 10) / 10,
+      margenPorMes,
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Error obteniendo rentabilidad' });
+  }
+});
+
+// ── Rentabilidad por cliente ──────────────────────────────────────────
+router.get('/rentabilidad-clientes', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year) || new Date().getFullYear();
+    const inicio = new Date(year, 0, 1);
+    const fin = new Date(year + 1, 0, 1);
+
+    const facturas = await prisma.factura.findMany({
+      where: { fecha: { gte: inicio, lt: fin }, estado: { not: 'ANULADA' } },
+      include: {
+        cliente: { select: { id: true, nombre: true } },
+        lineas: { include: { articulo: { select: { precioCoste: true } } } },
+      },
+    });
+
+    const map: Record<string, { id: string; nombre: string; ventas: number; coste: number; numFacturas: number }> = {};
+
+    for (const f of facturas) {
+      const cid = f.clienteId;
+      if (!map[cid]) map[cid] = { id: cid, nombre: f.cliente?.nombre || 'Desconocido', ventas: 0, coste: 0, numFacturas: 0 };
+      map[cid].ventas += Number(f.baseImponible || 0);
+      map[cid].numFacturas++;
+      for (const l of f.lineas) {
+        map[cid].coste += (l.articulo?.precioCoste || 0) * Number(l.cantidad);
+      }
+    }
+
+    const clientes = Object.values(map)
+      .map(c => ({
+        ...c,
+        ventas: Math.round(c.ventas * 100) / 100,
+        coste: Math.round(c.coste * 100) / 100,
+        margen: Math.round((c.ventas - c.coste) * 100) / 100,
+        margenPct: c.ventas > 0 ? Math.round(((c.ventas - c.coste) / c.ventas) * 1000) / 10 : 0,
+      }))
+      .sort((a, b) => b.margen - a.margen)
+      .slice(0, 10);
+
+    res.json({ clientes });
+  } catch (error) {
+    res.status(500).json({ error: 'Error obteniendo rentabilidad por cliente' });
+  }
+});
+
+// ── Rentabilidad por artículo ─────────────────────────────────────────
+router.get('/rentabilidad-articulos', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year) || new Date().getFullYear();
+    const inicio = new Date(year, 0, 1);
+    const fin = new Date(year + 1, 0, 1);
+
+    const lineas = await prisma.lineaFactura.findMany({
+      where: {
+        articuloId: { not: null },
+        factura: { fecha: { gte: inicio, lt: fin }, estado: { not: 'ANULADA' } },
+      },
+      include: {
+        articulo: { select: { id: true, referencia: true, nombre: true, precioCoste: true } },
+      },
+    });
+
+    const map: Record<string, { id: string; referencia: string; nombre: string; unidadesVendidas: number; ingresos: number; coste: number }> = {};
+
+    for (const l of lineas) {
+      if (!l.articulo) continue;
+      const aid = l.articulo.id;
+      if (!map[aid]) map[aid] = { id: aid, referencia: l.articulo.referencia, nombre: l.articulo.nombre, unidadesVendidas: 0, ingresos: 0, coste: 0 };
+      map[aid].unidadesVendidas += Number(l.cantidad);
+      map[aid].ingresos += Number(l.baseLinea || 0);
+      map[aid].coste += (l.articulo.precioCoste || 0) * Number(l.cantidad);
+    }
+
+    const articulos = Object.values(map)
+      .map(a => ({
+        ...a,
+        unidadesVendidas: Math.round(a.unidadesVendidas * 100) / 100,
+        ingresos: Math.round(a.ingresos * 100) / 100,
+        coste: Math.round(a.coste * 100) / 100,
+        margen: Math.round((a.ingresos - a.coste) * 100) / 100,
+        margenPct: a.ingresos > 0 ? Math.round(((a.ingresos - a.coste) / a.ingresos) * 1000) / 10 : 0,
+      }))
+      .sort((a, b) => b.margen - a.margen)
+      .slice(0, 20);
+
+    res.json({ articulos });
+  } catch (error) {
+    res.status(500).json({ error: 'Error obteniendo rentabilidad por artículo' });
+  }
+});
+
 export default router;

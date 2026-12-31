@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import nodemailer from 'nodemailer';
+import { generarFacturaPDF } from '../facturas/pdf.generator';
 
 const prisma = new PrismaClient();
 
@@ -328,14 +329,26 @@ export const enviarFactura = async (req: Request, res: Response) => {
       ? `<div style="font-family:Arial,sans-serif;max-width:700px;margin:0 auto"><div style="padding:20px 0;white-space:pre-line;color:#333;font-size:14px;line-height:1.6">${customBody.replace(/\n/g, '<br>')}</div><hr style="border:none;border-top:1px solid #e5e7eb;margin:20px 0">${html}</div>`
       : html;
 
+    let pdfBuffer: Buffer | null = null;
+    try {
+      pdfBuffer = await generarFacturaPDF(facturaId);
+    } catch (err: any) {
+      console.error('PDF generation failed for email attachment:', err.message);
+    }
+
     await transporter.sendMail({
       from: `"${cfg.fromName || empresa?.nombre || 'ERP'}" <${cfg.fromEmail || cfg.user}>`,
       to: emailTo,
       subject: emailSubject,
       html: emailHtml,
+      attachments: pdfBuffer ? [{
+        filename: `Factura_${factura.numeroCompleto.replace(/\//g, '-')}.pdf`,
+        content: pdfBuffer,
+        contentType: 'application/pdf',
+      }] : [],
     });
 
-    res.json({ ok: true, message: `Factura enviada a ${emailTo}` });
+    res.json({ ok: true, message: `Factura enviada a ${emailTo} con PDF adjunto` });
   } catch (e: any) {
     res.status(500).json({ error: 'Error enviando factura: ' + e.message });
   }
