@@ -64,6 +64,7 @@ model Usuario {
   empresas        EmpresaUsuario[]
   remesasCreadas  RemesaSEPA[]    @relation("RemesaCreador")
   cierresCaja     CierreCaja[]    @relation("CierreCajaCerrador")
+  pickingsAsignados OrdenPicking[] @relation("PickingAsignado")
 
   @@map("usuarios")
 }
@@ -369,6 +370,7 @@ model Articulo {
   lineasFacturaC   LineaFacturaCompra[]
   lineasTPV        LineaTicketTPV[]
   lotes            LoteArticulo[]
+  lineasPicking    LineaPicking[]
   tarifa           TarifaArticulo[]
   tarifaLineas     TarifaLinea[]
   lineasRecurrente LineaRecurrente[]
@@ -467,6 +469,52 @@ model InventarioRegularizacion {
   usuario          Usuario  @relation(fields: [usuarioId], references: [id])
 
   @@map("inventario_regularizaciones")
+}
+
+model OrdenPicking {
+  id              String          @id @default(cuid())
+  numero          String          @unique
+  pedidoVentaId   String?
+  albaranId       String?
+  estado          EstadoPicking   @default(PENDIENTE)
+  asignadoAId     String?
+  prioridad       Int             @default(0)
+  observaciones   String?
+  fechaInicio     DateTime?
+  fechaFin        DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  asignadoA       Usuario?        @relation("PickingAsignado", fields: [asignadoAId], references: [id])
+  lineas          LineaPicking[]
+
+  @@map("ordenes_picking")
+}
+
+model LineaPicking {
+  id              String    @id @default(cuid())
+  ordenPickingId  String
+  articuloId      String
+  descripcion     String
+  cantidadPedida  Float
+  cantidadRecogida Float   @default(0)
+  ubicacion       String?
+  recogido        Boolean  @default(false)
+  observaciones   String?
+  createdAt       DateTime @default(now())
+
+  ordenPicking    OrdenPicking @relation(fields: [ordenPickingId], references: [id], onDelete: Cascade)
+  articulo        Articulo     @relation(fields: [articuloId], references: [id])
+
+  @@map("lineas_picking")
+}
+
+enum EstadoPicking {
+  PENDIENTE
+  EN_PROCESO
+  COMPLETADO
+  PARCIAL
+  CANCELADO
 }
 
 model TarifaArticulo {

@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { generateModelo303 } from './modelo303.service';
+import nodemailer from 'nodemailer';
+// @ts-ignore
+import { redis } from '../../config/redis';
 const router = Router();
 const prisma = new PrismaClient();
 
@@ -796,6 +799,187 @@ router.get('/modelo-303', async (req: any, res: any) => {
     const compensar = parseFloat(req.query.compensar as string) || 0;
     const data = await generateModelo303(year, trimestre, compensar);
     res.json(data);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
+// GET /informes/impagados — Panel de impagados completo
+// ============================================
+router.get('/impagados', async (req: any, res: any) => {
+  try {
+    const hoy = new Date();
+
+    const facturas = await prisma.factura.findMany({
+      where: { estado: { in: ['EMITIDA', 'PARCIALMENTE_COBRADA', 'VENCIDA'] } },
+      include: {
+        cliente: { select: { id: true, nombre: true, cifNif: true, email: true, telefono: true, movil: true } },
+        vencimientos: { orderBy: { fechaVencimiento: 'asc' } },
+      },
+      orderBy: { fecha: 'asc' },
+    });
+
+    const aging: Record<string, { total: number; count: number }> = {
+      '0-30': { total: 0, count: 0 }, '31-60': { total: 0, count: 0 },
+      '61-90': { total: 0, count: 0 }, '90+': { total: 0, count: 0 },
+    };
+
+    const clientesMap: Record<string, {
+      id: string; nombre: string; cifNif: string; email: string; telefono: string;
+      totalPendiente: number; facturasPendientes: number; diasMaxVencido: number;
+      riesgoVivo: number; ultimoPago: string | null;
+      facturas: Array<{
+        id: string; numero: string; fecha: string; total: number; pendiente: number;
+        diasVencido: number;
+        vencimientos: Array<{ id: string; fechaVencimiento: string; importe: number; importePagado: number; estado: string; diasVencido: number }>;
+      }>;
+    }> = {};
+
+    for (const f of facturas) {
+      const pendiente = Math.round(((f.total || 0) - (f.totalPagado || 0)) * 100) / 100;
+      if (pendiente <= 0) continue;
+
+      const fechaRef = f.fechaVencimiento || f.fecha;
+      const diasVencido = Math.max(0, Math.floor((hoy.getTime() - new Date(fechaRef).getTime()) / 86400000));
+
+      if (diasVencido <= 30) { aging['0-30'].total += pendiente; aging['0-30'].count++; }
+      else if (diasVencido <= 60) { aging['31-60'].total += pendiente; aging['31-60'].count++; }
+      else if (diasVencido <= 90) { aging['61-90'].total += pendiente; aging['61-90'].count++; }
+      else { aging['90+'].total += pendiente; aging['90+'].count++; }
+
+      const cId = f.clienteId;
+      if (!clientesMap[cId]) {
+        const c = f.cliente as any;
+        clientesMap[cId] = {
+          id: cId, nombre: c?.nombre || '', cifNif: c?.cifNif || '',
+          email: c?.email || '', telefono: c?.telefono || c?.movil || '',
+          totalPendiente: 0, facturasPendientes: 0, diasMaxVencido: 0,
+          riesgoVivo: 0, ultimoPago: null, facturas: [],
+        };
+      }
+      const cli = clientesMap[cId];
+      cli.totalPendiente += pendiente;
+      cli.facturasPendientes++;
+      cli.riesgoVivo += pendiente;
+      if (diasVencido > cli.diasMaxVencido) cli.diasMaxVencido = diasVencido;
+
+      const vtos = f.vencimientos.map(v => {
+        const vDias = Math.max(0, Math.floor((hoy.getTime() - new Date(v.fechaVencimiento).getTime()) / 86400000));
+        return {
+          id: v.id, fechaVencimiento: v.fechaVencimiento.toISOString().slice(0, 10),
+          importe: v.importe, importePagado: v.importePagado, estado: v.estado, diasVencido: vDias,
+        };
+      });
+
+      cli.facturas.push({
+        id: f.id, numero: f.numeroCompleto, fecha: f.fecha.toISOString().slice(0, 10),
+        total: f.total, pendiente, diasVencido, vencimientos: vtos,
+      });
+    }
+
+    // DSO: average days to collect for paid invoices in last 12 months
+    const hace12m = new Date(hoy.getFullYear() - 1, hoy.getMonth(), hoy.getDate());
+    const cobrosRecientes = await prisma.cobro.findMany({
+      where: { estado: 'PAGADO', fecha: { gte: hace12m } },
+      include: { factura: { select: { fecha: true } } },
+    });
+    let sumDias = 0, countDias = 0;
+    for (const c of cobrosRecientes) {
+      if (c.factura?.fecha) {
+        const d = Math.floor((new Date(c.fecha).getTime() - new Date(c.factura.fecha).getTime()) / 86400000);
+        if (d >= 0) { sumDias += d; countDias++; }
+      }
+    }
+    const mediaDiasCobro = countDias > 0 ? Math.round(sumDias / countDias) : 0;
+
+    // Last payment per client
+    for (const cId of Object.keys(clientesMap)) {
+      const ultimoCobro = await prisma.cobro.findFirst({
+        where: { clienteId: cId, estado: 'PAGADO' },
+        orderBy: { fecha: 'desc' },
+        select: { fecha: true },
+      });
+      if (ultimoCobro) clientesMap[cId].ultimoPago = ultimoCobro.fecha.toISOString().slice(0, 10);
+    }
+
+    const clientes = Object.values(clientesMap).sort((a, b) => b.totalPendiente - a.totalPendiente);
+    const totalPendiente = clientes.reduce((s, c) => s + c.totalPendiente, 0);
+
+    // Round aging totals
+    for (const k of Object.keys(aging)) {
+      aging[k].total = Math.round(aging[k].total * 100) / 100;
+    }
+
+    res.json({
+      resumen: {
+        totalPendiente: Math.round(totalPendiente * 100) / 100,
+        totalClientes: clientes.length,
+        aging,
+        mediaDiasCobro,
+      },
+      clientes,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /informes/impagados/:facturaId/recordatorio — Send payment reminder email
+router.post('/impagados/:facturaId/recordatorio', async (req: any, res: any) => {
+  try {
+    const factura = await prisma.factura.findUnique({
+      where: { id: req.params.facturaId },
+      include: { cliente: true },
+    });
+    if (!factura) return res.status(404).json({ error: 'Factura no encontrada' });
+
+    const smtpRaw = await redis.get('erp:smtp:config');
+    if (!smtpRaw) return res.status(400).json({ error: 'SMTP no configurado' });
+    const cfg = JSON.parse(smtpRaw);
+    if (!cfg.host || !cfg.user) return res.status(400).json({ error: 'Config SMTP incompleta' });
+
+    const emailTo = factura.cliente?.email;
+    if (!emailTo) return res.status(400).json({ error: 'Cliente sin email' });
+
+    const empresa = await prisma.configEmpresa.findFirst();
+    const pendiente = ((factura.total || 0) - (factura.totalPagado || 0)).toFixed(2);
+    const fechaVto = factura.fechaVencimiento
+      ? new Date(factura.fechaVencimiento).toLocaleDateString('es-ES')
+      : new Date(factura.fecha).toLocaleDateString('es-ES');
+
+    const transporter = nodemailer.createTransport({
+      host: cfg.host, port: cfg.port || 587, secure: cfg.secure || false,
+      auth: { user: cfg.user, pass: cfg.password },
+    });
+
+    await transporter.sendMail({
+      from: `"${cfg.fromName || empresa?.nombre || 'ERP'}" <${cfg.fromEmail || cfg.user}>`,
+      to: emailTo,
+      subject: `Recordatorio de pago - Factura ${factura.numeroCompleto}`,
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto">
+          <h2 style="color:#1e3a5f">Recordatorio de pago</h2>
+          <p>Estimado/a <strong>${factura.cliente?.nombre || 'cliente'}</strong>,</p>
+          <p>Le recordamos que tiene pendiente de pago la siguiente factura:</p>
+          <table style="width:100%;border-collapse:collapse;margin:20px 0">
+            <tr style="background:#f1f5f9"><td style="padding:10px;font-weight:bold">Factura</td><td style="padding:10px">${factura.numeroCompleto}</td></tr>
+            <tr><td style="padding:10px;font-weight:bold">Fecha</td><td style="padding:10px">${new Date(factura.fecha).toLocaleDateString('es-ES')}</td></tr>
+            <tr style="background:#f1f5f9"><td style="padding:10px;font-weight:bold">Vencimiento</td><td style="padding:10px">${fechaVto}</td></tr>
+            <tr><td style="padding:10px;font-weight:bold">Importe pendiente</td><td style="padding:10px;font-size:18px;font-weight:bold;color:#dc2626">${pendiente} €</td></tr>
+          </table>
+          <p>Le rogamos proceda al pago a la mayor brevedad posible.</p>
+          <p>Atentamente,<br><strong>${empresa?.nombre || ''}</strong></p>
+        </div>`,
+    });
+
+    await prisma.notificacion.create({
+      data: {
+        usuarioId: req.user?.id || factura.creadorId,
+        tipo: 'recordatorio_cobro',
+        titulo: `Recordatorio enviado: ${factura.numeroCompleto}`,
+        mensaje: `Email de recordatorio enviado a ${emailTo} por ${pendiente} €`,
+        enlace: `/ventas/facturas?id=${factura.id}`,
+      },
+    });
+
+    res.json({ ok: true, message: `Recordatorio enviado a ${emailTo}` });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

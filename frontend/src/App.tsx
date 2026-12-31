@@ -22,6 +22,7 @@ const TarifasPage          = lazy(() => import('./pages/almacen/TarifasPage'));
 const InventarioPage       = lazy(() => import('./pages/almacen/InventarioPage'));
 const ReposicionPage       = lazy(() => import('./pages/almacen/ReposicionPage'));
 const LotesPage            = lazy(() => import('./pages/almacen/LotesPage'));
+const PickingPage          = lazy(() => import('./pages/almacen/PickingPage'));
 const NuevoDocumentoVentaPage = lazy(() => import('./pages/ventas/NuevoDocumentoVentaPage'));
 const PresupuestosPage     = lazy(() => import('./pages/ventas/PresupuestosPage'));
 const PedidosVentaPage     = lazy(() => import('./pages/ventas/PedidosVentaPage'));
@@ -56,6 +57,7 @@ const MagentoPage          = lazy(() => import('./pages/integraciones/MagentoPag
 const EcommercePage        = lazy(() => import('./pages/EcommercePage'));
 const CashFlowPage         = lazy(() => import('./pages/tesoreria/CashFlowPage'));
 const RemesasSEPAPage      = lazy(() => import('./pages/tesoreria/RemesasSEPAPage'));
+const ImpagadosPage        = lazy(() => import('./pages/tesoreria/ImpagadosPage'));
 const ComisionesPage       = lazy(() => import('./pages/config/ComisionesPage'));
 const AutomatizacionesPage = lazy(() => import('./pages/config/AutomatizacionesPage'));
 const AutopilotPage        = lazy(() => import('./pages/config/AutopilotPage'));
@@ -101,6 +103,7 @@ export default function App() {
                   <Route path="/almacen/inventario" element={<InventarioPage />} />
                   <Route path="/almacen/reposicion" element={<ReposicionPage />} />
                   <Route path="/almacen/lotes" element={<LotesPage />} />
+                  <Route path="/almacen/picking" element={<PickingPage />} />
                   <Route path="/ventas" element={<Navigate to="/ventas/presupuestos" replace />} />
                   <Route path="/ventas/nuevo/:tipo" element={<NuevoDocumentoVentaPage />} />
                   <Route path="/ventas/presupuestos" element={<PresupuestosPage />} />
@@ -137,6 +140,7 @@ export default function App() {
                   <Route path="/integraciones/ecommerce" element={<EcommercePage />} />
                   <Route path="/tesoreria/cashflow" element={<CashFlowPage />} />
                   <Route path="/tesoreria/remesas" element={<RemesasSEPAPage />} />
+                  <Route path="/tesoreria/impagados" element={<ImpagadosPage />} />
                   <Route path="/config/comisiones" element={<ComisionesPage />} />
                   <Route path="/config/automatizaciones" element={<AutomatizacionesPage />} />
                   <Route path="/config/autopilot" element={<AutopilotPage />} />
