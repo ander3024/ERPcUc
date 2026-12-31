@@ -401,78 +401,7 @@ router.get('/export-csv', async (_req: AuthRequest, res: Response) => {
   }
 });
 
-// ============================================
-// LOTES / TRAZABILIDAD
-// ============================================
-
-// GET /almacen/lotes
-router.get('/lotes', async (req: AuthRequest, res: Response) => {
-  try {
-    const { search, estado, articuloId, page = '1', limit = '30' } = req.query;
-    const skip = (parseInt(page as string) - 1) * parseInt(limit as string);
-    const where: any = {};
-    if (estado) where.estado = estado;
-    if (articuloId) where.articuloId = articuloId;
-    if (search) {
-      where.OR = [
-        { lote: { contains: search as string, mode: 'insensitive' } },
-        { numeroSerie: { contains: search as string, mode: 'insensitive' } },
-        { articulo: { nombre: { contains: search as string, mode: 'insensitive' } } },
-        { articulo: { referencia: { contains: search as string, mode: 'insensitive' } } },
-      ];
-    }
-
-    const [lotes, total] = await Promise.all([
-      prisma.loteArticulo.findMany({
-        where, skip, take: parseInt(limit as string),
-        orderBy: { createdAt: 'desc' },
-        include: { articulo: { select: { referencia: true, nombre: true, tipoTrazabilidad: true } } },
-      }),
-      prisma.loteArticulo.count({ where }),
-    ]);
-
-    res.json({ data: lotes, total, totalPages: Math.ceil(total / parseInt(limit as string)) });
-  } catch (error) {
-    res.status(500).json({ error: 'Error obteniendo lotes' });
-  }
-});
-
-// POST /almacen/lotes
-router.post('/lotes', async (req: AuthRequest, res: Response) => {
-  try {
-    const { articuloId, lote: loteNum, numeroSerie, fechaCaducidad, cantidad, ubicacion } = req.body;
-    if (!articuloId || !loteNum) return res.status(400).json({ error: 'Artículo y lote son obligatorios' });
-
-    const nuevoLote = await prisma.loteArticulo.create({
-      data: {
-        articuloId, lote: loteNum,
-        numeroSerie: numeroSerie || null,
-        fechaCaducidad: fechaCaducidad ? new Date(fechaCaducidad) : null,
-        cantidad: cantidad || 0,
-        ubicacion: ubicacion || null,
-      },
-      include: { articulo: { select: { referencia: true, nombre: true } } },
-    });
-    res.status(201).json(nuevoLote);
-  } catch (error) {
-    res.status(500).json({ error: 'Error creando lote' });
-  }
-});
-
-// DELETE /almacen/lotes/:id
-router.delete('/lotes/:id', async (req: AuthRequest, res: Response) => {
-  try {
-    const tieneMovimientos = await prisma.movimientoStock.count({ where: { loteId: req.params.id } });
-    if (tieneMovimientos > 0) {
-      await prisma.loteArticulo.update({ where: { id: req.params.id }, data: { estado: 'AGOTADO', cantidad: 0 } });
-      return res.json({ ok: true, message: 'Lote marcado como agotado (tiene movimientos)' });
-    }
-    await prisma.loteArticulo.delete({ where: { id: req.params.id } });
-    res.json({ ok: true });
-  } catch (error) {
-    res.status(500).json({ error: 'Error eliminando lote' });
-  }
-});
+// LOTES: see dedicated lotes.router.ts
 
 // ============================================
 // REPOSICIÓN
@@ -561,31 +490,6 @@ router.delete('/unidades/:id', async (req: AuthRequest, res: Response) => {
     res.json({ ok: true });
   } catch (error) {
     res.status(500).json({ error: 'Error eliminando unidad' });
-  }
-});
-
-// GET /almacen/valoracion - Inventory valuation
-router.get('/valoracion', async (req: any, res: any) => {
-  try {
-    const articulos = await prisma.articulo.findMany({
-      where: { stockActual: { gt: 0 } },
-      select: {
-        id: true, nombre: true, referencia: true,
-        stockActual: true, precioCoste: true
-      },
-      orderBy: { stockActual: 'desc' }
-    });
-
-    const data = articulos.map(a => ({
-      ...a,
-      valorTotal: Number(a.stockActual) * Number(a.precioCoste)
-    })).sort((a, b) => b.valorTotal - a.valorTotal);
-
-    const totalGeneral = data.reduce((s, a) => s + a.valorTotal, 0);
-
-    res.json({ data, totalGeneral });
-  } catch (error) {
-    res.status(500).json({ error: 'Error obteniendo valoración de inventario' });
   }
 });
 

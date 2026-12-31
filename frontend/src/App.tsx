@@ -24,6 +24,7 @@ const ReposicionPage       = lazy(() => import('./pages/almacen/ReposicionPage')
 const LotesPage            = lazy(() => import('./pages/almacen/LotesPage'));
 const PickingPage          = lazy(() => import('./pages/almacen/PickingPage'));
 const TraspasosPage        = lazy(() => import('./pages/almacen/TraspasosPage'));
+const ValoracionPage       = lazy(() => import('./pages/almacen/ValoracionPage'));
 const NuevoDocumentoVentaPage = lazy(() => import('./pages/ventas/NuevoDocumentoVentaPage'));
 const PresupuestosPage     = lazy(() => import('./pages/ventas/PresupuestosPage'));
 const PedidosVentaPage     = lazy(() => import('./pages/ventas/PedidosVentaPage'));
@@ -83,6 +84,7 @@ const ContratosPage        = lazy(() => import('./pages/ContratosPage'));
 const DashboardKPIPage     = lazy(() => import('./pages/DashboardKPIPage'));
 const MapaClientesPage     = lazy(() => import('./pages/MapaClientesPage'));
 const WhatsAppConfigPage   = lazy(() => import('./pages/WhatsAppConfigPage'));
+const PlantillasEmailPage  = lazy(() => import('./pages/config/PlantillasEmailPage'));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
 
@@ -111,6 +113,7 @@ export default function App() {
                   <Route path="/almacen/lotes" element={<LotesPage />} />
                   <Route path="/almacen/picking" element={<PickingPage />} />
                   <Route path="/almacen/traspasos" element={<TraspasosPage />} />
+                  <Route path="/almacen/valoracion" element={<ValoracionPage />} />
                   <Route path="/ventas" element={<Navigate to="/ventas/presupuestos" replace />} />
                   <Route path="/ventas/nuevo/:tipo" element={<NuevoDocumentoVentaPage />} />
                   <Route path="/ventas/presupuestos" element={<PresupuestosPage />} />
@@ -172,6 +175,7 @@ export default function App() {
                   <Route path="/dashboard/kpi" element={<DashboardKPIPage />} />
                   <Route path="/clientes/mapa" element={<MapaClientesPage />} />
                   <Route path="/config/whatsapp" element={<WhatsAppConfigPage />} />
+                  <Route path="/config/plantillas-email" element={<PlantillasEmailPage />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Route>
               </Route>

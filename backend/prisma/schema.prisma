@@ -70,6 +70,7 @@ model Usuario {
   almacenesResponsable Almacen[]  @relation("AlmacenResponsable")
   traspasosCreados TraspasoStock[] @relation("TraspasoCreador")
   auditLogs        AuditLog[]     @relation("AuditLogUsuario")
+  documentosSubidos DocumentoAdjunto[] @relation("DocumentosSubidos")
 
   @@map("usuarios")
 }
@@ -438,18 +439,55 @@ enum TipoTrazabilidad {
 model LoteArticulo {
   id              String    @id @default(cuid())
   articuloId      String
-  lote            String
-  numeroSerie     String?
+  numeroLote      String
+  fechaFabricacion DateTime?
   fechaCaducidad  DateTime?
-  cantidad        Float
-  estado          String    @default("DISPONIBLE")
-  ubicacion       String?
+  proveedor       String?
+  cantidad        Float     @default(0)
+  cantidadInicial Float     @default(0)
+  almacenId       String?
+  estado          EstadoLote @default(ACTIVO)
+  observaciones   String?
   createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   articulo        Articulo  @relation(fields: [articuloId], references: [id])
-  movimientos     MovimientoStock[]
+  almacen         Almacen?  @relation(fields: [almacenId], references: [id])
+  movimientos     MovimientoLote[]
+  movimientosStock MovimientoStock[]
 
+  @@unique([articuloId, numeroLote])
   @@map("lotes_articulo")
+}
+
+enum EstadoLote {
+  ACTIVO
+  AGOTADO
+  CADUCADO
+  RETIRADO
+}
+
+model MovimientoLote {
+  id              String    @id @default(cuid())
+  loteId          String
+  tipo            TipoMovimientoLote
+  cantidad        Float
+  documentoTipo   String?
+  documentoId     String?
+  documentoNumero String?
+  observaciones   String?
+  createdAt       DateTime  @default(now())
+
+  lote            LoteArticulo @relation(fields: [loteId], references: [id])
+
+  @@map("movimientos_lote")
+}
+
+enum TipoMovimientoLote {
+  ENTRADA
+  SALIDA
+  AJUSTE
+  TRASPASO
 }
 
 model UnidadMedida {
@@ -2622,6 +2660,7 @@ model Almacen {
   responsable      Usuario?        @relation("AlmacenResponsable", fields: [responsableId], references: [id])
   traspasosSalida  TraspasoStock[] @relation("TraspasoOrigen")
   traspasosEntrada TraspasoStock[] @relation("TraspasoDestino")
+  lotes            LoteArticulo[]
 
   @@map("almacenes")
 }
@@ -2664,4 +2703,37 @@ enum EstadoTraspaso {
   RECIBIDO_PARCIAL
   COMPLETADO
   CANCELADO
+}
+
+model DocumentoAdjunto {
+  id             String   @id @default(cuid())
+  nombre         String
+  nombreOriginal String
+  tipo           String
+  tamano         Int
+  ruta           String
+  entidad        String
+  entidadId      String
+  subidoPorId    String
+  etiquetas      String[] @default([])
+  createdAt      DateTime @default(now())
+
+  subidoPor Usuario @relation("DocumentosSubidos", fields: [subidoPorId], references: [id])
+
+  @@index([entidad, entidadId])
+  @@map("documentos_adjuntos")
+}
+
+model PlantillaEmail {
+  id        String   @id @default(cuid())
+  nombre    String
+  asunto    String
+  cuerpo    String   @db.Text
+  tipo      String
+  activa    Boolean  @default(true)
+  variables String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("plantillas_email")
 }

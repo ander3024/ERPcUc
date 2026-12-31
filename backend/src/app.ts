@@ -70,10 +70,13 @@ import { MagentoSyncService } from './services/magentoSyncService';
 import cierresTPVRouter from './modules/tpv/cierres.router';
 import gastosRouter from './modules/gastos/gastos.router';
 import traspasosRouter from './modules/almacen/traspasos.router';
+import valoracionRouter from './modules/almacen/valoracion.router';
 import conciliacionRouter from './modules/banco/conciliacion.router';
 import auditRouter from './modules/audit/audit.router';
 import divisasRouter from './modules/divisas/divisas.router';
 import { checkVencimientos } from './services/alertas-vencimientos.service';
+import documentosAdjuntosRouter from './modules/documentos/documentos-adjuntos.router';
+import plantillasEmailRouter from './modules/email/plantillas.router';
 
 const app = express();
 const httpServer = createServer(app);
@@ -118,6 +121,7 @@ app.use('/articulos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN
 app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), almacenRouter);
 app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), pickingRouter);
 app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), traspasosRouter);
+app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), valoracionRouter);
 app.post('/ventas/presupuestos/:id/generar-firma', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), generarFirmaToken);
 app.use('/ventas/recurrentes', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), recurrentesRouter);
 app.use('/ventas/recordatorios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), recordatoriosRouter);
@@ -172,6 +176,8 @@ app.use('/dashboard-kpi', authMiddleware, dashboardKpiRouter);
 app.use('/mapa', authMiddleware, mapaRouter);
 app.use('/whatsapp', authMiddleware, whatsappRouter);
 app.use('/gastos', authMiddleware, gastosRouter);
+app.use('/documentos-adjuntos', authMiddleware, documentosAdjuntosRouter);
+app.use('/plantillas-email', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), plantillasEmailRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {
