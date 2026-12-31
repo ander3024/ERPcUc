@@ -71,6 +71,10 @@ model Usuario {
   traspasosCreados TraspasoStock[] @relation("TraspasoCreador")
   auditLogs        AuditLog[]     @relation("AuditLogUsuario")
   documentosSubidos DocumentoAdjunto[] @relation("DocumentosSubidos")
+  incidenciasCreadas  Incidencia[]     @relation("IncidenciaCreador")
+  incidenciasAsignadas Incidencia[]    @relation("IncidenciaAsignado")
+  notasIncidencia     NotaIncidencia[] @relation("NotaIncidenciaAutor")
+  objetivosComerciales ObjetivoComercial[] @relation("ObjetivosUsuario")
 
   @@map("usuarios")
 }
@@ -233,6 +237,7 @@ model Cliente {
   contratos        Contrato[]
   mensajesWhatsApp MensajeWhatsApp[]
   recibosRemesa    ReciboRemesa[]
+  incidencias      Incidencia[]
 
   @@map("clientes")
 }
@@ -593,6 +598,7 @@ model Agente {
   presupuestos Presupuesto[]
   oportunidades Oportunidad[]
   comisionesAgente ComisionAgente[]
+  objetivos        ObjetivoComercial[]
 
   @@map("agentes")
 }
@@ -2736,4 +2742,87 @@ model PlantillaEmail {
   updatedAt DateTime @updatedAt
 
   @@map("plantillas_email")
+}
+
+model Incidencia {
+  id           String   @id @default(cuid())
+  numero       String   @unique
+  clienteId    String?
+  facturaId    String?
+  pedidoId     String?
+  tipo         TipoIncidencia @default(RECLAMACION)
+  prioridad    PrioridadIncidencia @default(MEDIA)
+  estado       EstadoIncidencia @default(ABIERTA)
+  asunto       String
+  descripcion  String   @db.Text
+  solucion     String?  @db.Text
+  asignadoId   String?
+  creadoPorId  String
+  fechaCierre  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cliente   Cliente?  @relation(fields: [clienteId], references: [id])
+  creadoPor Usuario   @relation("IncidenciaCreador", fields: [creadoPorId], references: [id])
+  asignado  Usuario?  @relation("IncidenciaAsignado", fields: [asignadoId], references: [id])
+  notas     NotaIncidencia[]
+
+  @@map("incidencias")
+}
+
+model NotaIncidencia {
+  id            String   @id @default(cuid())
+  incidenciaId  String
+  autorId       String
+  texto         String   @db.Text
+  esInterna     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  incidencia Incidencia @relation(fields: [incidenciaId], references: [id], onDelete: Cascade)
+  autor      Usuario    @relation("NotaIncidenciaAutor", fields: [autorId], references: [id])
+
+  @@map("notas_incidencia")
+}
+
+enum TipoIncidencia {
+  RECLAMACION
+  DEVOLUCION
+  GARANTIA
+  CALIDAD
+  CONSULTA
+}
+
+enum PrioridadIncidencia {
+  BAJA
+  MEDIA
+  ALTA
+  URGENTE
+}
+
+enum EstadoIncidencia {
+  ABIERTA
+  EN_PROCESO
+  PENDIENTE_CLIENTE
+  RESUELTA
+  CERRADA
+}
+
+model ObjetivoComercial {
+  id          String   @id @default(cuid())
+  agenteId    String?
+  usuarioId   String?
+  anio        Int
+  mes         Int
+  ventasObjetivo   Float    @default(0)
+  facturasObjetivo Int      @default(0)
+  clientesObjetivo Int      @default(0)
+  margenObjetivo   Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  agente  Agente?  @relation(fields: [agenteId], references: [id])
+  usuario Usuario? @relation("ObjetivosUsuario", fields: [usuarioId], references: [id])
+
+  @@unique([agenteId, anio, mes])
+  @@map("objetivos_comerciales")
 }

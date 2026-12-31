@@ -180,6 +180,8 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Recordatorios', path: '/crm/recordatorios' },
     ],
   },
+  { label: 'Incidencias', icon: AlertTriangle, path: '/incidencias' },
+  { label: 'Objetivos', icon: Zap, path: '/objetivos', roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'] },
   { label: 'Calendario', icon: Calendar, path: '/calendario' },
   { label: 'TPV', icon: Monitor, path: '/tpv' },
   {

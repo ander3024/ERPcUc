@@ -85,6 +85,8 @@ const DashboardKPIPage     = lazy(() => import('./pages/DashboardKPIPage'));
 const MapaClientesPage     = lazy(() => import('./pages/MapaClientesPage'));
 const WhatsAppConfigPage   = lazy(() => import('./pages/WhatsAppConfigPage'));
 const PlantillasEmailPage  = lazy(() => import('./pages/config/PlantillasEmailPage'));
+const IncidenciasPage      = lazy(() => import('./pages/incidencias/IncidenciasPage'));
+const ObjetivosPage        = lazy(() => import('./pages/objetivos/ObjetivosPage'));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
 
@@ -176,6 +178,8 @@ export default function App() {
                   <Route path="/clientes/mapa" element={<MapaClientesPage />} />
                   <Route path="/config/whatsapp" element={<WhatsAppConfigPage />} />
                   <Route path="/config/plantillas-email" element={<PlantillasEmailPage />} />
+                  <Route path="/incidencias" element={<IncidenciasPage />} />
+                  <Route path="/objetivos" element={<ObjetivosPage />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Route>
               </Route>

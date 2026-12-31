@@ -77,6 +77,8 @@ import divisasRouter from './modules/divisas/divisas.router';
 import { checkVencimientos } from './services/alertas-vencimientos.service';
 import documentosAdjuntosRouter from './modules/documentos/documentos-adjuntos.router';
 import plantillasEmailRouter from './modules/email/plantillas.router';
+import incidenciasRouter from './modules/incidencias/incidencias.router';
+import objetivosRouter from './modules/objetivos/objetivos.router';
 
 const app = express();
 const httpServer = createServer(app);
@@ -178,6 +180,8 @@ app.use('/whatsapp', authMiddleware, whatsappRouter);
 app.use('/gastos', authMiddleware, gastosRouter);
 app.use('/documentos-adjuntos', authMiddleware, documentosAdjuntosRouter);
 app.use('/plantillas-email', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), plantillasEmailRouter);
+app.use('/incidencias', authMiddleware, incidenciasRouter);
+app.use('/objetivos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), objetivosRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {
