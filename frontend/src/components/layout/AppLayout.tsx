@@ -160,6 +160,7 @@ const NAV_ITEMS: NavItem[] = [
     children: [
       { label: 'Plan contable', path: '/contabilidad' },
       { label: 'Cash Flow', path: '/tesoreria/cashflow' },
+      { label: 'Remesas SEPA', path: '/tesoreria/remesas' },
     ],
   },
   { label: 'Proyectos', icon: FolderKanban, path: '/proyectos', roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'] },

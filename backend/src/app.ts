@@ -30,6 +30,7 @@ import usuariosRouter from './modules/usuarios/usuarios.router';
 import notificacionesRouter from './modules/notificaciones/notificaciones.router';
 import verifactuRouter from './modules/verifactu/verifactu.router';
 import fiskalyRouter from './modules/fiskaly/fiskaly.router';
+import remesasRouter from './modules/remesas/remesas.router';
 import crmRouter from './modules/crm/crm.router';
 import integracionesRouter from './modules/integraciones/integraciones.router';
 import ejerciciosRouter from './modules/ejercicios/ejercicios.router';
@@ -128,6 +129,7 @@ app.use('/config', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), configRout
 app.use('/usuarios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), usuariosRouter);
 app.use('/verifactu', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), verifactuRouter);
 app.use('/fiskaly', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), fiskalyRouter);
+app.use('/remesas', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), remesasRouter);
 app.use('/crm', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), crmRouter);
 app.use('/integraciones', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), integracionesRouter);
 app.use('/ejercicios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), ejerciciosRouter);

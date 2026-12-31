@@ -62,6 +62,7 @@ model Usuario {
   inventarios     InventarioRegularizacion[]
   importaciones   ImportacionMasiva[]
   empresas        EmpresaUsuario[]
+  remesasCreadas  RemesaSEPA[]    @relation("RemesaCreador")
 
   @@map("usuarios")
 }
@@ -133,6 +134,11 @@ model ConfigEmpresa {
   fiskalyUrl              String?   @default("https://test.es.sign.fiskaly.com/api/v1")
   fiskalyEntorno          String?   @default("TEST")
   fiskalyTokens           Json?
+  // SEPA
+  sepaCreditorId          String?
+  sepaCreditorName        String?
+  sepaCreditorIBAN        String?
+  sepaBIC                 String?
   updatedAt       DateTime @updatedAt
 
   @@map("config_empresa")
@@ -180,6 +186,10 @@ model Cliente {
   // Contabilidad
   cuentaContable   String?
   iban             String?
+  bic              String?
+  mandatoSEPA      String?
+  mandatoFecha     DateTime?
+  mandatoTipo      String?   @default("RECURRENT")
   diasVencimiento  Int?      @default(30)
   // Clasificación
   grupoClienteId   String?
@@ -214,6 +224,7 @@ model Cliente {
   recordatorios    RecordatorioCRM[]
   contratos        Contrato[]
   mensajesWhatsApp MensajeWhatsApp[]
+  recibosRemesa    ReciboRemesa[]
 
   @@map("clientes")
 }
@@ -807,6 +818,7 @@ model Factura {
   facturaOriginal Factura?      @relation("Rectificativas", fields: [facturaOriginalId], references: [id])
   rectificativas  Factura[]     @relation("Rectificativas")
   firmasFiscales  FirmaFiscalFactura[]
+  recibosRemesa   ReciboRemesa[]
   facturaRecurrenteId String?
   facturaRecurrente   FacturaRecurrente? @relation(fields: [facturaRecurrenteId], references: [id])
   ejercicioId     Int?
@@ -932,6 +944,7 @@ model Vencimiento {
 
   factura          Factura             @relation(fields: [facturaId], references: [id], onDelete: Cascade)
   recordatorios    RecordatorioCobro[]
+  recibosRemesa    ReciboRemesa[]
 
   @@map("vencimientos")
 }
@@ -1485,6 +1498,7 @@ model CuentaBancaria {
   updatedAt        DateTime @updatedAt
 
   movimientos      MovimientoBancario[]
+  remesas          RemesaSEPA[]
 
   @@map("cuentas_bancarias")
 }
@@ -2328,4 +2342,72 @@ model MensajeWhatsApp {
   createdAt   DateTime @default(now())
 
   @@map("mensajes_whatsapp")
+}
+
+// ============================================
+// REMESAS SEPA - Cobros domiciliados
+// ============================================
+
+model RemesaSEPA {
+  id                String          @id @default(cuid())
+  numero            String          @unique
+  fecha             DateTime        @default(now())
+  fechaCobro        DateTime
+  estado            EstadoRemesa    @default(BORRADOR)
+  cuentaBancariaId  String
+  totalImporte      Float           @default(0)
+  totalRecibos      Int             @default(0)
+  xmlGenerado       String?         @db.Text
+  xmlFilename       String?
+  observaciones     String?
+  creadorId         String
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  cuentaBancaria    CuentaBancaria  @relation(fields: [cuentaBancariaId], references: [id])
+  creador           Usuario         @relation("RemesaCreador", fields: [creadorId], references: [id])
+  recibos           ReciboRemesa[]
+
+  @@map("remesas_sepa")
+}
+
+model ReciboRemesa {
+  id               String          @id @default(cuid())
+  remesaId         String
+  facturaId        String?
+  vencimientoId    String?
+  clienteId        String
+  importe          Float
+  concepto         String
+  ibanDeudor       String
+  bicDeudor        String?
+  nombreDeudor     String
+  mandatoRef       String
+  mandatoFecha     DateTime
+  estado           EstadoRecibo    @default(PENDIENTE)
+  motivoDevolucion String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  remesa           RemesaSEPA      @relation(fields: [remesaId], references: [id], onDelete: Cascade)
+  factura          Factura?        @relation(fields: [facturaId], references: [id])
+  vencimiento      Vencimiento?    @relation(fields: [vencimientoId], references: [id])
+  cliente          Cliente         @relation(fields: [clienteId], references: [id])
+
+  @@map("recibos_remesa")
+}
+
+enum EstadoRemesa {
+  BORRADOR
+  GENERADA
+  ENVIADA
+  COBRADA_PARCIAL
+  COBRADA
+  DEVUELTA_PARCIAL
+}
+
+enum EstadoRecibo {
+  PENDIENTE
+  COBRADO
+  DEVUELTO
 }

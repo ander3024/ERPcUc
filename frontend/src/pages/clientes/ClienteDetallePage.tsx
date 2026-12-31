@@ -382,6 +382,9 @@ export default function ClienteDetallePage() {
               {cliente.tipoIva != null && <div><span className="text-slate-500">IVA:</span> <span className="text-slate-300">{cliente.tipoIva}%</span></div>}
               {cliente.descuento > 0 && <div><span className="text-slate-500">Descuento:</span> <span className="text-slate-300">{cliente.descuento}%</span></div>}
               {cliente.cuentaContable && <div><span className="text-slate-500">Cuenta contable:</span> <span className="text-slate-300 font-mono">{cliente.cuentaContable}</span></div>}
+              {cliente.iban && <div><span className="text-slate-500">IBAN:</span> <span className="text-slate-300 font-mono">{cliente.iban}</span></div>}
+              {cliente.bic && <div><span className="text-slate-500">BIC/SWIFT:</span> <span className="text-slate-300 font-mono">{cliente.bic}</span></div>}
+              {cliente.mandatoSEPA && <div><span className="text-slate-500">Mandato SEPA:</span> <span className="text-slate-300 font-mono">{cliente.mandatoSEPA}</span>{cliente.mandatoFecha && <span className="text-slate-500 text-xs ml-2">({new Date(cliente.mandatoFecha).toLocaleDateString('es-ES')})</span>}</div>}
             </div>
           </div>
 

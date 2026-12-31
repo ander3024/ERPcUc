@@ -55,6 +55,7 @@ const IntegracionesPage    = lazy(() => import('./pages/integraciones/Integracio
 const MagentoPage          = lazy(() => import('./pages/integraciones/MagentoPage'));
 const EcommercePage        = lazy(() => import('./pages/EcommercePage'));
 const CashFlowPage         = lazy(() => import('./pages/tesoreria/CashFlowPage'));
+const RemesasSEPAPage      = lazy(() => import('./pages/tesoreria/RemesasSEPAPage'));
 const ComisionesPage       = lazy(() => import('./pages/config/ComisionesPage'));
 const AutomatizacionesPage = lazy(() => import('./pages/config/AutomatizacionesPage'));
 const AutopilotPage        = lazy(() => import('./pages/config/AutopilotPage'));
@@ -135,6 +136,7 @@ export default function App() {
                   <Route path="/integraciones/magento" element={<Navigate to="/integraciones/ecommerce" replace />} />
                   <Route path="/integraciones/ecommerce" element={<EcommercePage />} />
                   <Route path="/tesoreria/cashflow" element={<CashFlowPage />} />
+                  <Route path="/tesoreria/remesas" element={<RemesasSEPAPage />} />
                   <Route path="/config/comisiones" element={<ComisionesPage />} />
                   <Route path="/config/automatizaciones" element={<AutomatizacionesPage />} />
                   <Route path="/config/autopilot" element={<AutopilotPage />} />
