@@ -72,6 +72,8 @@ const FormasPagoPage       = lazy(() => import('./pages/config/FormasPagoPage'))
 const SeriesPage           = lazy(() => import('./pages/config/SeriesPage'));
 const CRMPage              = lazy(() => import('./pages/crm/CRMPage'));
 const SatisfaccionPage     = lazy(() => import('./pages/crm/SatisfaccionPage'));
+const PipelineCRMPage      = lazy(() => import('./pages/crm/PipelineCRMPage'));
+const ModelosFiscalesPage  = lazy(() => import('./pages/fiscal/ModelosFiscalesPage'));
 const EmailPage            = lazy(() => import('./pages/EmailPage'));
 const IntegracionesPage    = lazy(() => import('./pages/integraciones/IntegracionesPage'));
 const MagentoPage          = lazy(() => import('./pages/integraciones/MagentoPage'));
@@ -99,6 +101,7 @@ const MensajeriaPage       = lazy(() => import('./pages/mensajeria/MensajeriaPag
 const TareasKanbanPage     = lazy(() => import('./pages/tareas/TareasKanbanPage'));
 const GamificacionPage     = lazy(() => import('./pages/gamificacion/GamificacionPage'));
 const FirmaElectronicaPage = lazy(() => import('./pages/firma/FirmaElectronicaPage'));
+const EmailMarketingPage   = lazy(() => import('./pages/marketing/EmailMarketingPage'));
 const DocumentosPage       = lazy(() => import('./pages/DocumentosPage'));
 const RecordatoriosPage    = lazy(() => import('./pages/RecordatoriosPage'));
 const FichajePage          = lazy(() => import('./pages/FichajePage'));
@@ -120,6 +123,8 @@ const ForecastingPage      = lazy(() => import('./pages/forecasting/ForecastingP
 const ControlCenterPage    = lazy(() => import('./pages/ControlCenterPage'));
 const AlertasPage          = lazy(() => import('./pages/alertas/AlertasPage'));
 const ContratosAvanzadosPage = lazy(() => import('./pages/ventas/ContratosAvanzadosPage'));
+const InformesCustomPage   = lazy(() => import('./pages/informes/InformesCustomPage'));
+const AuditoriaAvanzadaPage = lazy(() => import('./pages/config/AuditoriaAvanzadaPage'));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
 
@@ -227,9 +232,12 @@ export default function App() {
                   <Route path="/tareas" element={<TareasKanbanPage />} />
                   <Route path="/gamificacion" element={<GamificacionPage />} />
                   <Route path="/firma-electronica" element={<FirmaElectronicaPage />} />
+                  <Route path="/marketing/email" element={<EmailMarketingPage />} />
                   <Route path="/documentos" element={<DocumentosPage />} />
                   <Route path="/crm/recordatorios" element={<RecordatoriosPage />} />
                   <Route path="/crm/satisfaccion" element={<SatisfaccionPage />} />
+                  <Route path="/crm/pipeline" element={<PipelineCRMPage />} />
+                  <Route path="/fiscal/modelos" element={<ModelosFiscalesPage />} />
                   <Route path="/rrhh/nominas" element={<NominasPage />} />
                   <Route path="/rrhh/fichaje" element={<FichajePage />} />
                   <Route path="/ventas/contratos" element={<ContratosPage />} />

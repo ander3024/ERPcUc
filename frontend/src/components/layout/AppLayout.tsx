@@ -181,7 +181,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Remesas SEPA', path: '/tesoreria/remesas' },
       { label: 'Impagados', path: '/tesoreria/impagados' },
       { label: 'SII (AEAT)', path: '/contabilidad/sii' },
-      { label: 'Modelos fiscales', path: '/contabilidad/modelos-fiscales' },
+      { label: 'Modelos fiscales', path: '/fiscal/modelos' },
       { label: 'Centros de Coste', path: '/contabilidad/centros-coste' },
     ],
   },
@@ -191,6 +191,7 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'],
     children: [
       { label: 'Pipeline', path: '/crm' },
+      { label: 'Pipeline Comercial', path: '/crm/pipeline' },
       { label: 'Email', path: '/email' },
       { label: 'Recordatorios', path: '/crm/recordatorios' },
       { label: 'Satisfacción NPS', path: '/crm/satisfaccion' },
@@ -206,6 +207,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Tareas', icon: Check, path: '/tareas' },
   { label: 'Ranking', icon: Star, path: '/gamificacion' },
   { label: 'Firma Electrónica', icon: ShieldCheck, path: '/firma-electronica' },
+  { label: 'Email Marketing', icon: Target, path: '/marketing/email', roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'] },
   { label: 'TPV', icon: Monitor, path: '/tpv' },
   {
     label: 'RRHH', icon: UserCheck,
