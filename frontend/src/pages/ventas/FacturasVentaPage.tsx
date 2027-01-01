@@ -1177,6 +1177,94 @@ export default function FacturasVentaPage() {
           <PanelDetalle id={selectedId} onClose={() => setSelectedId(null)} onRefresh={() => cargar(pagination.page)} />
         </div>
       )}
+
+      {showBatchEmail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => !batchEmailSending && setShowBatchEmail(false)}>
+          <div className="bg-slate-800 border border-slate-700 rounded-xl w-full max-w-lg mx-4 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-5 border-b border-slate-700">
+              <div className="flex items-center gap-2">
+                <Mail className="w-5 h-5 text-emerald-400" />
+                <h3 className="text-lg font-semibold text-white">Enviar facturas por email</h3>
+              </div>
+              <button onClick={() => !batchEmailSending && setShowBatchEmail(false)} className="p-1.5 hover:bg-slate-700 rounded-lg text-slate-400"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="bg-slate-700/50 rounded-lg p-3 text-sm">
+                <div className="text-slate-400">Se enviaran <span className="text-white font-medium">{checkedIds.size}</span> facturas a los emails de sus clientes.</div>
+                <div className="text-xs text-slate-500 mt-1">Las facturas sin email de cliente seran omitidas.</div>
+              </div>
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">Asunto (opcional, por defecto usa el estandar)</label>
+                <input type="text" value={batchEmailAsunto} onChange={e => setBatchEmailAsunto(e.target.value)}
+                  placeholder="Factura {numero} - {empresa}"
+                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">Mensaje adicional (opcional)</label>
+                <textarea value={batchEmailMensaje} onChange={e => setBatchEmailMensaje(e.target.value)} rows={3}
+                  placeholder="Adjuntamos factura para su revision..."
+                  className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 resize-none" />
+              </div>
+
+              {batchEmailResults && (
+                <div className="bg-slate-700/50 rounded-lg p-4 space-y-2">
+                  <div className="text-sm font-medium text-white mb-2">Resultados del envio</div>
+                  <div className="grid grid-cols-3 gap-3 text-center">
+                    <div className="bg-green-500/10 rounded-lg p-2">
+                      <div className="text-lg font-bold text-green-400">{batchEmailResults.enviados}</div>
+                      <div className="text-xs text-green-400/70">Enviados</div>
+                    </div>
+                    <div className="bg-orange-500/10 rounded-lg p-2">
+                      <div className="text-lg font-bold text-orange-400">{batchEmailResults.omitidos}</div>
+                      <div className="text-xs text-orange-400/70">Omitidos</div>
+                    </div>
+                    <div className="bg-red-500/10 rounded-lg p-2">
+                      <div className="text-lg font-bold text-red-400">{batchEmailResults.fallidos}</div>
+                      <div className="text-xs text-red-400/70">Fallidos</div>
+                    </div>
+                  </div>
+                  {batchEmailResults.detalles?.length > 0 && (
+                    <div className="mt-3 max-h-40 overflow-y-auto space-y-1">
+                      {batchEmailResults.detalles.map((d: any, i: number) => (
+                        <div key={i} className="flex items-center justify-between text-xs py-1 border-b border-slate-600/50 last:border-0">
+                          <span className="text-slate-300">{d.numero || d.id}</span>
+                          <span className={d.estado === "enviado" ? "text-green-400" : d.estado === "omitido" ? "text-orange-400" : "text-red-400"}>
+                            {d.estado === "enviado" ? d.email : d.mensaje}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-3 p-5 border-t border-slate-700">
+              <button onClick={() => setShowBatchEmail(false)} disabled={batchEmailSending}
+                className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm">
+                {batchEmailResults ? "Cerrar" : "Cancelar"}
+              </button>
+              {!batchEmailResults && (
+                <button onClick={doBatchEmail} disabled={batchEmailSending}
+                  className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-sm font-medium">
+                  {batchEmailSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  {batchEmailSending ? "Enviando..." : `Enviar ${checkedIds.size} facturas`}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showBatchConfirmCobrar && (
+        <ConfirmModal
+          title="Marcar facturas como cobradas"
+          message={`Marcar ${checkedIds.size} factura(s) como cobradas? Se crearan cobros automaticos por el importe pendiente de cada una.`}
+          confirmLabel="Marcar cobradas"
+          onConfirm={doBatchCobrar}
+          onCancel={() => setShowBatchConfirmCobrar(false)}
+          loading={bulkLoading}
+        />
+      )}
     </div>
   );
 }
