@@ -95,6 +95,7 @@ const NAV_ITEMS: NavItem[] = [
     children: [
       { label: 'General', path: '/dashboard' },
       { label: 'Mi KPI', path: '/dashboard/kpi' },
+      { label: 'Cuadro de Mando', path: '/cuadro-mando' },
     ],
   },
   {
@@ -133,6 +134,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Valoracion stock', path: '/almacen/valoracion' },
       { label: 'Familias', path: '/almacen?tab=familias' },
       { label: 'Movimientos', path: '/almacen?tab=movimientos' },
+      { label: 'Multi-Almacén', path: '/almacen/multi' },
       { label: 'Fabricacion', path: '/fabricacion' },
     ],
   },
@@ -147,6 +149,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Pagos', path: '/compras/pagos' },
       { label: 'Notas de gasto', path: '/gastos' },
       { label: 'Captura de gastos', path: '/gastos/captura' },
+      { label: 'Gestión gastos', path: '/gastos/gestion' },
     ],
   },
   {
@@ -160,6 +163,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Impuestos', path: '/informes?tab=impuestos' },
       { label: 'Constructor BI', path: '/informes/bi' },
       { label: 'Analytics', path: '/informes/analytics' },
+      { label: 'Situación Financiera', path: '/informes/situacion-financiera' },
     ],
   },
   {
@@ -174,6 +178,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Impagados', path: '/tesoreria/impagados' },
       { label: 'SII (AEAT)', path: '/contabilidad/sii' },
       { label: 'Modelos fiscales', path: '/contabilidad/modelos-fiscales' },
+      { label: 'Centros de Coste', path: '/contabilidad/centros-coste' },
     ],
   },
   { label: 'Proyectos', icon: FolderKanban, path: '/proyectos', roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'] },

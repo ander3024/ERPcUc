@@ -119,7 +119,7 @@ function ResumenPanel() {
 }
 
 function AgingPanel({ tipo }: { tipo: 'cobros' | 'pagos' }) {
-  const endpoint = tipo === 'cobros' ? '/informes/financiero/antigüedad-cobros' : '/informes/financiero/antigüedad-pagos';
+  const endpoint = tipo === 'cobros' ? '/informes/financiero/antiguedad-cobros' : '/informes/financiero/antiguedad-pagos';
   const { data, isLoading } = useQuery({
     queryKey: ['aging', tipo],
     queryFn: () => api.get(endpoint).then(r => r.data),

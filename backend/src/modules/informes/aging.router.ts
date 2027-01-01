@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 
 const fmt = (n: number) => Math.round(n * 100) / 100;
 
-router.get('/antigüedad-cobros', async (req: any, res: Response) => {
+router.get('/antiguedad-cobros', async (req: any, res: Response) => {
   try {
     const hoy = new Date();
     const facturas = await prisma.factura.findMany({
@@ -64,7 +64,7 @@ router.get('/antigüedad-cobros', async (req: any, res: Response) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
-router.get('/antigüedad-pagos', async (req: any, res: Response) => {
+router.get('/antiguedad-pagos', async (req: any, res: Response) => {
   try {
     const hoy = new Date();
     const facturas = await prisma.facturaCompra.findMany({
