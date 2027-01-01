@@ -165,6 +165,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Constructor BI', path: '/informes/bi' },
       { label: 'Analytics', path: '/informes/analytics' },
       { label: 'Situación Financiera', path: '/informes/situacion-financiera' },
+      { label: 'Resumen Ejecutivo', path: '/informes/resumen-ejecutivo' },
     ],
   },
   {

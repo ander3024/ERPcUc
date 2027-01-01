@@ -48,6 +48,7 @@ const PagosCompraPage      = lazy(() => import('./pages/compras/PagosCompraPage'
 const NuevoDocumentoCompraPage = lazy(() => import('./pages/compras/NuevoDocumentoCompraPage'));
 const InformesPage         = lazy(() => import('./pages/informes/InformesPage'));
 const SituacionFinancieraPage = lazy(() => import('./pages/informes/SituacionFinancieraPage'));
+const ResumenEjecutivoPage = lazy(() => import('./pages/informes/ResumenEjecutivoPage'));
 const ContabilidadPage     = lazy(() => import('./pages/contabilidad/ContabilidadPage'));
 const ConciliacionPage     = lazy(() => import('./pages/contabilidad/ConciliacionPage'));
 const PresupuestosAnualesPage = lazy(() => import('./pages/contabilidad/PresupuestosAnualesPage'));
@@ -166,6 +167,7 @@ export default function App() {
                   <Route path="/compras/pagos" element={<PagosCompraPage />} />
                   <Route path="/informes" element={<InformesPage />} />
                   <Route path="/informes/situacion-financiera" element={<SituacionFinancieraPage />} />
+                  <Route path="/informes/resumen-ejecutivo" element={<ResumenEjecutivoPage />} />
                   <Route path="/contabilidad" element={<ContabilidadPage />} />
                   <Route path="/contabilidad/conciliacion" element={<ConciliacionPage />} />
                   <Route path="/contabilidad/presupuestos-anuales" element={<PresupuestosAnualesPage />} />
