@@ -89,6 +89,7 @@ import preciosRouter from './modules/precios/precios.router';
 import searchRouter from './modules/search/search.router';
 import webhookRouter from './modules/webhooks/webhook.router';
 import emailSenderRouter from './modules/email/email-sender.router';
+import insightsRouter from './modules/insights/insights.router';
 import nominasRouter from './modules/rrhh/nominas.router';
 
 const app = express();
@@ -201,6 +202,7 @@ app.use('/precios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL
 app.use('/search', authMiddleware, searchRouter);
 app.use('/webhooks', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), webhookRouter);
 app.use('/email-sender', authMiddleware, emailSenderRouter);
+app.use('/insights', authMiddleware, insightsRouter);
 app.use('/backup/descargar', (req: any, _res: any, next: any) => {
   if (req.query.token && !req.headers.authorization) {
     req.headers.authorization = 'Bearer ' + req.query.token;
