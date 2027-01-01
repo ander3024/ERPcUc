@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma } from '../../config/database';
+import { generarNominaPDF } from './nomina-pdf.generator';
 
 const router = Router();
 
@@ -692,6 +693,16 @@ router.put('/:id/pagar', async (req: any, res: Response) => {
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
+});
+
+// GET /nominas/:id/pdf
+router.get('/:id/pdf', async (req: any, res: Response) => {
+  try {
+    const pdf = await generarNominaPDF(req.params.id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="nomina-${req.params.id.slice(-6)}.pdf"`);
+    res.send(pdf);
+  } catch (e: any) { res.status(404).json({ error: e.message }); }
 });
 
 export default router;

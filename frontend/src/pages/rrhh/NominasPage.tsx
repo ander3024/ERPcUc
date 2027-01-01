@@ -412,6 +412,9 @@ function TabNominas() {
                               <CreditCard className="w-4 h-4 text-emerald-400" />
                             </button>
                           )}
+                          <button onClick={() => window.open(`/api/nominas/${nom.id}/pdf`, '_blank')} className="p-1 hover:bg-blue-500/10 rounded" title="Descargar PDF">
+                            <FileText className="w-4 h-4 text-blue-400" />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -528,6 +531,9 @@ function TabNominas() {
                   <CreditCard className="w-3 h-3" /> Pagar
                 </button>
               )}
+              <button onClick={() => window.open(`/api/nominas/${selected.id}/pdf`, '_blank')} className="px-3 py-1 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-1">
+                <FileText className="w-3 h-3" /> PDF
+              </button>
             </div>
           </div>
           {selected.fechaPago && (
