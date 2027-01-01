@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import AIAssistantDrawer from '../AIAssistant/AIAssistantDrawer';
 import CommandPalette from '../ui/CommandPalette';
+import LanguageSwitcher from '../ui/LanguageSwitcher';
 import { useAuth } from '../../hooks/useAuth';
 import { useAlerts } from '../../hooks/useAlerts';
 import { useTheme } from '../../hooks/useTheme';
@@ -762,6 +763,8 @@ export function AppLayout() {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Language switcher */}
+            <LanguageSwitcher />
             {/* Ejercicio fiscal selector */}
             <div className="relative" ref={ejercicioRef}>
               <button onClick={() => setEjercicioOpen(p => !p)}

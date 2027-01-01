@@ -157,6 +157,63 @@ router.delete('/actividades/:id', async (req: any, res: Response) => {
 });
 
 // ============================================
+// PIPELINE & CONVERSION
+// ============================================
+
+router.get('/pipeline/resumen', async (req: any, res: Response) => {
+  try {
+    const all = await prisma.oportunidad.findMany();
+    const etapas = ['NUEVA', 'CONTACTO', 'PROPUESTA', 'NEGOCIACION', 'GANADA', 'PERDIDA'];
+    const porEtapa = etapas.map(etapa => {
+      const ops = all.filter(o => o.etapa === etapa);
+      return {
+        etapa,
+        count: ops.length,
+        importe: ops.reduce((s, o) => s + (o.importe || 0), 0),
+        importePonderado: ops.reduce((s, o) => s + (o.importe || 0) * ((o.probabilidad || 0) / 100), 0),
+      };
+    });
+    const abiertas = all.filter(o => !['GANADA', 'PERDIDA'].includes(o.etapa));
+    res.json({
+      porEtapa,
+      totalAbiertas: abiertas.length,
+      totalImporte: abiertas.reduce((s, o) => s + (o.importe || 0), 0),
+      totalPonderado: abiertas.reduce((s, o) => s + (o.importe || 0) * ((o.probabilidad || 0) / 100), 0),
+      totalGanado: all.filter(o => o.etapa === 'GANADA').reduce((s, o) => s + (o.importe || 0), 0),
+      numGanadas: all.filter(o => o.etapa === 'GANADA').length,
+      numTotal: all.length,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/conversion-rate', async (req: any, res: Response) => {
+  try {
+    const all = await prisma.oportunidad.findMany();
+    const etapasOrden = ['NUEVA', 'CONTACTO', 'PROPUESTA', 'NEGOCIACION', 'GANADA'];
+    // Count how many opportunities reached each stage (current or beyond)
+    const etapaIdx: Record<string, number> = {};
+    etapasOrden.forEach((e, i) => { etapaIdx[e] = i; });
+    // An opportunity "reached" a stage if its current stage is at or beyond that index
+    const alcanzaron = etapasOrden.map((etapa, idx) => {
+      return all.filter(o => {
+        const oIdx = etapaIdx[o.etapa];
+        return oIdx !== undefined && oIdx >= idx;
+      }).length;
+    });
+    const conversiones = etapasOrden.map((etapa, idx) => ({
+      etapa,
+      alcanzaron: alcanzaron[idx],
+      tasaDesdeAnterior: idx === 0 ? 100 : (alcanzaron[idx - 1] > 0 ? Math.round((alcanzaron[idx] / alcanzaron[idx - 1]) * 100) : 0),
+      tasaDesdeInicio: alcanzaron[0] > 0 ? Math.round((alcanzaron[idx] / alcanzaron[0]) * 100) : 0,
+    }));
+    res.json({
+      conversiones,
+      tasaGlobal: all.length > 0 ? Math.round((all.filter(o => o.etapa === 'GANADA').length / all.length) * 100) : 0,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
 // CAMPANAS
 // ============================================
 
