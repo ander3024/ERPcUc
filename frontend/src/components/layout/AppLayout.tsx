@@ -6,7 +6,7 @@ import {
   ChevronDown, ChevronRight, LogOut, Bell, Menu,
   BarChart3, FileBarChart, Warehouse, Building2, Search, TruckIcon,
   Package, X, AlertTriangle, Info, Sun, Moon, Star, Keyboard, Plug, Calendar, Clock,
-  Wallet, FolderKanban, Factory, Zap, ShieldCheck, Mail, Check, Plus
+  Wallet, FolderKanban, Factory, Zap, ShieldCheck, Mail, Check, Plus, Lightbulb
 } from 'lucide-react';
 import AIAssistantDrawer from '../AIAssistant/AIAssistantDrawer';
 import CommandPalette from '../ui/CommandPalette';
@@ -188,6 +188,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   { label: 'Incidencias', icon: AlertTriangle, path: '/incidencias' },
   { label: 'Objetivos', icon: Zap, path: '/objetivos', roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'] },
+  { label: 'Insights', icon: Lightbulb, path: '/insights', roles: ['SUPERADMIN', 'ADMIN'] },
   { label: 'Calendario', icon: Calendar, path: '/calendario' },
   { label: 'TPV', icon: Monitor, path: '/tpv' },
   {

@@ -72,7 +72,6 @@ router.get('/resumen', async (req: any, res: Response) => {
       }),
       prisma.factura.findMany({
         where: { fecha: { gte: inicioAño }, estado: { not: 'ANULADA' } },
-        include: { lineas: { include: { articulo: { select: { precioCoste: true } } } } },
         select: { baseImponible: true, lineas: { select: { cantidad: true, articulo: { select: { precioCoste: true } } } } },
       }),
     ]);
