@@ -99,6 +99,9 @@ import schedulerRouter from './modules/scheduler/scheduler.router';
 import { initScheduler } from './modules/scheduler/scheduler.service';
 import gastosGestionRouter from './modules/gastos-gestion/gastos-gestion.router';
 import cuadroMandoRouter from './modules/cuadro-mando/cuadro-mando.router';
+import plantillasRouter from './modules/plantillas/plantillas.router';
+import satisfaccionRouter from './modules/satisfaccion/satisfaccion.router';
+import sistemaRouter from './modules/sistema/sistema.router';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -226,6 +229,9 @@ app.use('/backup', authMiddleware, requireRol('SUPERADMIN'), backupRouter);
 app.use('/scheduler', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), schedulerRouter);
 app.use('/gastos-gestion', authMiddleware, gastosGestionRouter);
 app.use('/cuadro-mando', authMiddleware, cuadroMandoRouter);
+app.use('/plantillas', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), plantillasRouter);
+app.use('/satisfaccion', authMiddleware, satisfaccionRouter);
+app.use('/sistema', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), sistemaRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {

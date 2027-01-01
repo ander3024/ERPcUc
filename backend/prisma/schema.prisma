@@ -250,6 +250,7 @@ model Cliente {
   incidencias      Incidencia[]
   reglasPrecio     ReglaPrecio[] @relation("ReglasCliente")
   rappels          RappelConfig[] @relation("RappelCliente")
+  encuestasSatisfaccion EncuestaSatisfaccion[]
 
   @@map("clientes")
 }
@@ -2785,6 +2786,9 @@ enum AccionAudit {
   LOGOUT
   EXPORTAR
   IMPRIMIR
+  APROBAR
+  RECHAZAR
+  VER
 }
 
 // ─── Multi-almacén ───────────────────────────────
@@ -3337,6 +3341,28 @@ model PlantillaDocumento {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
   @@map("plantillas_documento")
+}
+
+// ============================================
+// SATISFACCIÓN / NPS
+// ============================================
+
+model EncuestaSatisfaccion {
+  id           String    @id @default(cuid())
+  clienteId    String
+  cliente      Cliente   @relation(fields: [clienteId], references: [id])
+  tipo         String    @default("NPS") // NPS, POST_VENTA, POST_SOPORTE, PERIODICA
+  facturaId    String?
+  token        String    @unique
+  estado       String    @default("PENDIENTE") // PENDIENTE, RESPONDIDA, EXPIRADA
+  puntuacion   Int?      // 0-10
+  comentario   String?
+  aspectos     String?   // JSON
+  respondidaAt DateTime?
+  createdAt    DateTime  @default(now())
+  @@index([clienteId])
+  @@index([estado])
+  @@map("encuestas_satisfaccion")
 }
 
 // Webhooks (definidos arriba en Bloque 7: Integraciones)

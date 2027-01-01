@@ -63,10 +63,12 @@ const EmailConfigPage      = lazy(() => import('./pages/config/EmailConfigPage')
 const PlantillasPage       = lazy(() => import('./pages/config/PlantillasPage'));
 const AgentesPage          = lazy(() => import('./pages/config/AgentesPage'));
 const AuditLogPage         = lazy(() => import('./pages/config/AuditLogPage'));
+const ActividadPage        = lazy(() => import('./pages/config/ActividadPage'));
 const DivisasPage          = lazy(() => import('./pages/config/DivisasPage'));
 const FormasPagoPage       = lazy(() => import('./pages/config/FormasPagoPage'));
 const SeriesPage           = lazy(() => import('./pages/config/SeriesPage'));
 const CRMPage              = lazy(() => import('./pages/crm/CRMPage'));
+const SatisfaccionPage     = lazy(() => import('./pages/crm/SatisfaccionPage'));
 const EmailPage            = lazy(() => import('./pages/EmailPage'));
 const IntegracionesPage    = lazy(() => import('./pages/integraciones/IntegracionesPage'));
 const MagentoPage          = lazy(() => import('./pages/integraciones/MagentoPage'));
@@ -97,6 +99,7 @@ const DashboardKPIPage     = lazy(() => import('./pages/DashboardKPIPage'));
 const MapaClientesPage     = lazy(() => import('./pages/MapaClientesPage'));
 const WhatsAppConfigPage   = lazy(() => import('./pages/WhatsAppConfigPage'));
 const PlantillasEmailPage  = lazy(() => import('./pages/config/PlantillasEmailPage'));
+const PlantillasDocumentoPage = lazy(() => import('./pages/config/PlantillasDocumentoPage'));
 const IncidenciasPage      = lazy(() => import('./pages/incidencias/IncidenciasPage'));
 const ObjetivosPage        = lazy(() => import('./pages/objetivos/ObjetivosPage'));
 const BackupPage           = lazy(() => import('./pages/config/BackupPage'));
@@ -104,6 +107,7 @@ const AprobacionesPage     = lazy(() => import('./pages/config/AprobacionesPage'
 const APIPage              = lazy(() => import('./pages/config/APIPage'));
 const InsightsPage         = lazy(() => import('./pages/insights/InsightsPage'));
 const SchedulerPage        = lazy(() => import('./pages/config/SchedulerPage'));
+const EstadoSistemaPage    = lazy(() => import('./pages/config/EstadoSistemaPage'));
 const ForecastingPage      = lazy(() => import('./pages/forecasting/ForecastingPage'));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
@@ -176,6 +180,7 @@ export default function App() {
                   <Route path="/config/plantillas" element={<PlantillasPage />} />
                   <Route path="/config/agentes" element={<AgentesPage />} />
                   <Route path="/config/audit" element={<AuditLogPage />} />
+                  <Route path="/config/actividad" element={<ActividadPage />} />
                   <Route path="/config/divisas" element={<DivisasPage />} />
                   <Route path="/config/backup" element={<BackupPage />} />
                   <Route path="/config/aprobaciones" element={<AprobacionesPage />} />
@@ -205,6 +210,7 @@ export default function App() {
                   <Route path="/calendario" element={<CalendarioPage />} />
                   <Route path="/documentos" element={<DocumentosPage />} />
                   <Route path="/crm/recordatorios" element={<RecordatoriosPage />} />
+                  <Route path="/crm/satisfaccion" element={<SatisfaccionPage />} />
                   <Route path="/rrhh/nominas" element={<NominasPage />} />
                   <Route path="/rrhh/fichaje" element={<FichajePage />} />
                   <Route path="/ventas/contratos" element={<ContratosPage />} />
@@ -212,10 +218,12 @@ export default function App() {
                   <Route path="/clientes/mapa" element={<MapaClientesPage />} />
                   <Route path="/config/whatsapp" element={<WhatsAppConfigPage />} />
                   <Route path="/config/plantillas-email" element={<PlantillasEmailPage />} />
+                  <Route path="/config/plantillas-documento" element={<PlantillasDocumentoPage />} />
                   <Route path="/incidencias" element={<IncidenciasPage />} />
                   <Route path="/objetivos" element={<ObjetivosPage />} />
                   <Route path="/insights" element={<InsightsPage />} />
                   <Route path="/config/scheduler" element={<SchedulerPage />} />
+                  <Route path="/config/sistema" element={<EstadoSistemaPage />} />
                   <Route path="/forecasting" element={<ForecastingPage />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Route>

@@ -1,6 +1,6 @@
 import { prisma } from '../config/database';
 
-type AccionAudit = 'CREAR' | 'MODIFICAR' | 'ELIMINAR' | 'LOGIN' | 'LOGOUT' | 'EXPORTAR' | 'IMPRIMIR';
+type AccionAudit = 'CREAR' | 'MODIFICAR' | 'ELIMINAR' | 'LOGIN' | 'LOGOUT' | 'EXPORTAR' | 'IMPRIMIR' | 'APROBAR' | 'RECHAZAR' | 'VER';
 
 interface AuditParams {
   usuarioId?: string;
@@ -17,6 +17,18 @@ export async function registrarAudit(params: AuditParams) {
   try {
     await prisma.auditLog.create({ data: params });
   } catch {}
+}
+
+export function registrarActividad(req: any, accion: AccionAudit, entidad: string, entidadId?: string, descripcion?: string, detalles?: any) {
+  registrarAudit({
+    usuarioId: req.user?.id,
+    accion,
+    entidad,
+    entidadId,
+    datos: detalles ? (typeof detalles === 'string' ? { descripcion: detalles } : detalles) : (descripcion ? { descripcion } : undefined),
+    ip: req.ip,
+    userAgent: req.headers?.['user-agent'],
+  });
 }
 
 export async function getAuditLogs(filtros: {
@@ -46,7 +58,7 @@ export async function getAuditLogs(filtros: {
   const [logs, total] = await Promise.all([
     prisma.auditLog.findMany({
       where,
-      include: { usuario: { select: { nombre: true, apellidos: true, email: true } } },
+      include: { usuario: { select: { id: true, nombre: true, apellidos: true, email: true } } },
       orderBy: { createdAt: 'desc' },
       take: limit,
       skip: (page - 1) * limit,
