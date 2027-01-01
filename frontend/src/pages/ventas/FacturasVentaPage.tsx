@@ -819,6 +819,38 @@ export default function FacturasVentaPage() {
     } catch {} finally { setBulkLoading(false); }
   };
 
+  const bulkEnviarEmail = async () => {
+    setBulkLoading(true);
+    try {
+      const res = await fetch(API + '/email/enviar-masivo', {
+        method: 'POST', headers: headers(),
+        body: JSON.stringify({ tipo: 'factura', ids: Array.from(checkedIds) }),
+      });
+      const data = await res.json();
+      if (res.ok) toast.success(`${data.enviados}/${data.total} emails enviados`);
+      else toast.error(data.error || 'Error al enviar');
+    } catch { toast.error('Error de conexión'); }
+    finally { setBulkLoading(false); }
+  };
+
+  const bulkExportCSV = () => {
+    const selected = sortedData.filter(f => checkedIds.has(f.id));
+    const csv = [
+      'Numero,Fecha,Cliente,CIF,Base,IVA,Total,Estado,Pagado,Pendiente',
+      ...selected.map(f => [
+        f.numeroCompleto, f.fecha?.slice(0,10), `"${f.cliente?.nombre || ''}"`, f.cifNif || f.cliente?.cifNif || '',
+        f.baseImponible, f.totalIva, f.total, f.estado, f.totalPagado,
+        (Number(f.total) - Number(f.totalPagado)).toFixed(2),
+      ].join(','))
+    ].join('\n');
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `facturas_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click(); URL.revokeObjectURL(url);
+    toast.success(`${selected.length} facturas exportadas`);
+  };
+
   const kpis = [
     { label: 'Total facturas', value: pagination.total, icon: FileText, color: 'text-indigo-400' },
     { label: 'Pendiente cobro', value: fmt(stats.totalPendiente || 0), icon: Euro, color: 'text-orange-400', isText: true },
@@ -945,6 +977,14 @@ export default function FacturasVentaPage() {
               }} disabled={bulkLoading}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600/80 hover:bg-indigo-600 disabled:opacity-50 text-white rounded text-xs font-medium">
                 <ShieldCheck className="w-3.5 h-3.5" />Firmar Fiskaly
+              </button>
+              <button onClick={bulkEnviarEmail} disabled={bulkLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600/80 hover:bg-purple-600 disabled:opacity-50 text-white rounded text-xs font-medium">
+                <Mail className="w-3.5 h-3.5" />Enviar email
+              </button>
+              <button onClick={bulkExportCSV}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/80 hover:bg-emerald-600 text-white rounded text-xs font-medium">
+                <Download className="w-3.5 h-3.5" />Exportar CSV
               </button>
               <button onClick={() => setCheckedIds(new Set())} className="ml-auto text-xs text-slate-400 hover:text-white">
                 Deseleccionar

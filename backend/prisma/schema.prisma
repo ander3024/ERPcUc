@@ -3309,4 +3309,34 @@ model PresupuestoGasto {
   @@map("presupuestos_gasto")
 }
 
+// ============================================
+// PLANTILLAS DE DOCUMENTOS
+// ============================================
+
+model PlantillaDocumento {
+  id               String   @id @default(cuid())
+  nombre           String
+  tipo             String   // FACTURA, PRESUPUESTO, ALBARAN, PEDIDO, RECIBO
+  activa           Boolean  @default(false)
+  porDefecto       Boolean  @default(false)
+  logoUrl          String?
+  colorPrimario    String   @default("#1e40af")
+  colorSecundario  String   @default("#64748b")
+  mostrarLogo      Boolean  @default(true)
+  mostrarDireccion Boolean  @default(true)
+  mostrarCIF       Boolean  @default(true)
+  mostrarIBAN      Boolean  @default(true)
+  mostrarNotas     Boolean  @default(true)
+  piePagina        String?
+  cabecera         String?
+  estiloTabla      String   @default("moderno")
+  tamanoFuente     String   @default("normal")
+  orientacion      String   @default("vertical")
+  margenes         String   @default("normal")
+  camposExtra      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  @@map("plantillas_documento")
+}
+
 // Webhooks (definidos arriba en Bloque 7: Integraciones)
