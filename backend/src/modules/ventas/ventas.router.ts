@@ -12,6 +12,7 @@ import { checkVencimientos } from '../../services/alertas-vencimientos.service';
 import { generarAlbaranPDF } from './albaran-pdf.generator';
 import { generarPresupuestoPDF } from './presupuesto-pdf.generator';
 import { generarPedidoPDF } from './pedido-pdf.generator';
+import { convertirPresupuestoAFactura, facturaMultipleDesdeAlbaranes, getWorkflowCadena } from './workflow.service';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -224,6 +225,37 @@ router.get('/facturas/:id', fact.getFactura);
 router.post('/facturas', fact.createFactura);
 router.put('/facturas/:id', fact.updateFactura);
 router.delete('/facturas/:id', fact.deleteFactura);
+
+// ── WORKFLOW: Conversiones de documentos ──
+router.post('/workflow/presupuesto-a-factura/:id', async (req: any, res: Response) => {
+  try {
+    const creadorId = req.user?.id;
+    if (!creadorId) return res.status(401).json({ error: 'Sin usuario autenticado' });
+    const result = await convertirPresupuestoAFactura(req.params.id, creadorId);
+    res.json(result);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post('/workflow/albaranes-a-factura', async (req: any, res: Response) => {
+  try {
+    const creadorId = req.user?.id;
+    if (!creadorId) return res.status(401).json({ error: 'Sin usuario autenticado' });
+    const { albaranIds } = req.body;
+    if (!albaranIds?.length) return res.status(400).json({ error: 'albaranIds requeridos' });
+    const result = await facturaMultipleDesdeAlbaranes(albaranIds, creadorId);
+    res.json(result);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/workflow/cadena/:tipo/:id', async (req: Request, res: Response) => {
+  try {
+    const { tipo, id } = req.params;
+    if (!['presupuesto', 'pedido', 'albaran', 'factura'].includes(tipo))
+      return res.status(400).json({ error: 'Tipo inválido' });
+    const cadena = await getWorkflowCadena(id, tipo as any);
+    res.json({ cadena });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
 
 // ── DUPLICAR DOCUMENTOS ──
 router.post('/facturas/:id/duplicar', async (req: Request, res: Response) => {

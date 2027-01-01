@@ -25,6 +25,7 @@ const LotesPage            = lazy(() => import('./pages/almacen/LotesPage'));
 const PickingPage          = lazy(() => import('./pages/almacen/PickingPage'));
 const TraspasosPage        = lazy(() => import('./pages/almacen/TraspasosPage'));
 const ValoracionPage       = lazy(() => import('./pages/almacen/ValoracionPage'));
+const MultiAlmacenPage     = lazy(() => import('./pages/almacen/MultiAlmacenPage'));
 const NuevoDocumentoVentaPage = lazy(() => import('./pages/ventas/NuevoDocumentoVentaPage'));
 const PresupuestosPage     = lazy(() => import('./pages/ventas/PresupuestosPage'));
 const PedidosVentaPage     = lazy(() => import('./pages/ventas/PedidosVentaPage'));
@@ -129,6 +130,7 @@ export default function App() {
                   <Route path="/almacen/picking" element={<PickingPage />} />
                   <Route path="/almacen/traspasos" element={<TraspasosPage />} />
                   <Route path="/almacen/valoracion" element={<ValoracionPage />} />
+                  <Route path="/almacen/multi" element={<MultiAlmacenPage />} />
                   <Route path="/ventas" element={<Navigate to="/ventas/presupuestos" replace />} />
                   <Route path="/ventas/nuevo/:tipo" element={<NuevoDocumentoVentaPage />} />
                   <Route path="/ventas/presupuestos" element={<PresupuestosPage />} />

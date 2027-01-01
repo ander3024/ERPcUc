@@ -26,6 +26,7 @@ export default function AlbaranDetalle({ id, onClose, onRefresh }: Props) {
   const [confirm,  setConfirm]  = useState('');
   const [editMode, setEditMode] = useState(false);
   const [obs,      setObs]      = useState('');
+  const [cadena,   setCadena]   = useState<any[]>([]);
 
   const token   = localStorage.getItem('accessToken');
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
@@ -39,6 +40,8 @@ export default function AlbaranDetalle({ id, onClose, onRefresh }: Props) {
       const d = await r.json();
       setAlbaran(d);
       setObs(d.observaciones || '');
+      fetch(`${API}/ventas/workflow/cadena/albaran/${id}`, { headers })
+        .then(r => r.json()).then(d => setCadena(d.cadena || [])).catch(() => {});
     } catch { showToast('Error al cargar'); }
     finally { setLoading(false); }
   };
@@ -193,6 +196,29 @@ export default function AlbaranDetalle({ id, onClose, onRefresh }: Props) {
                   <div className="flex justify-between text-sm font-bold text-white pt-1 border-t border-slate-700 mt-1">
                     <span>Total</span><span>{fmt(Number(albaran.total))}</span>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* Cadena documental */}
+            {cadena.length > 1 && (
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Cadena documental</h3>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {cadena.map((c: any, i: number) => (
+                    <div key={c.id} className="flex items-center gap-1">
+                      <div className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border ${
+                        c.tipo === 'presupuesto' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                        c.tipo === 'pedido' ? 'bg-purple-500/10 text-purple-400 border-purple-500/20' :
+                        c.tipo === 'albaran' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
+                        'bg-green-500/10 text-green-400 border-green-500/20'
+                      } ${c.id === id ? 'ring-1 ring-white/30' : ''}`}>
+                        <span className="opacity-60">{c.tipo === 'presupuesto' ? 'PRES' : c.tipo === 'pedido' ? 'PED' : c.tipo === 'albaran' ? 'ALB' : 'FAC'}</span>{' '}
+                        {c.numero}
+                      </div>
+                      {i < cadena.length - 1 && <span className="text-slate-600 text-xs">→</span>}
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

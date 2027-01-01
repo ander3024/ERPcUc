@@ -25,6 +25,7 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
   const [working, setWorking]       = useState('');
   const [toast, setToast]           = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
+  const [cadena, setCadena]         = useState<any[]>([]);
 
   const token   = localStorage.getItem('accessToken');
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
@@ -33,7 +34,11 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
   const cargar = async () => {
     if (!presupuestoId) return;
     setLoading(true);
-    try { setDoc(await fetch(`${API}/presupuestos/${presupuestoId}`, { headers }).then(r => r.json())); }
+    try {
+      setDoc(await fetch(`${API}/presupuestos/${presupuestoId}`, { headers }).then(r => r.json()));
+      fetch(`${API}/workflow/cadena/presupuesto/${presupuestoId}`, { headers })
+        .then(r => r.json()).then(d => setCadena(d.cadena || [])).catch(() => {});
+    }
     catch { showToast('Error al cargar'); } finally { setLoading(false); }
   };
 
@@ -52,6 +57,15 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
     const res = await fetch(`${API}/presupuestos/${presupuestoId}/convertir-pedido`, { method: 'POST', headers, body: '{}' });
     const d = await res.json();
     if (res.ok) { showToast('✅ Pedido creado'); await cargar(); onUpdated(); }
+    else showToast(d.error || 'Error al convertir');
+    setWorking('');
+  };
+
+  const convertirFactura = async () => {
+    setWorking('fact');
+    const res = await fetch(`${API}/workflow/presupuesto-a-factura/${presupuestoId}`, { method: 'POST', headers, body: '{}' });
+    const d = await res.json();
+    if (res.ok) { showToast(`✅ ${d.message || 'Factura creada'}`); await cargar(); onUpdated(); }
     else showToast(d.error || 'Error al convertir');
     setWorking('');
   };
@@ -150,6 +164,28 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
               )}
             </div>
 
+            {cadena.length > 1 && (
+              <div className="p-5 border-b border-slate-800">
+                <h3 className="text-[10px] text-slate-500 uppercase tracking-wider mb-3">Cadena documental</h3>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {cadena.map((c: any, i: number) => (
+                    <div key={c.id} className="flex items-center gap-1">
+                      <div className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border ${
+                        c.tipo === 'presupuesto' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                        c.tipo === 'pedido' ? 'bg-purple-500/10 text-purple-400 border-purple-500/20' :
+                        c.tipo === 'albaran' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
+                        'bg-green-500/10 text-green-400 border-green-500/20'
+                      } ${c.id === presupuestoId ? 'ring-1 ring-white/30' : ''}`}>
+                        <span className="opacity-60">{c.tipo === 'presupuesto' ? 'PRES' : c.tipo === 'pedido' ? 'PED' : c.tipo === 'albaran' ? 'ALB' : 'FAC'}</span>{' '}
+                        {c.numero}
+                      </div>
+                      {i < cadena.length - 1 && <span className="text-slate-600 text-xs">→</span>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {doc.observaciones && (
               <div className="p-5">
                 <h3 className="text-[10px] text-slate-500 uppercase tracking-wider mb-2">Observaciones</h3>
@@ -166,9 +202,14 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
             {doc.estado === 'ENVIADO'   && <button onClick={() => cambiarEstado('ACEPTADO')} disabled={!!working} className="px-3 py-2 text-xs bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-40 font-medium">Aceptar</button>}
             {doc.estado === 'ENVIADO'   && <button onClick={() => cambiarEstado('RECHAZADO')} disabled={!!working} className="px-3 py-2 text-xs bg-red-500/10 text-red-400 border border-red-500/20 rounded-lg hover:bg-red-500/20 transition-colors">Rechazar</button>}
             {doc.estado === 'ACEPTADO'  && (
-              <button onClick={convertirPedido} disabled={!!working} className="px-3 py-2 text-xs bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-40 font-medium">
-                {working === 'conv' ? '...' : '→ Convertir a pedido'}
-              </button>
+              <>
+                <button onClick={convertirPedido} disabled={!!working} className="px-3 py-2 text-xs bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-40 font-medium">
+                  {working === 'conv' ? '...' : '→ Pedido'}
+                </button>
+                <button onClick={convertirFactura} disabled={!!working} className="px-3 py-2 text-xs bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors disabled:opacity-40 font-medium">
+                  {working === 'fact' ? '...' : '→ Factura directa'}
+                </button>
+              </>
             )}
             {!['RECHAZADO','CADUCADO'].includes(doc.estado) && (
               <button onClick={() => cambiarEstado('CADUCADO')} disabled={!!working} className="px-3 py-2 text-xs bg-slate-700 text-slate-400 rounded-lg hover:bg-slate-600 transition-colors">Caducar</button>

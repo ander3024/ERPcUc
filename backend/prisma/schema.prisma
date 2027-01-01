@@ -405,6 +405,8 @@ model Articulo {
   variantes       VarianteArticulo[]
   atributos       AtributoArticulo[]
   esProductoPadre Boolean   @default(false)
+  stockAlmacenes     StockAlmacen[]
+  movimientosAlmacen MovimientoAlmacen[]
 
   @@map("articulos")
 }
@@ -2801,6 +2803,9 @@ model Almacen {
   traspasosSalida  TraspasoStock[] @relation("TraspasoOrigen")
   traspasosEntrada TraspasoStock[] @relation("TraspasoDestino")
   lotes            LoteArticulo[]
+  stocks           StockAlmacen[]
+  movimientosOrigen  MovimientoAlmacen[] @relation("MovOrigenAlmacen")
+  movimientosDestino MovimientoAlmacen[] @relation("MovDestinoAlmacen")
 
   @@map("almacenes")
 }
@@ -3183,6 +3188,45 @@ model EjecucionTarea {
 
   @@index([tareaId])
   @@map("ejecuciones_tareas")
+}
+
+// ============================================
+// MULTI-ALMACÉN: Stock por ubicación
+// ============================================
+
+model StockAlmacen {
+  id          String   @id @default(cuid())
+  articuloId  String
+  almacenId   String
+  cantidad    Float    @default(0)
+  stockMinimo Float    @default(0)
+  ubicacion   String?
+
+  articulo    Articulo @relation(fields: [articuloId], references: [id])
+  almacen     Almacen  @relation(fields: [almacenId], references: [id])
+
+  @@unique([articuloId, almacenId])
+  @@map("stock_almacen")
+}
+
+model MovimientoAlmacen {
+  id               String   @id @default(cuid())
+  articuloId       String
+  almacenOrigenId  String?
+  almacenDestinoId String?
+  cantidad         Float
+  tipo             String
+  motivo           String?
+  documentoTipo    String?
+  documentoId      String?
+  usuarioId        String?
+  createdAt        DateTime @default(now())
+
+  articulo       Articulo @relation(fields: [articuloId], references: [id])
+  almacenOrigen  Almacen? @relation("MovOrigenAlmacen", fields: [almacenOrigenId], references: [id])
+  almacenDestino Almacen? @relation("MovDestinoAlmacen", fields: [almacenDestinoId], references: [id])
+
+  @@map("movimientos_almacen")
 }
 
 // Webhooks (definidos arriba en Bloque 7: Integraciones)

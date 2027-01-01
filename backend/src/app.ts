@@ -18,6 +18,7 @@ import authRouter from './modules/auth/auth.router';
 import clientesRouter from './modules/clientes/clientes.router';
 import articulosRouter from './modules/articulos/articulos.router';
 import almacenRouter from './modules/almacen/almacen.router';
+import multiAlmacenRouter from './modules/almacen/multi-almacen.router';
 import ventasRouter from './modules/ventas/ventas.router';
 import facturasRouter from './modules/facturas/facturas.router';
 import comprasRouter from './modules/compras/compras.router';
@@ -140,6 +141,7 @@ app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN')
 app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), pickingRouter);
 app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), traspasosRouter);
 app.use('/almacen', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), valoracionRouter);
+app.use('/almacenes', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), multiAlmacenRouter);
 app.post('/ventas/presupuestos/:id/generar-firma', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), generarFirmaToken);
 app.use('/ventas/recurrentes', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), recurrentesRouter);
 app.use('/ventas/recordatorios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), recordatoriosRouter);
