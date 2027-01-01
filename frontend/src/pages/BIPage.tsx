@@ -385,6 +385,7 @@ export default function BIPage() {
   const [agentes, setAgentes] = useState<AgenteVentas[]>([]);
   const [abcClientes, setAbcClientes] = useState<AbcCliente[]>([]);
   const [familias, setFamilias] = useState<FamiliaVentas[]>([]);
+  const [embudo, setEmbudo] = useState<any>(null);
 
   const fetchAll = useCallback(async (y: number) => {
     setLoading(true);
@@ -392,7 +393,7 @@ export default function BIPage() {
     try {
       const [
         rKpi, rMensual, rClientes, rArticulos, rMargen,
-        rCartera, rComp, rAgentes, rAbc, rFamilias
+        rCartera, rComp, rAgentes, rAbc, rFamilias, rEmbudo
       ] = await Promise.all([
         fetch(`${API}/bi/kpis?year=${y}`, h).then(r => r.ok ? r.json() : null),
         fetch(`${API}/bi/ventas-mensual?year=${y}`, h).then(r => r.ok ? r.json() : null),
@@ -404,6 +405,7 @@ export default function BIPage() {
         fetch(`${API}/bi/ventas-por-agente?year=${y}`, h).then(r => r.ok ? r.json() : null),
         fetch(`${API}/bi/abc-clientes?year=${y}`, h).then(r => r.ok ? r.json() : null),
         fetch(`${API}/bi/ventas-por-familia?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/embudo-ventas?year=${y}`, h).then(r => r.ok ? r.json() : null),
       ]);
       if (rKpi) setKpis(rKpi);
       if (rMensual?.meses) setVentasMensual(rMensual.meses);
@@ -415,6 +417,7 @@ export default function BIPage() {
       if (rAgentes?.agentes) setAgentes(rAgentes.agentes);
       if (rAbc?.clientes) setAbcClientes(rAbc.clientes);
       if (rFamilias?.familias) setFamilias(rFamilias.familias);
+      if (rEmbudo) setEmbudo(rEmbudo);
     } catch (e: any) {
       toast.error('Error cargando datos BI: ' + (e.message || 'Error desconocido'));
     } finally {
@@ -691,6 +694,66 @@ export default function BIPage() {
           </>
         )}
       </div>
+
+      {/* Sales Funnel */}
+      {!loading && embudo && (
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+          <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-purple-400" />
+            Embudo de ventas {year}
+          </h3>
+          <div className="grid grid-cols-2 gap-6">
+            {/* Funnel visualization */}
+            <div className="space-y-2">
+              {(() => {
+                const maxTotal = Math.max(...embudo.etapas.map((e: any) => e.total), 1);
+                const colors = ['#8b5cf6', '#3b82f6', '#06b6d4', '#10b981'];
+                return embudo.etapas.map((etapa: any, i: number) => {
+                  const pct = (etapa.total / maxTotal) * 100;
+                  return (
+                    <div key={i}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-sm text-slate-300 font-medium">{etapa.nombre}</span>
+                        <span className="text-sm text-white font-semibold">{etapa.total} — {fmtEur(etapa.importe)}</span>
+                      </div>
+                      <div className="relative h-8 bg-slate-700/50 rounded-lg overflow-hidden flex items-center justify-center">
+                        <div className="absolute left-0 top-0 h-full rounded-lg transition-all duration-700" style={{ width: `${pct}%`, backgroundColor: colors[i], opacity: 0.7 }} />
+                        <span className="relative text-xs text-white font-medium z-10">{pct.toFixed(0)}%</span>
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+            {/* Conversion rates */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tasas de conversión</h4>
+              {[
+                { label: 'Presupuesto → Pedido', value: embudo.conversiones.presupuestoAPedido, color: 'text-purple-400' },
+                { label: 'Presupuesto → Factura', value: embudo.conversiones.presupuestoAFactura, color: 'text-blue-400' },
+                { label: 'Albarán → Factura', value: embudo.conversiones.albaranAFactura, color: 'text-cyan-400' },
+                { label: 'Factura → Cobrada', value: embudo.conversiones.facturaACobrada, color: 'text-emerald-400' },
+              ].map((c, i) => (
+                <div key={i} className="flex items-center justify-between">
+                  <span className="text-sm text-slate-400">{c.label}</span>
+                  <div className="flex items-center gap-2">
+                    <div className="w-24 h-2 bg-slate-700 rounded-full overflow-hidden">
+                      <div className={`h-full rounded-full`} style={{ width: `${Math.min(c.value, 100)}%`, backgroundColor: c.color.replace('text-', '').includes('purple') ? '#8b5cf6' : c.color.includes('blue') ? '#3b82f6' : c.color.includes('cyan') ? '#06b6d4' : '#10b981' }} />
+                    </div>
+                    <span className={`text-sm font-semibold ${c.color}`}>{c.value}%</span>
+                  </div>
+                </div>
+              ))}
+              <div className="pt-3 mt-3 border-t border-slate-700">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-slate-400">Valor pipeline activo</span>
+                  <span className="text-lg font-bold text-white">{fmtEur(embudo.valorPipeline)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Row 6: Top Articles table */}
       {!loading && topArticulos.length > 0 && (

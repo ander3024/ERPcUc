@@ -986,4 +986,75 @@ router.get('/ventas-por-familia', async (req: any, res: Response) => {
   }
 });
 
+// 11. GET /embudo-ventas - Sales funnel analysis
+router.get('/embudo-ventas', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+
+    const [presStats, pedStats, albStats, facStats, convPaP, convPaF, convAaF] = await Promise.all([
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS total, COALESCE(SUM(total), 0) AS importe,
+          COUNT(*) FILTER (WHERE estado = 'ACEPTADO')::int AS aceptados,
+          COUNT(*) FILTER (WHERE estado = 'RECHAZADO')::int AS rechazados,
+          COUNT(*) FILTER (WHERE estado = 'CADUCADO')::int AS caducados
+        FROM presupuestos WHERE EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS total, COALESCE(SUM(total), 0) AS importe,
+          COUNT(*) FILTER (WHERE estado = 'SERVIDO')::int AS servidos,
+          COUNT(*) FILTER (WHERE estado = 'CANCELADO')::int AS cancelados
+        FROM pedidos_venta WHERE EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS total, COALESCE(SUM(total), 0) AS importe,
+          COUNT(*) FILTER (WHERE estado = 'FACTURADO')::int AS facturados
+        FROM albaranes_venta WHERE EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS total, COALESCE(SUM(total), 0) AS importe,
+          COUNT(*) FILTER (WHERE estado = 'COBRADA')::int AS cobradas
+        FROM facturas WHERE estado != 'ANULADA' AND "esAbono" = false AND EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS total FROM presupuestos
+        WHERE estado = 'ACEPTADO' AND EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS total FROM presupuestos
+        WHERE estado = 'ACEPTADO' AND EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS total FROM albaranes_venta
+        WHERE estado = 'FACTURADO' AND EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+    ]);
+
+    const p = presStats[0], pe = pedStats[0], a = albStats[0], f = facStats[0];
+    const totalPres = Number(p?.total || 0);
+    const totalPed = Number(pe?.total || 0);
+    const totalAlb = Number(a?.total || 0);
+    const totalFac = Number(f?.total || 0);
+
+    res.json({
+      year,
+      etapas: [
+        { nombre: 'Presupuestos', total: totalPres, importe: Math.round(Number(p?.importe || 0) * 100) / 100, aceptados: Number(p?.aceptados || 0), rechazados: Number(p?.rechazados || 0), caducados: Number(p?.caducados || 0) },
+        { nombre: 'Pedidos', total: totalPed, importe: Math.round(Number(pe?.importe || 0) * 100) / 100, servidos: Number(pe?.servidos || 0), cancelados: Number(pe?.cancelados || 0) },
+        { nombre: 'Albaranes', total: totalAlb, importe: Math.round(Number(a?.importe || 0) * 100) / 100, facturados: Number(a?.facturados || 0) },
+        { nombre: 'Facturas', total: totalFac, importe: Math.round(Number(f?.importe || 0) * 100) / 100, cobradas: Number(f?.cobradas || 0) },
+      ],
+      conversiones: {
+        presupuestoAPedido: totalPres > 0 ? Math.round((Number(convPaP[0]?.total || 0) / totalPres) * 10000) / 100 : 0,
+        presupuestoAFactura: totalPres > 0 ? Math.round((Number(convPaF[0]?.total || 0) / totalPres) * 10000) / 100 : 0,
+        albaranAFactura: totalAlb > 0 ? Math.round((Number(convAaF[0]?.total || 0) / totalAlb) * 10000) / 100 : 0,
+        facturaACobrada: totalFac > 0 ? Math.round((Number(f?.cobradas || 0) / totalFac) * 10000) / 100 : 0,
+      },
+      valorPipeline: Math.round((Number(p?.importe || 0) + Number(pe?.importe || 0)) * 100) / 100,
+    });
+  } catch (error: any) {
+    console.error('BI embudo-ventas error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 export default router;

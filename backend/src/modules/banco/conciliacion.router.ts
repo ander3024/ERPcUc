@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { AuthRequest } from '../../middleware/auth';
 import * as svc from './conciliacion.service';
+import { parseNorma43, parseOFX } from './norma43.parser';
 
 const router = Router();
 
@@ -19,6 +20,32 @@ router.get('/conciliacion/pendientes/:cuentaId', async (req: AuthRequest, res: R
 router.post('/conciliacion/importar/:cuentaId', async (req: AuthRequest, res: Response) => {
   try { res.json(await svc.importarMovimientos(req.params.cuentaId, req.body.movimientos)); }
   catch (e: any) { res.status(400).json({ error: e.message }); }
+});
+
+router.post('/conciliacion/importar-fichero/:cuentaId', async (req: AuthRequest, res: Response) => {
+  try {
+    const { contenido, formato } = req.body;
+    if (!contenido) return res.status(400).json({ error: 'Contenido requerido' });
+
+    let parsed;
+    if (formato === 'norma43' || formato === 'n43') {
+      parsed = parseNorma43(contenido);
+    } else if (formato === 'ofx' || formato === 'qfx') {
+      parsed = parseOFX(contenido);
+    } else {
+      return res.status(400).json({ error: 'Formato no soportado. Use norma43 u ofx.' });
+    }
+
+    const result = await svc.importarMovimientos(req.params.cuentaId, parsed.movimientos);
+    res.json({
+      ...result,
+      formato,
+      cuentaDetectada: parsed.cuentaIBAN,
+      saldoInicial: parsed.saldoInicial,
+      saldoFinal: parsed.saldoFinal,
+      periodo: parsed.fechaInicial && parsed.fechaFinal ? `${parsed.fechaInicial} a ${parsed.fechaFinal}` : undefined,
+    });
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 
 router.post('/conciliacion/auto/:cuentaId', async (req: AuthRequest, res: Response) => {
