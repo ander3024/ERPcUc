@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma } from '../../config/database';
 import { AuthRequest } from '../../middleware/auth';
+import { getSugerenciasReposicion, generarPedidoCompra, checkStockMinimos } from '../../services/auto-reposicion.service';
 
 const router = Router();
 
@@ -416,13 +417,14 @@ router.get('/reposicion', async (req: AuthRequest, res: Response) => {
       where: { controlStock: true, activo: true },
       include: {
         familia: { select: { nombre: true } },
+        proveedorHabitual: { select: { id: true, nombre: true } },
       },
       orderBy: { nombre: 'asc' },
     });
 
     let filtered = articulos;
     if (filtro === 'bajo_minimo') {
-      filtered = articulos.filter(a => a.stockActual <= a.stockMinimo);
+      filtered = articulos.filter(a => a.stockMinimo > 0 && a.stockActual <= a.stockMinimo);
     } else if (filtro === 'bajo_pedido') {
       filtered = articulos.filter(a => a.puntoPedido > 0 && a.stockActual <= a.puntoPedido);
     }
@@ -435,6 +437,49 @@ router.get('/reposicion', async (req: AuthRequest, res: Response) => {
     res.json({ data, total: data.length });
   } catch (error) {
     res.status(500).json({ error: 'Error obteniendo artículos para reposición' });
+  }
+});
+
+// GET /almacen/reposicion/sugerencias
+router.get('/reposicion/sugerencias', async (_req: AuthRequest, res: Response) => {
+  try {
+    const sugerencias = await getSugerenciasReposicion();
+    const totalCoste = sugerencias.reduce((s, a) => s + a.importeEstimado, 0);
+    const sinStock = sugerencias.filter(s => s.stockActual <= 0).length;
+    res.json({
+      sugerencias,
+      resumen: {
+        total: sugerencias.length,
+        sinStock,
+        bajoMinimo: sugerencias.length - sinStock,
+        costeEstimado: Math.round(totalCoste * 100) / 100,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Error obteniendo sugerencias de reposición' });
+  }
+});
+
+// POST /almacen/reposicion/generar-pedido
+router.post('/reposicion/generar-pedido', async (req: AuthRequest, res: Response) => {
+  try {
+    const { items, proveedorId } = req.body;
+    if (!items?.length) return res.status(400).json({ error: 'Se requieren artículos' });
+    if (!proveedorId) return res.status(400).json({ error: 'Se requiere proveedor' });
+    const pedido = await generarPedidoCompra(items, proveedorId, req.user!.id);
+    res.status(201).json(pedido);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Error generando pedido de compra' });
+  }
+});
+
+// POST /almacen/reposicion/check
+router.post('/reposicion/check', async (_req: AuthRequest, res: Response) => {
+  try {
+    const result = await checkStockMinimos();
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Error verificando stock' });
   }
 });
 
@@ -490,6 +535,57 @@ router.delete('/unidades/:id', async (req: AuthRequest, res: Response) => {
     res.json({ ok: true });
   } catch (error) {
     res.status(500).json({ error: 'Error eliminando unidad' });
+  }
+});
+
+// ============================================
+// AUTO-REPOSICIÓN
+// ============================================
+
+router.get('/reposicion/sugerencias', async (_req: AuthRequest, res: Response) => {
+  try {
+    const sugerencias = await getSugerenciasReposicion();
+    const porProveedor = new Map<string, { proveedor: string; items: number; total: number }>();
+    for (const s of sugerencias) {
+      const key = s.proveedorId || 'sin-proveedor';
+      const entry = porProveedor.get(key) || { proveedor: s.proveedorNombre || 'Sin proveedor', items: 0, total: 0 };
+      entry.items++;
+      entry.total += s.importeEstimado;
+      porProveedor.set(key, entry);
+    }
+    res.json({
+      sugerencias,
+      resumen: {
+        totalArticulos: sugerencias.length,
+        sinStock: sugerencias.filter(s => s.stockActual <= 0).length,
+        importeTotal: Math.round(sugerencias.reduce((s, i) => s + i.importeEstimado, 0) * 100) / 100,
+        porProveedor: Array.from(porProveedor.entries()).map(([id, v]) => ({ proveedorId: id, ...v })),
+      },
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/reposicion/generar-pedido', async (req: AuthRequest, res: Response) => {
+  try {
+    const { items, proveedorId } = req.body;
+    if (!items?.length || !proveedorId) {
+      return res.status(400).json({ error: 'Se requieren items y proveedorId' });
+    }
+    const pedido = await generarPedidoCompra(items, proveedorId, req.user!.id);
+    res.json(pedido);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/reposicion/check', async (_req: AuthRequest, res: Response) => {
+  try {
+    const result = await checkStockMinimos();
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
   }
 });
 
