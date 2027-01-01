@@ -1189,7 +1189,7 @@ router.get('/aging-proveedores', async (req: any, res: Response) => {
       JOIN proveedores p ON p.id = fc."proveedorId"
       LEFT JOIN LATERAL (
         SELECT SUM(pg.importe) AS total_pagado
-        FROM pagos pg WHERE pg."facturaCompraId" = fc.id
+        FROM pagos pg WHERE pg."facturaId" = fc.id
       ) pagado ON true
       WHERE fc.estado != 'ANULADA'
       GROUP BY p.id, p.nombre, p."cifNif"
