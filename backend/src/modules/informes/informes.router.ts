@@ -4,6 +4,7 @@ import { generateModelo303 } from './modelo303.service';
 import { calcularModelo347 } from './modelo347.service';
 import { calcularModelo349 } from './modelo349.service';
 import { generarModelo303PDF } from './modelo303-pdf.generator';
+import { generarLibroFacturasEmitidasPDF, generarLibroFacturasRecibidasPDF } from './libro-facturas-pdf.generator';
 import nodemailer from 'nodemailer';
 // @ts-ignore
 import { redis } from '../../config/redis';
@@ -802,6 +803,30 @@ router.get('/modelo-303', async (req: any, res: any) => {
     const compensar = parseFloat(req.query.compensar as string) || 0;
     const data = await generateModelo303(year, trimestre, compensar);
     res.json(data);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /informes/libro-facturas-emitidas/pdf?year=2026&trimestre=1
+router.get('/libro-facturas-emitidas/pdf', async (req: any, res: any) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const trimestre = req.query.trimestre ? parseInt(req.query.trimestre as string) : undefined;
+    const pdf = await generarLibroFacturasEmitidasPDF(year, trimestre);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="libro-facturas-emitidas-${year}${trimestre ? `-${trimestre}T` : ''}.pdf"`);
+    res.send(pdf);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /informes/libro-facturas-recibidas/pdf?year=2026&trimestre=1
+router.get('/libro-facturas-recibidas/pdf', async (req: any, res: any) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const trimestre = req.query.trimestre ? parseInt(req.query.trimestre as string) : undefined;
+    const pdf = await generarLibroFacturasRecibidasPDF(year, trimestre);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="libro-facturas-recibidas-${year}${trimestre ? `-${trimestre}T` : ''}.pdf"`);
+    res.send(pdf);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

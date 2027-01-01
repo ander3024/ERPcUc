@@ -222,6 +222,10 @@ export default function ModelosFiscalesPage() {
                         <p className="text-xs text-slate-500 mt-1">
                           {m.datosJson?.numFacturasVenta || 0} fact. venta, {m.datosJson?.numFacturasCompra || 0} fact. compra
                         </p>
+                        <button onClick={() => window.open(`/api/informes/modelo-303/pdf?year=${ejercicio}&trimestre=${t}`, '_blank')}
+                          className="mt-3 w-full flex items-center justify-center gap-2 px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition-colors">
+                          <Download size={12} />Descargar PDF Modelo 303
+                        </button>
                       </div>
                     </div>
                   ) : (
