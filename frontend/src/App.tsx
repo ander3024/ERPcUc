@@ -37,6 +37,7 @@ const NuevaRecurrentePage  = lazy(() => import('./pages/ventas/NuevaRecurrentePa
 const FacturasPage         = lazy(() => import('./pages/facturas/FacturasPage'));
 const FacturaDetalleLegacy = lazy(() => import('./pages/facturas/FacturaDetallePage'));
 const ProveedoresPage      = lazy(() => import('./pages/compras/ProveedoresPage'));
+const ProveedorDetallePage = lazy(() => import('./pages/compras/ProveedorDetallePage'));
 const PedidosCompraPage    = lazy(() => import('./pages/compras/PedidosCompraPage'));
 const AlbaranesCompraPage  = lazy(() => import('./pages/compras/AlbaranesCompraPage'));
 const FacturasCompraPage   = lazy(() => import('./pages/compras/FacturasCompraPage'));
@@ -96,6 +97,8 @@ const BackupPage           = lazy(() => import('./pages/config/BackupPage'));
 const AprobacionesPage     = lazy(() => import('./pages/config/AprobacionesPage'));
 const APIPage              = lazy(() => import('./pages/config/APIPage'));
 const InsightsPage         = lazy(() => import('./pages/insights/InsightsPage'));
+const SchedulerPage        = lazy(() => import('./pages/config/SchedulerPage'));
+const ForecastingPage      = lazy(() => import('./pages/forecasting/ForecastingPage'));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
 
@@ -141,6 +144,7 @@ export default function App() {
                   <Route path="/compras" element={<Navigate to="/compras/pedidos" replace />} />
                   <Route path="/compras/nuevo/:tipo" element={<NuevoDocumentoCompraPage />} />
                   <Route path="/compras/proveedores" element={<ProveedoresPage />} />
+                  <Route path="/compras/proveedores/:id" element={<ProveedorDetallePage />} />
                   <Route path="/compras/pedidos" element={<PedidosCompraPage />} />
                   <Route path="/compras/albaranes" element={<AlbaranesCompraPage />} />
                   <Route path="/compras/facturas" element={<FacturasCompraPage />} />
@@ -199,6 +203,8 @@ export default function App() {
                   <Route path="/incidencias" element={<IncidenciasPage />} />
                   <Route path="/objetivos" element={<ObjetivosPage />} />
                   <Route path="/insights" element={<InsightsPage />} />
+                  <Route path="/config/scheduler" element={<SchedulerPage />} />
+                  <Route path="/forecasting" element={<ForecastingPage />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Route>
               </Route>

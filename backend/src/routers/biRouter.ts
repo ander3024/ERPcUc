@@ -1057,4 +1057,175 @@ router.get('/embudo-ventas', async (req: any, res: Response) => {
   }
 });
 
+// 12. GET /rentabilidad-clientes - Profitability per client
+router.get('/rentabilidad-clientes', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
+
+    const rows = await prisma.$queryRawUnsafe<any[]>(`
+      SELECT
+        c.id, c.nombre, c."cifNif",
+        SUM(lf."precioUnitario" * lf.cantidad * (1 - COALESCE(lf.descuento, 0) / 100))::float AS ingresos,
+        SUM(COALESCE(a."precioCoste", 0) * lf.cantidad)::float AS coste,
+        COUNT(DISTINCT f.id)::int AS num_facturas,
+        SUM(lf.cantidad)::float AS unidades
+      FROM lineas_factura lf
+      JOIN facturas f ON f.id = lf."facturaId"
+      JOIN clientes c ON c.id = f."clienteId"
+      LEFT JOIN articulos a ON a.id = lf."articuloId"
+      WHERE f.estado != 'ANULADA'
+        AND f."esAbono" = false
+        AND EXTRACT(YEAR FROM f.fecha) = $1
+      GROUP BY c.id, c.nombre, c."cifNif"
+      ORDER BY ingresos DESC
+      LIMIT $2
+    `, year, limit);
+
+    const clientes = rows.map((r: any) => {
+      const ingresos = Math.round(Number(r.ingresos || 0) * 100) / 100;
+      const coste = Math.round(Number(r.coste || 0) * 100) / 100;
+      const margenBruto = Math.round((ingresos - coste) * 100) / 100;
+      const margenPct = ingresos > 0 ? Math.round(((ingresos - coste) / ingresos) * 10000) / 100 : 0;
+      return {
+        id: r.id, nombre: r.nombre, cifNif: r.cifNif,
+        ingresos, coste, margenBruto, margenPct,
+        numFacturas: r.num_facturas,
+        unidades: Math.round(Number(r.unidades || 0) * 100) / 100,
+      };
+    });
+
+    const totales = clientes.reduce((acc: any, c: any) => ({
+      ingresos: acc.ingresos + c.ingresos,
+      coste: acc.coste + c.coste,
+      margenBruto: acc.margenBruto + c.margenBruto,
+    }), { ingresos: 0, coste: 0, margenBruto: 0 });
+
+    res.json({
+      year,
+      clientes,
+      totales: {
+        ...totales,
+        ingresos: Math.round(totales.ingresos * 100) / 100,
+        coste: Math.round(totales.coste * 100) / 100,
+        margenBruto: Math.round(totales.margenBruto * 100) / 100,
+        margenPct: totales.ingresos > 0 ? Math.round(((totales.ingresos - totales.coste) / totales.ingresos) * 10000) / 100 : 0,
+      },
+    });
+  } catch (error: any) {
+    console.error('BI rentabilidad-clientes error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 13. GET /cohort-clientes - Client cohort retention analysis
+router.get('/cohort-clientes', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+
+    const rows = await prisma.$queryRawUnsafe<any[]>(`
+      WITH primera_compra AS (
+        SELECT "clienteId", DATE_TRUNC('month', MIN(fecha))::date AS mes_captacion
+        FROM facturas WHERE estado != 'ANULADA' AND "esAbono" = false
+        GROUP BY "clienteId"
+      ),
+      actividad AS (
+        SELECT DISTINCT f."clienteId", DATE_TRUNC('month', f.fecha)::date AS mes_activo
+        FROM facturas f WHERE f.estado != 'ANULADA' AND f."esAbono" = false
+          AND EXTRACT(YEAR FROM f.fecha) >= $1 - 1
+      )
+      SELECT
+        pc.mes_captacion,
+        a.mes_activo,
+        COUNT(DISTINCT a."clienteId")::int AS clientes_activos
+      FROM primera_compra pc
+      JOIN actividad a ON a."clienteId" = pc."clienteId"
+      WHERE EXTRACT(YEAR FROM pc.mes_captacion) >= $1 - 2
+      GROUP BY pc.mes_captacion, a.mes_activo
+      ORDER BY pc.mes_captacion, a.mes_activo
+    `, year);
+
+    const cohortes: Record<string, Record<string, number>> = {};
+    for (const r of rows) {
+      const captacion = new Date(r.mes_captacion).toISOString().slice(0, 7);
+      const activo = new Date(r.mes_activo).toISOString().slice(0, 7);
+      if (!cohortes[captacion]) cohortes[captacion] = {};
+      cohortes[captacion][activo] = Number(r.clientes_activos);
+    }
+
+    res.json({ year, cohortes });
+  } catch (error: any) {
+    console.error('BI cohort-clientes error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 14. GET /aging-proveedores - Supplier aging (accounts payable)
+router.get('/aging-proveedores', async (req: any, res: Response) => {
+  try {
+    const rows = await prisma.$queryRawUnsafe<any[]>(`
+      SELECT
+        p.id, p.nombre, p."cifNif",
+        SUM(CASE WHEN fc.total - COALESCE(pagado.total_pagado, 0) > 0.01 THEN fc.total - COALESCE(pagado.total_pagado, 0) ELSE 0 END)::float AS pendiente,
+        SUM(CASE
+          WHEN fc.total - COALESCE(pagado.total_pagado, 0) > 0.01
+            AND fc."fechaVencimiento" >= CURRENT_DATE THEN fc.total - COALESCE(pagado.total_pagado, 0)
+          ELSE 0 END)::float AS corriente,
+        SUM(CASE
+          WHEN fc.total - COALESCE(pagado.total_pagado, 0) > 0.01
+            AND fc."fechaVencimiento" < CURRENT_DATE
+            AND fc."fechaVencimiento" >= CURRENT_DATE - INTERVAL '30 days' THEN fc.total - COALESCE(pagado.total_pagado, 0)
+          ELSE 0 END)::float AS de1a30,
+        SUM(CASE
+          WHEN fc.total - COALESCE(pagado.total_pagado, 0) > 0.01
+            AND fc."fechaVencimiento" < CURRENT_DATE - INTERVAL '30 days'
+            AND fc."fechaVencimiento" >= CURRENT_DATE - INTERVAL '60 days' THEN fc.total - COALESCE(pagado.total_pagado, 0)
+          ELSE 0 END)::float AS de31a60,
+        SUM(CASE
+          WHEN fc.total - COALESCE(pagado.total_pagado, 0) > 0.01
+            AND fc."fechaVencimiento" < CURRENT_DATE - INTERVAL '60 days' THEN fc.total - COALESCE(pagado.total_pagado, 0)
+          ELSE 0 END)::float AS masde60
+      FROM facturas_compra fc
+      JOIN proveedores p ON p.id = fc."proveedorId"
+      LEFT JOIN LATERAL (
+        SELECT SUM(pg.importe) AS total_pagado
+        FROM pagos pg WHERE pg."facturaCompraId" = fc.id
+      ) pagado ON true
+      WHERE fc.estado != 'ANULADA'
+      GROUP BY p.id, p.nombre, p."cifNif"
+      HAVING SUM(CASE WHEN fc.total - COALESCE(pagado.total_pagado, 0) > 0.01 THEN 1 ELSE 0 END) > 0
+      ORDER BY pendiente DESC
+    `);
+
+    const round = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+    const proveedores = rows.map((r: any) => ({
+      id: r.id, nombre: r.nombre, cifNif: r.cifNif,
+      pendiente: round(r.pendiente), corriente: round(r.corriente),
+      de1a30: round(r.de1a30), de31a60: round(r.de31a60), masde60: round(r.masde60),
+    }));
+
+    const totales = proveedores.reduce((acc, p) => ({
+      pendiente: acc.pendiente + p.pendiente,
+      corriente: acc.corriente + p.corriente,
+      de1a30: acc.de1a30 + p.de1a30,
+      de31a60: acc.de31a60 + p.de31a60,
+      masde60: acc.masde60 + p.masde60,
+    }), { pendiente: 0, corriente: 0, de1a30: 0, de31a60: 0, masde60: 0 });
+
+    res.json({
+      proveedores,
+      totales: {
+        pendiente: round(totales.pendiente),
+        corriente: round(totales.corriente),
+        de1a30: round(totales.de1a30),
+        de31a60: round(totales.de31a60),
+        masde60: round(totales.masde60),
+      },
+    });
+  } catch (error: any) {
+    console.error('BI aging-proveedores error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 export default router;

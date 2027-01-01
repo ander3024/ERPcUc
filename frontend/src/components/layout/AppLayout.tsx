@@ -6,7 +6,7 @@ import {
   ChevronDown, ChevronRight, LogOut, Bell, Menu,
   BarChart3, FileBarChart, Warehouse, Building2, Search, TruckIcon,
   Package, X, AlertTriangle, Info, Sun, Moon, Star, Keyboard, Plug, Calendar, Clock,
-  Wallet, FolderKanban, Factory, Zap, ShieldCheck, Mail, Check, Plus, Lightbulb
+  Wallet, FolderKanban, Factory, Zap, ShieldCheck, Mail, Check, Plus, Lightbulb, TrendingUp
 } from 'lucide-react';
 import AIAssistantDrawer from '../AIAssistant/AIAssistantDrawer';
 import CommandPalette from '../ui/CommandPalette';
@@ -151,13 +151,13 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Informes', icon: FileBarChart,
+    roles: ['SUPERADMIN', 'ADMIN', 'CONTABLE'],
     children: [
-      { label: 'Ventas', path: '/informes?tab=ventas' },
-      { label: 'Cobros y Pagos', path: '/informes?tab=cobros' },
-      { label: 'Stock', path: '/informes?tab=stock' },
-      { label: 'IVA Trimestral', path: '/informes?tab=iva' },
-      { label: 'Vencimientos', path: '/informes?tab=vencimientos' },
-      { label: 'Cartera cobros', path: '/informes?tab=cartera' },
+      { label: 'Cuenta de Resultados', path: '/informes?tab=cuenta-resultados' },
+      { label: 'Ventas por Periodo', path: '/informes?tab=ventas-periodo' },
+      { label: 'Antiguedad de Deuda', path: '/informes?tab=aging' },
+      { label: 'Rankings', path: '/informes?tab=rankings' },
+      { label: 'Impuestos', path: '/informes?tab=impuestos' },
       { label: 'Constructor BI', path: '/informes/bi' },
       { label: 'Analytics', path: '/informes/analytics' },
     ],
@@ -189,6 +189,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Incidencias', icon: AlertTriangle, path: '/incidencias' },
   { label: 'Objetivos', icon: Zap, path: '/objetivos', roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'] },
   { label: 'Insights', icon: Lightbulb, path: '/insights', roles: ['SUPERADMIN', 'ADMIN'] },
+  { label: 'Forecasting', icon: TrendingUp, path: '/forecasting', roles: ['SUPERADMIN', 'ADMIN'] },
   { label: 'Calendario', icon: Calendar, path: '/calendario' },
   { label: 'TPV', icon: Monitor, path: '/tpv' },
   {
@@ -224,6 +225,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Documentos', path: '/documentos' },
       { label: 'WhatsApp Business', path: '/config/whatsapp' },
       { label: 'Plantillas email', path: '/config/plantillas-email' },
+      { label: 'Tareas programadas', path: '/config/scheduler' },
     ],
     roles: ['SUPERADMIN', 'ADMIN'],
   },

@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { generateModelo303 } from './modelo303.service';
 import { calcularModelo347 } from './modelo347.service';
 import { calcularModelo349 } from './modelo349.service';
+import { generarModelo303PDF } from './modelo303-pdf.generator';
 import nodemailer from 'nodemailer';
 // @ts-ignore
 import { redis } from '../../config/redis';
@@ -804,6 +805,19 @@ router.get('/modelo-303', async (req: any, res: any) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// GET /informes/modelo-303/pdf?year=2026&trimestre=1&compensar=0
+router.get('/modelo-303/pdf', async (req: any, res: any) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const trimestre = parseInt(req.query.trimestre as string) || Math.ceil((new Date().getMonth() + 1) / 3);
+    const compensar = parseFloat(req.query.compensar as string) || 0;
+    const pdf = await generarModelo303PDF(year, trimestre, compensar);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="modelo303-${year}-${trimestre}T.pdf"`);
+    res.send(pdf);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 // ============================================
 // GET /informes/impagados — Panel de impagados completo
 // ============================================
@@ -1005,6 +1019,318 @@ router.get('/modelo-349', async (req: any, res: any) => {
     const trimestre = req.query.trimestre ? parseInt(req.query.trimestre as string) : undefined;
     const data = await calcularModelo349(year, trimestre);
     res.json(data);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
+// CUENTA DE RESULTADOS (P&L)
+// GET /informes/cuenta-resultados?desde=DATE&hasta=DATE
+// ============================================
+router.get('/cuenta-resultados', async (req: any, res: any) => {
+  try {
+    const desde = new Date(req.query.desde as string || new Date(new Date().getFullYear(), 0, 1).toISOString());
+    const hasta = new Date(req.query.hasta as string || new Date().toISOString());
+    hasta.setHours(23, 59, 59, 999);
+
+    const facturas = await prisma.factura.findMany({
+      where: { fecha: { gte: desde, lte: hasta }, estado: { not: 'ANULADA' } },
+      select: { fecha: true, baseImponible: true, total: true, totalIva: true }
+    });
+
+    const facturasCompra = await prisma.facturaCompra.findMany({
+      where: { fecha: { gte: desde, lte: hasta }, estado: { not: 'ANULADA' } },
+      select: { fecha: true, baseImponible: true, total: true, totalIva: true }
+    });
+
+    const mesesMap: Record<string, { mes: string; ingresos: number; gastos: number; beneficio: number; margen: number }> = {};
+
+    // Generar todos los meses en el rango
+    const cur = new Date(desde.getFullYear(), desde.getMonth(), 1);
+    const fin = new Date(hasta.getFullYear(), hasta.getMonth(), 1);
+    while (cur <= fin) {
+      const key = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`;
+      mesesMap[key] = { mes: key, ingresos: 0, gastos: 0, beneficio: 0, margen: 0 };
+      cur.setMonth(cur.getMonth() + 1);
+    }
+
+    facturas.forEach(f => {
+      const d = new Date(f.fecha);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      if (mesesMap[key]) mesesMap[key].ingresos += f.baseImponible || 0;
+    });
+
+    facturasCompra.forEach(f => {
+      const d = new Date(f.fecha);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      if (mesesMap[key]) mesesMap[key].gastos += f.baseImponible || 0;
+    });
+
+    const meses = Object.values(mesesMap).sort((a, b) => a.mes.localeCompare(b.mes));
+    let totalIngresos = 0, totalGastos = 0;
+    meses.forEach(m => {
+      m.beneficio = m.ingresos - m.gastos;
+      m.margen = m.ingresos > 0 ? (m.beneficio / m.ingresos) * 100 : 0;
+      totalIngresos += m.ingresos;
+      totalGastos += m.gastos;
+    });
+
+    res.json({
+      meses,
+      resumen: {
+        totalIngresos,
+        totalGastos,
+        beneficioBruto: totalIngresos - totalGastos,
+        margen: totalIngresos > 0 ? ((totalIngresos - totalGastos) / totalIngresos) * 100 : 0
+      }
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
+// VENTAS POR PERIODO
+// GET /informes/ventas-periodo?desde=DATE&hasta=DATE&agrupar=mes|semana|dia
+// ============================================
+router.get('/ventas-periodo', async (req: any, res: any) => {
+  try {
+    const desde = new Date(req.query.desde as string || new Date(new Date().getFullYear(), 0, 1).toISOString());
+    const hasta = new Date(req.query.hasta as string || new Date().toISOString());
+    hasta.setHours(23, 59, 59, 999);
+    const agrupar = (req.query.agrupar as string) || 'mes';
+    const clienteId = req.query.clienteId as string;
+    const vendedorId = req.query.vendedorId as string;
+
+    const where: any = { fecha: { gte: desde, lte: hasta }, estado: { not: 'ANULADA' } };
+    if (clienteId) where.clienteId = clienteId;
+    if (vendedorId) where.creadorId = vendedorId;
+
+    const facturas = await prisma.factura.findMany({
+      where,
+      select: { fecha: true, total: true, baseImponible: true }
+    });
+
+    const grupos: Record<string, { periodo: string; cantidad: number; total: number; base: number }> = {};
+
+    facturas.forEach(f => {
+      const d = new Date(f.fecha);
+      let key: string;
+      if (agrupar === 'dia') {
+        key = d.toISOString().slice(0, 10);
+      } else if (agrupar === 'semana') {
+        const startOfWeek = new Date(d);
+        startOfWeek.setDate(d.getDate() - d.getDay() + 1);
+        key = startOfWeek.toISOString().slice(0, 10);
+      } else {
+        key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      }
+      if (!grupos[key]) grupos[key] = { periodo: key, cantidad: 0, total: 0, base: 0 };
+      grupos[key].cantidad += 1;
+      grupos[key].total += f.total || 0;
+      grupos[key].base += f.baseImponible || 0;
+    });
+
+    const periodos = Object.values(grupos)
+      .sort((a, b) => a.periodo.localeCompare(b.periodo))
+      .map(g => ({ ...g, promedio: g.cantidad > 0 ? g.total / g.cantidad : 0 }));
+
+    const totalVentas = periodos.reduce((s, p) => s + p.total, 0);
+    const totalFacturas = periodos.reduce((s, p) => s + p.cantidad, 0);
+
+    res.json({
+      periodos,
+      resumen: { totalVentas, totalFacturas, promedioFactura: totalFacturas > 0 ? totalVentas / totalFacturas : 0 }
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
+// AGING (ANTIGÜEDAD DE DEUDA)
+// GET /informes/aging?fecha=DATE
+// ============================================
+router.get('/aging', async (req: any, res: any) => {
+  try {
+    const fecha = req.query.fecha ? new Date(req.query.fecha as string) : new Date();
+
+    const facturasPendientes = await prisma.factura.findMany({
+      where: {
+        estado: { in: ['EMITIDA', 'PARCIALMENTE_COBRADA', 'VENCIDA'] },
+        fecha: { lte: fecha }
+      },
+      select: { id: true, fecha: true, total: true, totalPagado: true, clienteId: true, nombreCliente: true, numeroCompleto: true }
+    });
+
+    const brackets = [
+      { label: '0-30 dias', min: 0, max: 30, total: 0, clientes: {} as Record<string, { nombre: string; total: number; facturas: number }> },
+      { label: '31-60 dias', min: 31, max: 60, total: 0, clientes: {} as Record<string, { nombre: string; total: number; facturas: number }> },
+      { label: '61-90 dias', min: 61, max: 90, total: 0, clientes: {} as Record<string, { nombre: string; total: number; facturas: number }> },
+      { label: '90+ dias', min: 91, max: 99999, total: 0, clientes: {} as Record<string, { nombre: string; total: number; facturas: number }> },
+    ];
+
+    facturasPendientes.forEach(f => {
+      const pendiente = (f.total || 0) - (f.totalPagado || 0);
+      if (pendiente <= 0) return;
+      const dias = Math.floor((fecha.getTime() - new Date(f.fecha).getTime()) / (1000 * 60 * 60 * 24));
+      const bracket = brackets.find(b => dias >= b.min && dias <= b.max);
+      if (bracket) {
+        bracket.total += pendiente;
+        if (!bracket.clientes[f.clienteId]) {
+          bracket.clientes[f.clienteId] = { nombre: f.nombreCliente || 'Sin nombre', total: 0, facturas: 0 };
+        }
+        bracket.clientes[f.clienteId].total += pendiente;
+        bracket.clientes[f.clienteId].facturas += 1;
+      }
+    });
+
+    const totalPendiente = brackets.reduce((s, b) => s + b.total, 0);
+
+    res.json({
+      brackets: brackets.map(b => ({
+        label: b.label,
+        total: b.total,
+        porcentaje: totalPendiente > 0 ? (b.total / totalPendiente) * 100 : 0,
+        clientes: Object.values(b.clientes).sort((a, b) => b.total - a.total)
+      })),
+      totalPendiente
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
+// TOP CLIENTES
+// GET /informes/top-clientes?desde=DATE&hasta=DATE&limite=10
+// ============================================
+router.get('/top-clientes', async (req: any, res: any) => {
+  try {
+    const desde = new Date(req.query.desde as string || new Date(new Date().getFullYear(), 0, 1).toISOString());
+    const hasta = new Date(req.query.hasta as string || new Date().toISOString());
+    hasta.setHours(23, 59, 59, 999);
+    const limite = parseInt(req.query.limite as string) || 10;
+
+    const facturas = await prisma.factura.findMany({
+      where: { fecha: { gte: desde, lte: hasta }, estado: { not: 'ANULADA' } },
+      select: { clienteId: true, nombreCliente: true, total: true, baseImponible: true }
+    });
+
+    const clientesMap: Record<string, { clienteId: string; nombre: string; total: number; base: number; facturas: number }> = {};
+    facturas.forEach(f => {
+      if (!clientesMap[f.clienteId]) {
+        clientesMap[f.clienteId] = { clienteId: f.clienteId, nombre: f.nombreCliente || 'Sin nombre', total: 0, base: 0, facturas: 0 };
+      }
+      clientesMap[f.clienteId].total += f.total || 0;
+      clientesMap[f.clienteId].base += f.baseImponible || 0;
+      clientesMap[f.clienteId].facturas += 1;
+    });
+
+    const ranking = Object.values(clientesMap)
+      .sort((a, b) => b.total - a.total)
+      .slice(0, limite);
+
+    const totalGeneral = facturas.reduce((s, f) => s + (f.total || 0), 0);
+
+    res.json({
+      clientes: ranking.map((c, i) => ({
+        posicion: i + 1,
+        ...c,
+        porcentaje: totalGeneral > 0 ? (c.total / totalGeneral) * 100 : 0
+      })),
+      totalGeneral
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
+// TOP ARTICULOS
+// GET /informes/top-articulos?desde=DATE&hasta=DATE&limite=10
+// ============================================
+router.get('/top-articulos', async (req: any, res: any) => {
+  try {
+    const desde = new Date(req.query.desde as string || new Date(new Date().getFullYear(), 0, 1).toISOString());
+    const hasta = new Date(req.query.hasta as string || new Date().toISOString());
+    hasta.setHours(23, 59, 59, 999);
+    const limite = parseInt(req.query.limite as string) || 10;
+
+    const lineas = await prisma.lineaFactura.findMany({
+      where: {
+        factura: { fecha: { gte: desde, lte: hasta }, estado: { not: 'ANULADA' } }
+      },
+      select: { articuloId: true, referencia: true, descripcion: true, cantidad: true, totalLinea: true, baseLinea: true }
+    });
+
+    const artMap: Record<string, { articuloId: string; referencia: string; descripcion: string; cantidad: number; total: number; base: number; ventas: number }> = {};
+    lineas.forEach(l => {
+      const key = l.articuloId || l.descripcion;
+      if (!artMap[key]) {
+        artMap[key] = { articuloId: l.articuloId || '', referencia: l.referencia || '', descripcion: l.descripcion, cantidad: 0, total: 0, base: 0, ventas: 0 };
+      }
+      artMap[key].cantidad += l.cantidad || 0;
+      artMap[key].total += l.totalLinea || 0;
+      artMap[key].base += l.baseLinea || 0;
+      artMap[key].ventas += 1;
+    });
+
+    const porCantidad = Object.values(artMap).sort((a, b) => b.cantidad - a.cantidad).slice(0, limite);
+    const porIngreso = Object.values(artMap).sort((a, b) => b.total - a.total).slice(0, limite);
+
+    res.json({
+      porCantidad: porCantidad.map((a, i) => ({ posicion: i + 1, ...a })),
+      porIngreso: porIngreso.map((a, i) => ({ posicion: i + 1, ...a }))
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
+// RESUMEN DE IMPUESTOS (IVA repercutido vs soportado)
+// GET /informes/impuestos?desde=DATE&hasta=DATE
+// ============================================
+router.get('/impuestos', async (req: any, res: any) => {
+  try {
+    const desde = new Date(req.query.desde as string || new Date(new Date().getFullYear(), 0, 1).toISOString());
+    const hasta = new Date(req.query.hasta as string || new Date().toISOString());
+    hasta.setHours(23, 59, 59, 999);
+
+    // IVA Repercutido (facturas emitidas)
+    const lineasEmitidas = await prisma.lineaFactura.findMany({
+      where: {
+        factura: { fecha: { gte: desde, lte: hasta }, estado: { not: 'ANULADA' } }
+      },
+      select: { tipoIva: true, baseLinea: true, ivaLinea: true }
+    });
+
+    const repercutido: Record<number, { tipo: number; base: number; cuota: number }> = {};
+    lineasEmitidas.forEach(l => {
+      const t = l.tipoIva || 0;
+      if (!repercutido[t]) repercutido[t] = { tipo: t, base: 0, cuota: 0 };
+      repercutido[t].base += l.baseLinea || 0;
+      repercutido[t].cuota += l.ivaLinea || 0;
+    });
+
+    // IVA Soportado (facturas de compra)
+    const lineasCompra = await prisma.lineaFacturaCompra.findMany({
+      where: {
+        factura: { fecha: { gte: desde, lte: hasta }, estado: { not: 'ANULADA' } }
+      },
+      select: { tipoIva: true, baseLinea: true, ivaLinea: true }
+    });
+
+    const soportado: Record<number, { tipo: number; base: number; cuota: number }> = {};
+    lineasCompra.forEach(l => {
+      const t = l.tipoIva || 0;
+      if (!soportado[t]) soportado[t] = { tipo: t, base: 0, cuota: 0 };
+      soportado[t].base += l.baseLinea || 0;
+      soportado[t].cuota += l.ivaLinea || 0;
+    });
+
+    const totalRepercutido = Object.values(repercutido).reduce((s, r) => s + r.cuota, 0);
+    const totalSoportado = Object.values(soportado).reduce((s, r) => s + r.cuota, 0);
+
+    res.json({
+      repercutido: Object.values(repercutido).sort((a, b) => b.tipo - a.tipo),
+      soportado: Object.values(soportado).sort((a, b) => b.tipo - a.tipo),
+      totalRepercutido,
+      totalSoportado,
+      liquidacion: totalRepercutido - totalSoportado,
+      baseRepercutido: Object.values(repercutido).reduce((s, r) => s + r.base, 0),
+      baseSoportado: Object.values(soportado).reduce((s, r) => s + r.base, 0)
+    });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

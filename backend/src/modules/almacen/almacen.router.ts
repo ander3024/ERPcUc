@@ -136,6 +136,178 @@ router.post('/articulos', async (req: AuthRequest, res: Response) => {
   }
 });
 
+// GET /almacen/articulos/:id/analytics
+router.get('/articulos/:id/analytics', async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    // Check article exists + get basic data
+    const articulo = await prisma.articulo.findUnique({ where: { id }, select: { id: true, precioVenta: true, precioCoste: true, stockActual: true, controlStock: true } });
+    if (!articulo) return res.status(404).json({ error: 'Articulo no encontrado' });
+
+    const hace12Meses = new Date();
+    hace12Meses.setMonth(hace12Meses.getMonth() - 12);
+    hace12Meses.setDate(1);
+    hace12Meses.setHours(0, 0, 0, 0);
+
+    const [ventas12Meses, topClientes, ultimaVentaRows, ultimaCompraRows, totalVendido12m] = await Promise.all([
+      // 1. Monthly sales last 12 months
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          EXTRACT(YEAR FROM f.fecha)::int AS anyo,
+          EXTRACT(MONTH FROM f.fecha)::int AS mes,
+          COALESCE(SUM(lf.cantidad), 0) AS cantidad,
+          COALESCE(SUM(lf."totalLinea"), 0) AS ingresos
+        FROM lineas_factura lf
+        JOIN facturas f ON f.id = lf."facturaId"
+        WHERE lf."articuloId" = $1
+          AND f.estado != 'ANULADA'
+          AND f."esAbono" = false
+          AND f.fecha >= $2
+        GROUP BY EXTRACT(YEAR FROM f.fecha), EXTRACT(MONTH FROM f.fecha)
+        ORDER BY anyo, mes
+      `, id, hace12Meses),
+
+      // 2. Top 5 clients
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          c.id AS "clienteId",
+          c.nombre,
+          COALESCE(SUM(lf.cantidad), 0) AS cantidad,
+          COALESCE(SUM(lf."totalLinea"), 0) AS total
+        FROM lineas_factura lf
+        JOIN facturas f ON f.id = lf."facturaId"
+        JOIN clientes c ON c.id = f."clienteId"
+        WHERE lf."articuloId" = $1
+          AND f.estado != 'ANULADA'
+          AND f."esAbono" = false
+        GROUP BY c.id, c.nombre
+        ORDER BY total DESC
+        LIMIT 5
+      `, id),
+
+      // 3. Last sale
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          f.fecha,
+          f."numeroCompleto" AS factura,
+          lf."precioUnitario" AS precio,
+          lf.cantidad,
+          c.nombre AS cliente
+        FROM lineas_factura lf
+        JOIN facturas f ON f.id = lf."facturaId"
+        JOIN clientes c ON c.id = f."clienteId"
+        WHERE lf."articuloId" = $1
+          AND f.estado != 'ANULADA'
+          AND f."esAbono" = false
+        ORDER BY f.fecha DESC
+        LIMIT 1
+      `, id),
+
+      // 4. Last purchase
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          fc.fecha,
+          fc."numeroProveedor" AS factura,
+          lfc."precioUnitario" AS precio,
+          lfc.cantidad,
+          p.nombre AS proveedor
+        FROM lineas_factura_compra lfc
+        JOIN facturas_compra fc ON fc.id = lfc."facturaId"
+        JOIN proveedores p ON p.id = fc."proveedorId"
+        WHERE lfc."articuloId" = $1
+          AND fc.estado != 'ANULADA'
+        ORDER BY fc.fecha DESC
+        LIMIT 1
+      `, id),
+
+      // 5. Total sold in last 12 months (for rotation/days)
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COALESCE(SUM(lf.cantidad), 0) AS total
+        FROM lineas_factura lf
+        JOIN facturas f ON f.id = lf."facturaId"
+        WHERE lf."articuloId" = $1
+          AND f.estado != 'ANULADA'
+          AND f."esAbono" = false
+          AND f.fecha >= $2
+      `, id, hace12Meses),
+    ]);
+
+    // Format monthly sales into 12-month array
+    const mesesNombres = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const now = new Date();
+    const ventasMapa: Record<string, { cantidad: number; ingresos: number }> = {};
+    for (const r of ventas12Meses) {
+      ventasMapa[`${r.anyo}-${r.mes}`] = { cantidad: Number(r.cantidad), ingresos: Number(r.ingresos) };
+    }
+    const ventasMensuales = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${d.getMonth() + 1}`;
+      const entry = ventasMapa[key] || { cantidad: 0, ingresos: 0 };
+      ventasMensuales.push({
+        anyo: d.getFullYear(),
+        mes: d.getMonth() + 1,
+        mesNombre: mesesNombres[d.getMonth()],
+        cantidad: entry.cantidad,
+        ingresos: Math.round(entry.ingresos * 100) / 100,
+      });
+    }
+
+    // Margin
+    const margen = articulo.precioCoste > 0
+      ? Math.round((articulo.precioVenta - articulo.precioCoste) / articulo.precioCoste * 10000) / 100
+      : null;
+
+    // Rotation & days of stock
+    const unidadesVendidas = Number(totalVendido12m[0]?.total || 0);
+    const rotacion = articulo.stockActual > 0 ? Math.round(unidadesVendidas / articulo.stockActual * 100) / 100 : null;
+    const ventaDiaria = unidadesVendidas / 365;
+    const diasStock = ventaDiaria > 0 && articulo.stockActual > 0
+      ? Math.round(articulo.stockActual / ventaDiaria)
+      : null;
+
+    // Format top clients
+    const topClientesData = topClientes.map((c: any) => ({
+      clienteId: c.clienteId,
+      nombre: c.nombre,
+      cantidad: Number(c.cantidad),
+      total: Math.round(Number(c.total) * 100) / 100,
+    }));
+
+    // Format last sale/purchase
+    const ultimaVenta = ultimaVentaRows.length > 0 ? {
+      fecha: ultimaVentaRows[0].fecha,
+      factura: ultimaVentaRows[0].factura,
+      precio: Number(ultimaVentaRows[0].precio),
+      cantidad: Number(ultimaVentaRows[0].cantidad),
+      cliente: ultimaVentaRows[0].cliente,
+    } : null;
+
+    const ultimaCompra = ultimaCompraRows.length > 0 ? {
+      fecha: ultimaCompraRows[0].fecha,
+      factura: ultimaCompraRows[0].factura,
+      precio: Number(ultimaCompraRows[0].precio),
+      cantidad: Number(ultimaCompraRows[0].cantidad),
+      proveedor: ultimaCompraRows[0].proveedor,
+    } : null;
+
+    res.json({
+      ventas12Meses: ventasMensuales,
+      topClientes: topClientesData,
+      margen,
+      rotacion,
+      diasStock,
+      unidadesVendidas12m: unidadesVendidas,
+      ultimaVenta,
+      ultimaCompra,
+    });
+  } catch (error: any) {
+    console.error('Analytics error:', error);
+    res.status(500).json({ error: 'Error obteniendo analytics del articulo' });
+  }
+});
+
 // PUT /almacen/articulos/:id
 router.put('/articulos/:id', async (req: AuthRequest, res: Response) => {
   try {

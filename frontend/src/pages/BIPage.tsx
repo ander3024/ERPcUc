@@ -386,6 +386,8 @@ export default function BIPage() {
   const [abcClientes, setAbcClientes] = useState<AbcCliente[]>([]);
   const [familias, setFamilias] = useState<FamiliaVentas[]>([]);
   const [embudo, setEmbudo] = useState<any>(null);
+  const [rentabilidad, setRentabilidad] = useState<any>(null);
+  const [agingProv, setAgingProv] = useState<any>(null);
 
   const fetchAll = useCallback(async (y: number) => {
     setLoading(true);
@@ -393,7 +395,8 @@ export default function BIPage() {
     try {
       const [
         rKpi, rMensual, rClientes, rArticulos, rMargen,
-        rCartera, rComp, rAgentes, rAbc, rFamilias, rEmbudo
+        rCartera, rComp, rAgentes, rAbc, rFamilias, rEmbudo,
+        rRent, rAgingP
       ] = await Promise.all([
         fetch(`${API}/bi/kpis?year=${y}`, h).then(r => r.ok ? r.json() : null),
         fetch(`${API}/bi/ventas-mensual?year=${y}`, h).then(r => r.ok ? r.json() : null),
@@ -406,6 +409,8 @@ export default function BIPage() {
         fetch(`${API}/bi/abc-clientes?year=${y}`, h).then(r => r.ok ? r.json() : null),
         fetch(`${API}/bi/ventas-por-familia?year=${y}`, h).then(r => r.ok ? r.json() : null),
         fetch(`${API}/bi/embudo-ventas?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/rentabilidad-clientes?year=${y}&limit=15`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/aging-proveedores`, h).then(r => r.ok ? r.json() : null),
       ]);
       if (rKpi) setKpis(rKpi);
       if (rMensual?.meses) setVentasMensual(rMensual.meses);
@@ -418,6 +423,8 @@ export default function BIPage() {
       if (rAbc?.clientes) setAbcClientes(rAbc.clientes);
       if (rFamilias?.familias) setFamilias(rFamilias.familias);
       if (rEmbudo) setEmbudo(rEmbudo);
+      if (rRent) setRentabilidad(rRent);
+      if (rAgingP) setAgingProv(rAgingP);
     } catch (e: any) {
       toast.error('Error cargando datos BI: ' + (e.message || 'Error desconocido'));
     } finally {
@@ -751,6 +758,121 @@ export default function BIPage() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Profitability by Client */}
+      {!loading && rentabilidad?.clientes?.length > 0 && (
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+          <h3 className="text-base font-semibold text-white mb-1 flex items-center gap-2">
+            <DollarSign className="w-4 h-4 text-emerald-400" />
+            Rentabilidad por cliente {year}
+          </h3>
+          <p className="text-xs text-slate-500 mb-4">
+            Margen global: <span className={`font-semibold ${rentabilidad.totales.margenPct >= 20 ? 'text-emerald-400' : rentabilidad.totales.margenPct >= 10 ? 'text-yellow-400' : 'text-red-400'}`}>
+              {rentabilidad.totales.margenPct}%
+            </span> — Ingresos {fmtEur(rentabilidad.totales.ingresos)} / Coste {fmtEur(rentabilidad.totales.coste)}
+          </p>
+          <div className="overflow-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-700">
+                  <th className="text-left py-2 px-3 text-slate-400 font-medium">Cliente</th>
+                  <th className="text-right py-2 px-3 text-slate-400 font-medium">Ingresos</th>
+                  <th className="text-right py-2 px-3 text-slate-400 font-medium">Coste</th>
+                  <th className="text-right py-2 px-3 text-slate-400 font-medium">Margen</th>
+                  <th className="text-right py-2 px-3 text-slate-400 font-medium">%</th>
+                  <th className="text-left py-2 px-3 text-slate-400 font-medium w-32">Visual</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rentabilidad.clientes.map((c: any, i: number) => (
+                  <tr key={c.id} className="border-b border-slate-700/50 hover:bg-slate-700/30 transition-colors">
+                    <td className="py-2.5 px-3 text-slate-300">{c.nombre}</td>
+                    <td className="py-2.5 px-3 text-right text-white">{fmtEur(c.ingresos)}</td>
+                    <td className="py-2.5 px-3 text-right text-slate-400">{fmtEur(c.coste)}</td>
+                    <td className="py-2.5 px-3 text-right font-semibold text-white">{fmtEur(c.margenBruto)}</td>
+                    <td className={`py-2.5 px-3 text-right font-semibold ${c.margenPct >= 25 ? 'text-emerald-400' : c.margenPct >= 10 ? 'text-yellow-400' : 'text-red-400'}`}>{c.margenPct}%</td>
+                    <td className="py-2.5 px-3">
+                      <div className="w-full h-3 bg-slate-700/50 rounded-full overflow-hidden">
+                        <div className="h-full rounded-full" style={{ width: `${Math.min(Math.max(c.margenPct, 0), 100)}%`, backgroundColor: c.margenPct >= 25 ? '#10b981' : c.margenPct >= 10 ? '#eab308' : '#ef4444' }} />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Supplier Aging (Accounts Payable) */}
+      {!loading && agingProv?.proveedores?.length > 0 && (
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+          <h3 className="text-base font-semibold text-white mb-1 flex items-center gap-2">
+            <Clock className="w-4 h-4 text-orange-400" />
+            Antiguedad cuentas a pagar
+          </h3>
+          <p className="text-xs text-slate-500 mb-4">
+            Total pendiente: <span className="font-semibold text-white">{fmtEur(agingProv.totales.pendiente)}</span>
+            {agingProv.totales.masde60 > 0 && <span className="text-red-400 ml-2">({fmtEur(agingProv.totales.masde60)} vencido &gt;60d)</span>}
+          </p>
+          {/* Aging summary bar */}
+          {(() => {
+            const t = agingProv.totales;
+            const total = t.pendiente || 1;
+            const segments = [
+              { label: 'Corriente', value: t.corriente, color: '#10b981' },
+              { label: '1-30d', value: t.de1a30, color: '#eab308' },
+              { label: '31-60d', value: t.de31a60, color: '#f97316' },
+              { label: '>60d', value: t.masde60, color: '#ef4444' },
+            ];
+            return (
+              <div className="mb-4">
+                <div className="h-6 bg-slate-700/50 rounded-full overflow-hidden flex">
+                  {segments.filter(s => s.value > 0).map((s, i) => (
+                    <div key={i} className="h-full flex items-center justify-center text-[10px] font-semibold text-white" style={{ width: `${(s.value / total) * 100}%`, backgroundColor: s.color, minWidth: s.value > 0 ? '2rem' : 0 }} title={`${s.label}: ${fmtEur(s.value)}`}>
+                      {(s.value / total) * 100 > 8 ? s.label : ''}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex gap-4 mt-2">
+                  {segments.map((s, i) => (
+                    <div key={i} className="flex items-center gap-1.5">
+                      <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: s.color }} />
+                      <span className="text-xs text-slate-400">{s.label}: {fmtEur(s.value)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+          <div className="overflow-auto max-h-72">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-slate-800">
+                <tr className="border-b border-slate-700">
+                  <th className="text-left py-2 px-3 text-slate-400 font-medium">Proveedor</th>
+                  <th className="text-right py-2 px-3 text-slate-400 font-medium">Total</th>
+                  <th className="text-right py-2 px-3 text-slate-400 font-medium text-emerald-400/70">Corriente</th>
+                  <th className="text-right py-2 px-3 text-slate-400 font-medium text-yellow-400/70">1-30d</th>
+                  <th className="text-right py-2 px-3 text-slate-400 font-medium text-orange-400/70">31-60d</th>
+                  <th className="text-right py-2 px-3 text-slate-400 font-medium text-red-400/70">&gt;60d</th>
+                </tr>
+              </thead>
+              <tbody>
+                {agingProv.proveedores.map((p: any) => (
+                  <tr key={p.id} className="border-b border-slate-700/50 hover:bg-slate-700/30 transition-colors">
+                    <td className="py-2 px-3 text-slate-300">{p.nombre}</td>
+                    <td className="py-2 px-3 text-right font-semibold text-white">{fmtEur(p.pendiente)}</td>
+                    <td className="py-2 px-3 text-right text-emerald-400">{p.corriente > 0 ? fmtEur(p.corriente) : '—'}</td>
+                    <td className="py-2 px-3 text-right text-yellow-400">{p.de1a30 > 0 ? fmtEur(p.de1a30) : '—'}</td>
+                    <td className="py-2 px-3 text-right text-orange-400">{p.de31a60 > 0 ? fmtEur(p.de31a60) : '—'}</td>
+                    <td className="py-2 px-3 text-right text-red-400 font-semibold">{p.masde60 > 0 ? fmtEur(p.masde60) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

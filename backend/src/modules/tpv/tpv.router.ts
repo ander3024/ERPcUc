@@ -2,7 +2,7 @@ import { getIO } from '../../config/socket';
 import { Router, Response } from 'express';
 import { prisma } from '../../config/database';
 import { AuthRequest } from '../../middleware/auth';
-
+import { generarTicketPDF } from './ticket-pdf.generator';
 
 const router = Router();
 
@@ -254,6 +254,16 @@ router.get('/ventas-hoy', async (req: AuthRequest, res: Response) => {
   } catch (error) {
     res.status(500).json({ error: 'Error obteniendo resumen del día' });
   }
+});
+
+// GET /tpv/tickets/:id/pdf
+router.get('/tickets/:id/pdf', async (req: AuthRequest, res: Response) => {
+  try {
+    const pdf = await generarTicketPDF(req.params.id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="ticket-${req.params.id.slice(-6)}.pdf"`);
+    res.send(pdf);
+  } catch (e: any) { res.status(404).json({ error: e.message }); }
 });
 
 // GET /tpv/familias

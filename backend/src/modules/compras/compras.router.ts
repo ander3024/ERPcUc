@@ -51,10 +51,152 @@ router.get('/proveedores/:id', async (req, res) => {
   try {
     const p = await prisma.proveedor.findUnique({
       where: { id: req.params.id },
-      include: { pedidos: { take: 5, orderBy: { fecha: 'desc' } } }
+      include: { pedidos: { take: 5, orderBy: { fecha: 'desc' } }, formaPago: true }
     });
     if (!p) return res.status(404).json({ error: 'No encontrado' });
     res.json(p);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ─── PROVEEDOR DETALLE: KPI / FACTURAS / PEDIDOS / PAGOS / ARTÍCULOS ─────────
+
+router.get('/proveedores/:id/resumen', async (req, res) => {
+  try {
+    const id = req.params.id;
+    const yearStart = new Date(new Date().getFullYear(), 0, 1);
+
+    const [
+      totalComprasAll,
+      totalComprasYear,
+      totalFacturas,
+      facturasPendientes,
+      ultimoPedido,
+      articulosHabituales,
+      pagosData,
+    ] = await Promise.all([
+      prisma.facturaCompra.aggregate({ _sum: { total: true }, where: { proveedorId: id } }),
+      prisma.facturaCompra.aggregate({ _sum: { total: true }, where: { proveedorId: id, fecha: { gte: yearStart } } }),
+      prisma.facturaCompra.count({ where: { proveedorId: id } }),
+      prisma.facturaCompra.findMany({
+        where: { proveedorId: id, estado: { in: ['EMITIDA', 'PARCIALMENTE_COBRADA'] } },
+        select: { total: true, totalPagado: true },
+      }),
+      prisma.pedidoCompra.findFirst({ where: { proveedorId: id }, orderBy: { fecha: 'desc' }, select: { fecha: true } }),
+      prisma.articulo.count({ where: { proveedorHabitualId: id } }),
+      prisma.pago.findMany({ where: { proveedorId: id }, select: { fecha: true, facturaId: true } }),
+    ]);
+
+    const pendientesCount = facturasPendientes.length;
+    const pendientesImporte = facturasPendientes.reduce((s, f) => s + Number(f.total) - Number(f.totalPagado), 0);
+
+    // Media de pago: diferencia entre fecha factura y fecha pago
+    let mediaPago = 0;
+    if (pagosData.length > 0) {
+      const facturaIds = [...new Set(pagosData.map(p => p.facturaId))];
+      const facturas = await prisma.facturaCompra.findMany({
+        where: { id: { in: facturaIds } },
+        select: { id: true, fecha: true },
+      });
+      const facturaMap = new Map(facturas.map(f => [f.id, f.fecha]));
+      let totalDias = 0, count = 0;
+      for (const p of pagosData) {
+        const fFecha = facturaMap.get(p.facturaId);
+        if (fFecha) {
+          const dias = Math.round((p.fecha.getTime() - fFecha.getTime()) / 86400000);
+          if (dias >= 0) { totalDias += dias; count++; }
+        }
+      }
+      mediaPago = count > 0 ? Math.round(totalDias / count) : 0;
+    }
+
+    res.json({
+      totalCompras: totalComprasAll._sum.total || 0,
+      totalComprasAnio: totalComprasYear._sum.total || 0,
+      totalFacturas,
+      facturasPendientes: { count: pendientesCount, importe: pendientesImporte },
+      ultimaCompra: ultimoPedido?.fecha || null,
+      articulosHabituales,
+      mediaPago,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/proveedores/:id/facturas-compra', async (req, res) => {
+  try {
+    const { page = '1', limit = '20' } = req.query as any;
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const where = { proveedorId: req.params.id };
+
+    const [data, total] = await Promise.all([
+      prisma.facturaCompra.findMany({
+        where, skip, take: parseInt(limit), orderBy: { fecha: 'desc' },
+        include: { pagos: { select: { importe: true } } },
+      }),
+      prisma.facturaCompra.count({ where }),
+    ]);
+
+    const dataConPagado = data.map(f => ({
+      ...f,
+      numero: f.numeroProveedor,
+      pagado: f.pagos.reduce((s, p) => s + Number(p.importe), 0),
+      pendiente: Number(f.total) - f.pagos.reduce((s, p) => s + Number(p.importe), 0),
+    }));
+
+    res.json({ data: dataConPagado, pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / parseInt(limit)) } });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/proveedores/:id/pedidos-compra', async (req, res) => {
+  try {
+    const { page = '1', limit = '20' } = req.query as any;
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const where = { proveedorId: req.params.id };
+
+    const [data, total] = await Promise.all([
+      prisma.pedidoCompra.findMany({
+        where, skip, take: parseInt(limit), orderBy: { fecha: 'desc' },
+        include: { _count: { select: { lineas: true } } },
+      }),
+      prisma.pedidoCompra.count({ where }),
+    ]);
+
+    res.json({ data, pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / parseInt(limit)) } });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/proveedores/:id/pagos', async (req, res) => {
+  try {
+    const { page = '1', limit = '20' } = req.query as any;
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const where = { proveedorId: req.params.id };
+
+    const [data, total] = await Promise.all([
+      prisma.pago.findMany({
+        where, skip, take: parseInt(limit), orderBy: { fecha: 'desc' },
+        include: { factura: { select: { numeroProveedor: true, total: true } } },
+      }),
+      prisma.pago.count({ where }),
+    ]);
+
+    res.json({ data, pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / parseInt(limit)) } });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/proveedores/:id/articulos', async (req, res) => {
+  try {
+    const { page = '1', limit = '20' } = req.query as any;
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const where = { proveedorHabitualId: req.params.id };
+
+    const [data, total] = await Promise.all([
+      prisma.articulo.findMany({
+        where, skip, take: parseInt(limit), orderBy: { nombre: 'asc' },
+        select: { id: true, referencia: true, nombre: true, precioCoste: true, precioVenta: true, stockActual: true, activo: true },
+      }),
+      prisma.articulo.count({ where }),
+    ]);
+
+    res.json({ data, pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / parseInt(limit)) } });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
@@ -72,10 +214,14 @@ router.post('/proveedores', async (req, res) => {
 
 router.put('/proveedores/:id', async (req, res) => {
   try {
-    const { nombre, cifNif, email, telefono, direccion, observaciones, activo } = req.body;
+    const { nombre, cifNif, email, telefono, movil, contacto, direccion, codigoPostal, ciudad, provincia, observaciones, activo, formaPagoId, descuento } = req.body;
+    const data: any = { nombre, cifNif, email, telefono, movil, contacto, direccion, codigoPostal, ciudad, provincia, observaciones, activo };
+    if (descuento !== undefined) data.descuento = Number(descuento);
+    if (formaPagoId !== undefined) data.formaPagoId = formaPagoId || null;
     const updated = await prisma.proveedor.update({
       where: { id: req.params.id },
-      data: { nombre, cifNif, email, telefono, direccion, observaciones, activo }
+      data,
+      include: { formaPago: true },
     });
     res.json(updated);
   } catch (e: any) { res.status(500).json({ error: e.message }); }

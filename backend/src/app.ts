@@ -90,7 +90,10 @@ import searchRouter from './modules/search/search.router';
 import webhookRouter from './modules/webhooks/webhook.router';
 import emailSenderRouter from './modules/email/email-sender.router';
 import insightsRouter from './modules/insights/insights.router';
+import forecastingRouter from './modules/forecasting/forecasting.router';
 import nominasRouter from './modules/rrhh/nominas.router';
+import schedulerRouter from './modules/scheduler/scheduler.router';
+import { initScheduler } from './modules/scheduler/scheduler.service';
 
 const app = express();
 const httpServer = createServer(app);
@@ -203,6 +206,7 @@ app.use('/search', authMiddleware, searchRouter);
 app.use('/webhooks', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), webhookRouter);
 app.use('/email-sender', authMiddleware, emailSenderRouter);
 app.use('/insights', authMiddleware, insightsRouter);
+app.use('/forecasting', authMiddleware, forecastingRouter);
 app.use('/backup/descargar', (req: any, _res: any, next: any) => {
   if (req.query.token && !req.headers.authorization) {
     req.headers.authorization = 'Bearer ' + req.query.token;
@@ -210,6 +214,7 @@ app.use('/backup/descargar', (req: any, _res: any, next: any) => {
   next();
 });
 app.use('/backup', authMiddleware, requireRol('SUPERADMIN'), backupRouter);
+app.use('/scheduler', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), schedulerRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {
@@ -240,6 +245,11 @@ process.on('SIGTERM', async () => {
 });
 
 bootstrap();
+
+// Scheduler: inicializar tareas programadas tras 15s
+setTimeout(() => {
+  initScheduler().catch(err => logger.error('[Scheduler] Init error:', err));
+}, 15000);
 
 // Autopilot: ejecutar cada 24 horas
 setTimeout(() => {
