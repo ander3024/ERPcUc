@@ -204,6 +204,8 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Calendario', icon: Calendar, path: '/calendario' },
   { label: 'Mensajería', icon: Mail, path: '/mensajeria' },
   { label: 'Tareas', icon: Check, path: '/tareas' },
+  { label: 'Ranking', icon: Star, path: '/gamificacion' },
+  { label: 'Firma Electrónica', icon: ShieldCheck, path: '/firma-electronica' },
   { label: 'TPV', icon: Monitor, path: '/tpv' },
   {
     label: 'RRHH', icon: UserCheck,

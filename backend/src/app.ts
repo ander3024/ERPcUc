@@ -107,6 +107,11 @@ import alertasRouter from './modules/alertas/alertas.router';
 import contratosAvanzadosRouter from './modules/contratos/contratos-avanzados.router';
 import mensajeriaRouter from './modules/mensajeria/mensajeria.router';
 import tareasRouter from './modules/tareas/tareas.router';
+import crmPipelineRouter from './modules/crm/crm-pipeline.router';
+import fiscalRouter from './modules/fiscal/fiscal.router';
+import firmaElectronicaRouter from './modules/firma-electronica/firma-electronica.router';
+import gamificacionRouter from './modules/gamificacion/gamificacion.router';
+import emailMarketingRouter from './modules/email-marketing/email-marketing.router';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -242,6 +247,10 @@ app.use('/alertas', authMiddleware, alertasRouter);
 app.use('/contratos-avanzados', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), contratosAvanzadosRouter);
 app.use('/mensajeria', authMiddleware, mensajeriaRouter);
 app.use('/tareas', authMiddleware, tareasRouter);
+app.use('/crm/pipeline', authMiddleware, crmPipelineRouter);
+app.use('/fiscal', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), fiscalRouter);
+app.use('/firma-electronica', authMiddleware, firmaElectronicaRouter);
+app.use('/gamificacion', authMiddleware, gamificacionRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {

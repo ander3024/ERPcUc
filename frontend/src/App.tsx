@@ -97,6 +97,8 @@ const EmpresasPage         = lazy(() => import('./pages/config/EmpresasPage'));
 const CalendarioPage       = lazy(() => import('./pages/CalendarioPage'));
 const MensajeriaPage       = lazy(() => import('./pages/mensajeria/MensajeriaPage'));
 const TareasKanbanPage     = lazy(() => import('./pages/tareas/TareasKanbanPage'));
+const GamificacionPage     = lazy(() => import('./pages/gamificacion/GamificacionPage'));
+const FirmaElectronicaPage = lazy(() => import('./pages/firma/FirmaElectronicaPage'));
 const DocumentosPage       = lazy(() => import('./pages/DocumentosPage'));
 const RecordatoriosPage    = lazy(() => import('./pages/RecordatoriosPage'));
 const FichajePage          = lazy(() => import('./pages/FichajePage'));
@@ -223,6 +225,8 @@ export default function App() {
                   <Route path="/calendario" element={<CalendarioPage />} />
                   <Route path="/mensajeria" element={<MensajeriaPage />} />
                   <Route path="/tareas" element={<TareasKanbanPage />} />
+                  <Route path="/gamificacion" element={<GamificacionPage />} />
+                  <Route path="/firma-electronica" element={<FirmaElectronicaPage />} />
                   <Route path="/documentos" element={<DocumentosPage />} />
                   <Route path="/crm/recordatorios" element={<RecordatoriosPage />} />
                   <Route path="/crm/satisfaccion" element={<SatisfaccionPage />} />

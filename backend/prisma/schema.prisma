@@ -83,7 +83,12 @@ model Usuario {
   tareasCreadas          TareaInterna[]    @relation("TareasCreadas")
   tareasAsignadas        TareaInterna[]    @relation("TareasAsignadas")
   informesCreados        InformePersonalizado[] @relation("InformesCreados")
-  oportunidadesComercial Oportunidad[] @relation("OportunidadComercial")
+  oportunidadesResponsable Oportunidad[] @relation("OportunidadResponsable")
+  logros                 LogroUsuario[]        @relation("LogrosUsuario")
+  puntuacion             PuntuacionUsuario?    @relation("PuntuacionUsuario")
+  documentosFirmaCreados DocumentoFirma[]      @relation("DocumentosFirmaCreados")
+  firmasDocumento        FirmanteDocumento[]   @relation("FirmasDocumento")
+  campaniasCreadas       CampaniaEmail[]       @relation("CampaniasCreadas")
 
   @@map("usuarios")
 }
@@ -257,7 +262,7 @@ model Cliente {
   reglasPrecio     ReglaPrecio[] @relation("ReglasCliente")
   rappels          RappelConfig[] @relation("RappelCliente")
   encuestasSatisfaccion EncuestaSatisfaccion[]
-  oportunidades Oportunidad[]
+  enviosEmail           EnvioEmail[]
 
   @@map("clientes")
 }
@@ -1862,20 +1867,43 @@ model Oportunidad {
   etapa            String    @default("NUEVA")
   origen           String?
   agenteId         String?
+  responsableId    String?
   fechaCierre      DateTime?
   motivo           String?
   observaciones    String?
   prioridad        String?   @default("MEDIA")
   campaignId       String?
+  ganada           Boolean?
+  motivoPerdida    String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
   cliente          Cliente?   @relation(fields: [clienteId], references: [id])
   agente           Agente?    @relation(fields: [agenteId], references: [id])
   campana          CampanaCRM? @relation(fields: [campaignId], references: [id])
+  responsable      Usuario?   @relation("OportunidadResponsable", fields: [responsableId], references: [id])
   actividades      ActividadCRM[]
+  historial        HistorialOportunidad[]
 
+  @@index([etapa])
+  @@index([clienteId])
+  @@index([responsableId])
   @@map("oportunidades")
+}
+
+model HistorialOportunidad {
+  id              String   @id @default(cuid())
+  oportunidadId   String
+  etapaAnterior   String?
+  etapaNueva      String
+  usuarioId       String?
+  observaciones   String?
+  createdAt       DateTime @default(now())
+
+  oportunidad     Oportunidad @relation(fields: [oportunidadId], references: [id], onDelete: Cascade)
+
+  @@index([oportunidadId])
+  @@map("historial_oportunidades")
 }
 
 model ActividadCRM {
@@ -2276,10 +2304,18 @@ model InformePersonalizado {
   id          String   @id @default(cuid())
   nombre      String
   descripcion String?
-  config      Json
+  tipo        String?
+  filtros     Json?
+  columnas    Json?
+  ordenPor    String?
+  agrupacion  String?
+  config      Json?
+  creadorId   String?
+  compartido  Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  creador     Usuario?  @relation("InformesCreados", fields: [creadorId], references: [id])
   @@map("informes_personalizados")
 }
 
@@ -3528,80 +3564,6 @@ model TareaInterna {
 }
 
 // ============================================
-// INFORMES PERSONALIZADOS
-// ============================================
-
-model InformePersonalizado {
-  id          String   @id @default(cuid())
-  nombre      String
-  tipo        String
-  filtros     Json?
-  columnas    Json?
-  ordenPor    String?
-  agrupacion  String?
-  creadorId   String
-  compartido  Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  creador     Usuario  @relation("InformesCreados", fields: [creadorId], references: [id])
-  @@map("informes_personalizados")
-}
-
-// ============================================
-// CRM PIPELINE
-// ============================================
-
-enum EtapaOportunidad {
-  LEAD
-  CONTACTADO
-  PROPUESTA
-  NEGOCIACION
-  CERRADO_GANADO
-  CERRADO_PERDIDO
-}
-
-model Oportunidad {
-  id            String   @id @default(cuid())
-  nombre        String
-  clienteId     String
-  comercialId   String?
-  valor         Float    @default(0)
-  probabilidad  Int      @default(50)
-  etapa         EtapaOportunidad @default(LEAD)
-  fechaCierre   DateTime?
-  observaciones String?
-  ganada        Boolean?
-  motivoPerdida String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  cliente       Cliente  @relation(fields: [clienteId], references: [id])
-  comercial     Usuario? @relation("OportunidadComercial", fields: [comercialId], references: [id])
-  historial     HistorialOportunidad[]
-
-  @@index([etapa])
-  @@index([clienteId])
-  @@index([comercialId])
-  @@map("oportunidades")
-}
-
-model HistorialOportunidad {
-  id              String   @id @default(cuid())
-  oportunidadId   String
-  etapaAnterior   EtapaOportunidad?
-  etapaNueva      EtapaOportunidad
-  usuarioId       String?
-  observaciones   String?
-  createdAt       DateTime @default(now())
-
-  oportunidad     Oportunidad @relation(fields: [oportunidadId], references: [id], onDelete: Cascade)
-
-  @@index([oportunidadId])
-  @@map("historial_oportunidades")
-}
-
-// ============================================
 // GAMIFICACIÓN / LEADERBOARD
 // ============================================
 
@@ -3632,6 +3594,92 @@ model PuntuacionUsuario {
   clientesNuevosMes Int      @default(0)
   updatedAt         DateTime @updatedAt
   @@map("puntuaciones_usuario")
+}
+
+// ============================================
+// FIRMA ELECTRÓNICA DE DOCUMENTOS
+// ============================================
+
+model DocumentoFirma {
+  id              String    @id @default(cuid())
+  titulo          String
+  descripcion     String?
+  contenido       String?   @db.Text
+  tipo            String    @default("CONTRATO") // CONTRATO, PRESUPUESTO, ACUERDO, NDA, OTRO
+  estado          String    @default("PENDIENTE") // PENDIENTE, EN_PROCESO, COMPLETADO, RECHAZADO, CANCELADO, EXPIRADO
+  hashDocumento   String
+  creadorId       String
+  creador         Usuario   @relation("DocumentosFirmaCreados", fields: [creadorId], references: [id])
+  firmantes       FirmanteDocumento[]
+  fechaExpiracion DateTime?
+  completadoAt    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  @@map("documentos_firma")
+}
+
+model FirmanteDocumento {
+  id              String    @id @default(cuid())
+  documentoId     String
+  documento       DocumentoFirma @relation(fields: [documentoId], references: [id])
+  usuarioId       String
+  usuario         Usuario   @relation("FirmasDocumento", fields: [usuarioId], references: [id])
+  orden           Int       @default(1)
+  estado          String    @default("PENDIENTE") // PENDIENTE, FIRMADO, RECHAZADO
+  token           String    @unique
+  firmadoAt       DateTime?
+  firmaHash       String?
+  ipFirma         String?
+  userAgentFirma  String?
+  motivoRechazo   String?
+  createdAt       DateTime  @default(now())
+  @@index([documentoId])
+  @@index([usuarioId])
+  @@map("firmantes_documento")
+}
+
+// ============================================
+// EMAIL MARKETING
+// ============================================
+
+model CampaniaEmail {
+  id              String    @id @default(cuid())
+  nombre          String
+  asunto          String
+  contenidoHtml   String    @db.Text
+  estado          String    @default("BORRADOR") // BORRADOR, PROGRAMADA, ENVIANDO, ENVIADA, CANCELADA
+  tipo            String    @default("MARKETING") // MARKETING, INFORMATIVA, TRANSACCIONAL, SEGUIMIENTO
+  destinatarios   String?   @db.Text
+  totalEnviados   Int       @default(0)
+  totalAbiertos   Int       @default(0)
+  totalClicks     Int       @default(0)
+  totalRebotes    Int       @default(0)
+  programadaPara  DateTime?
+  enviadaAt       DateTime?
+  creadorId       String
+  creador         Usuario   @relation("CampaniasCreadas", fields: [creadorId], references: [id])
+  envios          EnvioEmail[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  @@map("campanias_email")
+}
+
+model EnvioEmail {
+  id          String    @id @default(cuid())
+  campaniaId  String
+  campania    CampaniaEmail @relation(fields: [campaniaId], references: [id])
+  clienteId   String
+  cliente     Cliente   @relation(fields: [clienteId], references: [id])
+  email       String
+  estado      String    @default("PENDIENTE") // PENDIENTE, ENVIADO, ABIERTO, CLICK, REBOTADO, ERROR
+  enviadoAt   DateTime?
+  abiertoAt   DateTime?
+  clickAt     DateTime?
+  errorMsg    String?
+  createdAt   DateTime  @default(now())
+  @@index([campaniaId])
+  @@index([clienteId])
+  @@map("envios_email")
 }
 
 // Webhooks (definidos arriba en Bloque 7: Integraciones)
