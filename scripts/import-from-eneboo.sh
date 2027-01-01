@@ -1,9 +1,9 @@
 #!/bin/bash
 # ============================================
-# NEXO ERP — Importación desde Eneboo (v2)
+# NEXO ERP — Importación desde Eneboo (v3)
 # ============================================
-# Estrategia: carga Eneboo como schema "eneboo" en la misma BD,
-# luego INSERT INTO ... SELECT FROM eneboo.tabla
+# Corrected column mappings for bckCareucom2.sql
+# Clients address from dirclientes, articulos.costemedio, etc.
 set -e
 
 ENEBOO_DUMP="${1:-/tmp/bckCareucom.sql}"
@@ -14,27 +14,24 @@ DC="erp_postgres"; DU="erp_user"; DN="erp_db"
 if [ ! -f "$ENEBOO_DUMP" ]; then echo "No se encontró: $ENEBOO_DUMP"; exit 1; fi
 if [ "$2" != "--confirm" ]; then
   echo "Importación Eneboo → NEXO ERP"
-  echo "⚠️  Borrará datos de negocio actuales. Se crea backup antes."
+  echo "Borrará datos de negocio actuales. Se crea backup antes."
   echo "Ejecutar: $0 $ENEBOO_DUMP --confirm"
   exit 0
 fi
 
 echo "[1/6] Preparando schema Eneboo..."
-# Crear schema eneboo y cargar dump ahí
 docker exec $DC psql -U $DU -d $DN -c "DROP SCHEMA IF EXISTS eneboo CASCADE; CREATE SCHEMA eneboo;" >/dev/null
-# Modificar el dump para usar schema eneboo
 sed 's/public\./eneboo./g; s/Schema: public/Schema: eneboo/g; s/SET search_path/-- SET search_path/g' "$ENEBOO_DUMP" | \
   docker exec -i $DC psql -U $DU -d $DN >/dev/null 2>&1
-echo "  ✅ Schema eneboo cargado"
+echo "  Schema eneboo cargado"
 
-# Verificar
 docker exec $DC psql -U $DU -d $DN -c "SELECT count(*) as facturas_eneboo FROM eneboo.facturascli;" 2>&1 | grep -v "row"
 
 echo "[2/6] Backup del ERP actual..."
 mkdir -p "$BACKUP_DIR"
 BACKUP_FILE="$BACKUP_DIR/erp_pre_import_$TIMESTAMP.sql"
 docker exec $DC pg_dump -U $DU -d $DN -n public > "$BACKUP_FILE"
-echo "  ✅ Backup: $BACKUP_FILE"
+echo "  Backup: $BACKUP_FILE"
 
 echo "[3/6] Limpiando datos de negocio..."
 docker exec $DC psql -U $DU -d $DN << 'EOSQL'
@@ -54,7 +51,7 @@ TRUNCATE TABLE facturas_albaranes, facturas_compra_albaranes,
   CASCADE;
 SET session_replication_role = 'origin';
 EOSQL
-echo "  ✅ Datos limpiados"
+echo "  Datos limpiados"
 
 echo "[4/6] Importando datos de Eneboo..."
 
@@ -74,51 +71,62 @@ SELECT gen_random_uuid()::text, COALESCE(codfamilia, 'SIN'), COALESCE(descripcio
 FROM eneboo.familias
 ON CONFLICT (codigo) DO NOTHING;
 
--- CLIENTES
+-- SERIES
+INSERT INTO series_factura (id, codigo, nombre, tipo, activa)
+SELECT gen_random_uuid()::text, codserie, COALESCE(descripcion, codserie), 'VENTA', true
+FROM eneboo.series
+ON CONFLICT DO NOTHING;
+
+-- CLIENTES (address from dirclientes with domfacturacion=true)
 INSERT INTO clientes (id, codigo, nombre, "nombreComercial", "cifNif", email, telefono,
   direccion, "codigoPostal", ciudad, provincia, pais, "formaPagoId", "tipoIva", activo)
-SELECT gen_random_uuid()::text, codcliente, COALESCE(nombre, codcliente), nomcomercial,
-  cifnif, email, COALESCE(telefono1, telefono2), direccion, codpostal, ciudad, provincia,
-  COALESCE(codpais, 'ES'), NULLIF(codpago, ''), 21,
-  NOT COALESCE(debaja::boolean, false)
-FROM eneboo.clientes
+SELECT gen_random_uuid()::text, c.codcliente, COALESCE(c.nombre, c.codcliente),
+  c.nombrecomercial, c.cifnif, c.email, COALESCE(c.telefono1, c.telefono2),
+  d.direccion, d.codpostal, d.ciudad, d.provincia,
+  COALESCE(d.codpais, 'ES'), NULLIF(c.codpago, ''), 21,
+  NOT COALESCE(c.debaja::boolean, false)
+FROM eneboo.clientes c
+LEFT JOIN (
+  SELECT DISTINCT ON (codcliente) codcliente, direccion, codpostal, ciudad, provincia, codpais
+  FROM eneboo.dirclientes
+  ORDER BY codcliente, domfacturacion DESC, id
+) d ON d.codcliente = c.codcliente
 ON CONFLICT (codigo) DO NOTHING;
 
--- PROVEEDORES
+-- PROVEEDORES (address from dirproveedores)
 INSERT INTO proveedores (id, codigo, nombre, "cifNif", email, telefono,
   direccion, "codigoPostal", ciudad, provincia, activo)
-SELECT gen_random_uuid()::text, codproveedor, COALESCE(nombre, codproveedor),
-  cifnif, email, telefono1, direccion, codpostal, ciudad, provincia,
-  NOT COALESCE(debaja::boolean, false)
-FROM eneboo.proveedores
+SELECT gen_random_uuid()::text, p.codproveedor, COALESCE(p.nombre, p.codproveedor),
+  p.cifnif, p.email, p.telefono1,
+  d.direccion, d.codpostal, d.ciudad, d.provincia,
+  NOT COALESCE(p.debaja::boolean, false)
+FROM eneboo.proveedores p
+LEFT JOIN (
+  SELECT DISTINCT ON (codproveedor) codproveedor, direccion, codpostal, ciudad, provincia
+  FROM eneboo.dirproveedores
+  ORDER BY codproveedor, id
+) d ON d.codproveedor = p.codproveedor
 ON CONFLICT (codigo) DO NOTHING;
 
--- ARTÍCULOS
+-- ARTÍCULOS (costemedio instead of coste, no bloqueado column)
 INSERT INTO articulos (id, referencia, nombre, "precioVenta", "precioCoste", "tipoIva",
   "stockActual", "stockMinimo", "unidadMedida", "codigoBarras", activo, "familiaId")
 SELECT gen_random_uuid()::text,
   COALESCE(a.referencia, 'ART-' || ROW_NUMBER() OVER()),
   COALESCE(a.descripcion, a.referencia, 'Sin nombre'),
-  COALESCE(a.pvp, 0), COALESCE(a.coste, 0),
+  COALESCE(a.pvp, 0), COALESCE(a.costemedio, 0),
   CASE WHEN a.codimpuesto = 'IVA21' THEN 21 WHEN a.codimpuesto = 'IVA10' THEN 10
        WHEN a.codimpuesto = 'IVA4' THEN 4 ELSE 21 END,
-  COALESCE((SELECT SUM(s.cantidad) FROM eneboo.stocks s WHERE s.referencia = a.referencia), 0),
-  0, 'UND', a.codbarras,
-  NOT COALESCE(a.bloqueado::boolean, false),
+  COALESCE(a.stockfis, 0),
+  COALESCE(a.stockmin, 0), 'UND', a.codbarras,
+  true,
   (SELECT fa.id FROM familias_articulo fa WHERE fa.codigo = a.codfamilia LIMIT 1)
 FROM eneboo.articulos a
 ON CONFLICT (referencia) DO UPDATE SET
   nombre = EXCLUDED.nombre, "precioVenta" = EXCLUDED."precioVenta",
   "precioCoste" = EXCLUDED."precioCoste", "stockActual" = EXCLUDED."stockActual";
 
--- SERIES
-INSERT INTO series_factura (id, codigo, nombre, tipo, activa)
-SELECT gen_random_uuid()::text, codserie, COALESCE(descripcion, codserie), 'VENTA', true
-FROM eneboo.series ON CONFLICT DO NOTHING;
-
--- ════════════════════════════════════════
--- FACTURAS (numeración idéntica a Eneboo)
--- ════════════════════════════════════════
+-- FACTURAS
 INSERT INTO facturas (id, serie, numero, "numeroCompleto", "clienteId", "creadorId",
   fecha, estado, "baseImponible", "totalIva", total, "totalIrpf", "totalPagado",
   observaciones, "codigoEneboo")
@@ -157,9 +165,7 @@ FROM eneboo.lineasfacturascli l
 JOIN eneboo.facturascli fc ON fc.idfactura = l.idfactura
 WHERE (SELECT fv.id FROM facturas fv WHERE fv."codigoEneboo" = fc.codigo LIMIT 1) IS NOT NULL;
 
--- ════════════════════════════════════════
 -- PRESUPUESTOS
--- ════════════════════════════════════════
 INSERT INTO presupuestos (id, numero, "clienteId", "creadorId", fecha, estado,
   "baseImponible", "totalIva", total, observaciones, "codigoEneboo")
 SELECT gen_random_uuid()::text,
@@ -172,6 +178,7 @@ SELECT gen_random_uuid()::text,
 FROM eneboo.presupuestoscli p
 WHERE (SELECT c.id FROM clientes c WHERE c.codigo = p.codcliente LIMIT 1) IS NOT NULL;
 
+-- LÍNEAS DE PRESUPUESTO
 INSERT INTO lineas_presupuesto (id, "presupuestoId", "articuloId", orden, referencia,
   descripcion, cantidad, "precioUnitario", descuento, "tipoIva", "baseLinea", "ivaLinea", "totalLinea")
 SELECT gen_random_uuid()::text,
@@ -186,9 +193,7 @@ FROM eneboo.lineaspresupuestoscli l
 JOIN eneboo.presupuestoscli pc ON pc.idpresupuesto = l.idpresupuesto
 WHERE (SELECT pv.id FROM presupuestos pv WHERE pv."codigoEneboo" = pc.codigo LIMIT 1) IS NOT NULL;
 
--- ════════════════════════════════════════
 -- PEDIDOS
--- ════════════════════════════════════════
 INSERT INTO pedidos_venta (id, numero, "clienteId", "creadorId", fecha, estado,
   "baseImponible", "totalIva", total, observaciones, "codigoEneboo")
 SELECT gen_random_uuid()::text,
@@ -202,6 +207,7 @@ SELECT gen_random_uuid()::text,
 FROM eneboo.pedidoscli p
 WHERE (SELECT c.id FROM clientes c WHERE c.codigo = p.codcliente LIMIT 1) IS NOT NULL;
 
+-- LÍNEAS DE PEDIDO
 INSERT INTO lineas_pedido_venta (id, "pedidoId", "articuloId", orden, referencia,
   descripcion, cantidad, "cantidadServida", "precioUnitario", descuento, "tipoIva",
   "baseLinea", "ivaLinea", "totalLinea")
@@ -218,9 +224,7 @@ FROM eneboo.lineaspedidoscli l
 JOIN eneboo.pedidoscli pc ON pc.idpedido = l.idpedido
 WHERE (SELECT pv.id FROM pedidos_venta pv WHERE pv."codigoEneboo" = pc.codigo LIMIT 1) IS NOT NULL;
 
--- ════════════════════════════════════════
--- ALBARANES
--- ════════════════════════════════════════
+-- ALBARANES (no creadorId column in target)
 INSERT INTO albaranes_venta (id, numero, "clienteId", fecha, estado,
   "baseImponible", "totalIva", total, observaciones, "codigoEneboo")
 SELECT gen_random_uuid()::text,
@@ -233,6 +237,7 @@ SELECT gen_random_uuid()::text,
 FROM eneboo.albaranescli a
 WHERE (SELECT c.id FROM clientes c WHERE c.codigo = a.codcliente LIMIT 1) IS NOT NULL;
 
+-- LÍNEAS DE ALBARÁN
 INSERT INTO lineas_albaran_venta (id, "albaranId", "articuloId", orden, referencia,
   descripcion, cantidad, "precioUnitario", descuento, "tipoIva",
   "baseLinea", "ivaLinea", "totalLinea")
@@ -248,19 +253,20 @@ FROM eneboo.lineasalbaranescli l
 JOIN eneboo.albaranescli ac ON ac.idalbaran = l.idalbaran
 WHERE (SELECT av.id FROM albaranes_venta av WHERE av."codigoEneboo" = ac.codigo LIMIT 1) IS NOT NULL;
 
--- ════════════════════════════════════════
--- COBROS (recibos)
--- ════════════════════════════════════════
-INSERT INTO cobros (id, "facturaId", "clienteId", importe, fecha, estado, "formaPago", "codigoEneboo")
+-- COBROS (from reciboscli)
+INSERT INTO cobros (id, "facturaId", "clienteId", importe, fecha, estado, "formaPago", referencia)
 SELECT gen_random_uuid()::text,
-  (SELECT fv.id FROM facturas fv WHERE fv."codigoEneboo" = fc.codigo LIMIT 1),
+  (SELECT fv.id FROM facturas fv
+   JOIN eneboo.facturascli fc2 ON fc2.codigo = fv."codigoEneboo"
+   WHERE fc2.idfactura = r.idfactura LIMIT 1),
   (SELECT c.id FROM clientes c WHERE c.codigo = r.codcliente LIMIT 1),
   COALESCE(r.importe, 0), COALESCE(r.fecha, NOW()),
   CASE WHEN r.estado = 'Pagado' THEN 'PAGADO' WHEN r.estado = 'Devuelto' THEN 'DEVUELTO' ELSE 'PENDIENTE' END,
   'Transferencia', r.codigo
 FROM eneboo.reciboscli r
-JOIN eneboo.facturascli fc ON fc.idfactura = r.idfactura
-WHERE (SELECT fv.id FROM facturas fv WHERE fv."codigoEneboo" = fc.codigo LIMIT 1) IS NOT NULL;
+WHERE (SELECT fv.id FROM facturas fv
+       JOIN eneboo.facturascli fc2 ON fc2.codigo = fv."codigoEneboo"
+       WHERE fc2.idfactura = r.idfactura LIMIT 1) IS NOT NULL;
 
 -- CONTACTOS
 INSERT INTO contactos_cliente (id, "clienteId", nombre, email, telefono, cargo)
@@ -272,12 +278,12 @@ WHERE (SELECT c.id FROM clientes c WHERE c.codigo = cc.codcliente LIMIT 1) IS NO
 
 EOSQL
 
-echo "  ✅ Datos importados"
+echo "  Datos importados"
 
 echo "[5/6] Correcciones post-importación..."
 
 docker exec $DC psql -U $DU -d $DN << 'EOSQL'
--- FIX: Líneas negativas con tipoIva=0 → heredar de positivas del mismo doc
+-- FIX: negative lines with tipoIva=0 inherit from positive lines
 UPDATE lineas_factura lf SET
   "tipoIva" = COALESCE((SELECT lf2."tipoIva" FROM lineas_factura lf2 WHERE lf2."facturaId" = lf."facturaId" AND lf2.cantidad > 0 AND lf2."tipoIva" > 0 LIMIT 1), 21),
   "ivaLinea" = ROUND(("baseLinea" * COALESCE((SELECT lf2."tipoIva" FROM lineas_factura lf2 WHERE lf2."facturaId" = lf."facturaId" AND lf2.cantidad > 0 AND lf2."tipoIva" > 0 LIMIT 1), 21) / 100)::numeric, 2),
@@ -290,7 +296,7 @@ UPDATE lineas_pedido_venta lp SET
   "totalLinea" = "baseLinea" + ROUND(("baseLinea" * COALESCE((SELECT lp2."tipoIva" FROM lineas_pedido_venta lp2 WHERE lp2."pedidoId" = lp."pedidoId" AND lp2.cantidad > 0 AND lp2."tipoIva" > 0 LIMIT 1), 21) / 100)::numeric, 2)
 WHERE cantidad < 0 AND "tipoIva" = 0;
 
--- Recalcular totales de facturas y pedidos desde líneas
+-- Recalculate totals from lines
 UPDATE facturas f SET "baseImponible" = s.b, "totalIva" = s.i, total = s.t
 FROM (SELECT "facturaId", ROUND(SUM("baseLinea")::numeric,2) b, ROUND(SUM("ivaLinea")::numeric,2) i, ROUND(SUM("totalLinea")::numeric,2) t FROM lineas_factura GROUP BY "facturaId") s
 WHERE f.id = s."facturaId";
@@ -307,13 +313,13 @@ UPDATE presupuestos p SET "baseImponible" = s.b, "totalIva" = s.i, total = s.t
 FROM (SELECT "presupuestoId", ROUND(SUM("baseLinea")::numeric,2) b, ROUND(SUM("ivaLinea")::numeric,2) i, ROUND(SUM("totalLinea")::numeric,2) t FROM lineas_presupuesto GROUP BY "presupuestoId") s
 WHERE p.id = s."presupuestoId";
 
--- Eliminar lineas huérfanas
+-- Remove orphan lines
 DELETE FROM lineas_factura WHERE "facturaId" IS NULL;
 DELETE FROM lineas_pedido_venta WHERE "pedidoId" IS NULL;
 DELETE FROM lineas_presupuesto WHERE "presupuestoId" IS NULL;
 DELETE FROM lineas_albaran_venta WHERE "albaranId" IS NULL;
 EOSQL
-echo "  ✅ Correcciones aplicadas"
+echo "  Correcciones aplicadas"
 
 echo "[6/6] Sincronizando contadores..."
 docker exec $DC psql -U $DU -d $DN << 'EOSQL'
@@ -333,7 +339,7 @@ docker exec $DC psql -U $DU -d $DN -c "DROP SCHEMA IF EXISTS eneboo CASCADE;" >/
 
 echo ""
 echo "============================================"
-echo "  ✅ Importación completada"
+echo "  Importación completada"
 echo "============================================"
 
 docker exec $DC psql -U $DU -d $DN -c "

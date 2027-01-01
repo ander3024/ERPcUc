@@ -215,4 +215,86 @@ router.get('/prevision', async (req: any, res: Response) => {
   }
 });
 
+// GET /impagados - Facturas con cobros vencidos
+router.get('/impagados', async (req: any, res: Response) => {
+  try {
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 50;
+    const diasMin = parseInt(req.query.diasMin as string) || 0;
+
+    const hoy = new Date();
+    const fechaLimite = new Date(hoy.getTime() - diasMin * 24 * 60 * 60 * 1000);
+
+    const where: any = {
+      estado: { in: ['EMITIDA', 'PARCIALMENTE_COBRADA', 'VENCIDA'] },
+      fechaVencimiento: { lt: fechaLimite },
+    };
+
+    const [facturas, total] = await Promise.all([
+      prisma.factura.findMany({
+        where,
+        include: {
+          cliente: { select: { id: true, nombre: true, cifNif: true, email: true, telefono: true } },
+        },
+        orderBy: { fechaVencimiento: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.factura.count({ where }),
+    ]);
+
+    const impagados = facturas.map(f => {
+      const pendiente = Number(f.total) - Number(f.totalPagado);
+      const diasVencido = Math.floor((hoy.getTime() - new Date(f.fechaVencimiento!).getTime()) / (1000 * 60 * 60 * 24));
+      return {
+        id: f.id,
+        numeroCompleto: f.numeroCompleto,
+        fecha: f.fecha,
+        fechaVencimiento: f.fechaVencimiento,
+        total: Number(f.total),
+        totalPagado: Number(f.totalPagado),
+        pendiente,
+        diasVencido,
+        cliente: f.cliente,
+        estado: f.estado,
+        tramo: diasVencido <= 30 ? '0-30' : diasVencido <= 60 ? '31-60' : diasVencido <= 90 ? '61-90' : '90+',
+      };
+    });
+
+    const totalPendiente = impagados.reduce((s, i) => s + i.pendiente, 0);
+    const porTramo = {
+      '0-30': impagados.filter(i => i.tramo === '0-30').reduce((s, i) => s + i.pendiente, 0),
+      '31-60': impagados.filter(i => i.tramo === '31-60').reduce((s, i) => s + i.pendiente, 0),
+      '61-90': impagados.filter(i => i.tramo === '61-90').reduce((s, i) => s + i.pendiente, 0),
+      '90+': impagados.filter(i => i.tramo === '90+').reduce((s, i) => s + i.pendiente, 0),
+    };
+
+    res.json({ impagados, total, totalPendiente, porTramo, page, totalPages: Math.ceil(total / limit) });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /remesas - Remesas SEPA
+router.get('/remesas', async (req: any, res: Response) => {
+  try {
+    const remesas = await prisma.remesaSEPA.findMany({
+      include: { _count: { select: { recibos: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    res.json(remesas);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /remesas/:id - Detalle remesa
+router.get('/remesas/:id', async (req: any, res: Response) => {
+  try {
+    const remesa = await prisma.remesaSEPA.findUnique({
+      where: { id: req.params.id },
+      include: { recibos: { include: { factura: { select: { numeroCompleto: true } }, cliente: { select: { nombre: true } } } } },
+    });
+    if (!remesa) return res.status(404).json({ error: 'No encontrada' });
+    res.json(remesa);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 export default router;

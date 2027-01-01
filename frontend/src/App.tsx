@@ -32,6 +32,7 @@ const AlbaranesPage        = lazy(() => import('./pages/ventas/AlbaranesPage'));
 const FacturasVentaPage    = lazy(() => import('./pages/ventas/FacturasVentaPage'));
 const CobrosPage           = lazy(() => import('./pages/ventas/CobrosPage'));
 const RecurrentesPage      = lazy(() => import('./pages/ventas/RecurrentesPage'));
+const RappelsPage          = lazy(() => import('./pages/ventas/RappelsPage'));
 const NuevaRecurrentePage  = lazy(() => import('./pages/ventas/NuevaRecurrentePage'));
 const FacturasPage         = lazy(() => import('./pages/facturas/FacturasPage'));
 const FacturaDetalleLegacy = lazy(() => import('./pages/facturas/FacturaDetallePage'));
@@ -45,6 +46,8 @@ const InformesPage         = lazy(() => import('./pages/informes/InformesPage'))
 const ContabilidadPage     = lazy(() => import('./pages/contabilidad/ContabilidadPage'));
 const ConciliacionPage     = lazy(() => import('./pages/contabilidad/ConciliacionPage'));
 const PresupuestosAnualesPage = lazy(() => import('./pages/contabilidad/PresupuestosAnualesPage'));
+const SIIPage              = lazy(() => import('./pages/contabilidad/SIIPage'));
+const ModelosFiscalesPage  = lazy(() => import('./pages/contabilidad/ModelosFiscalesPage'));
 const TPVPage              = lazy(() => import('./pages/tpv/TPVPage'));
 const RRHHPage             = lazy(() => import('./pages/rrhh/RRHHPage'));
 const ConfigPage           = lazy(() => import('./pages/config/ConfigPage'));
@@ -129,6 +132,7 @@ export default function App() {
                   <Route path="/ventas/cobros" element={<CobrosPage />} />
                   <Route path="/ventas/recurrentes" element={<RecurrentesPage />} />
                   <Route path="/ventas/recurrentes/nuevo" element={<NuevaRecurrentePage />} />
+                  <Route path="/ventas/rappels" element={<RappelsPage />} />
                   <Route path="/facturas" element={<Navigate to="/ventas/facturas" replace />} />
                   <Route path="/facturas/:id" element={<FacturaDetalleLegacy />} />
                   <Route path="/compras" element={<Navigate to="/compras/pedidos" replace />} />
@@ -142,6 +146,8 @@ export default function App() {
                   <Route path="/contabilidad" element={<ContabilidadPage />} />
                   <Route path="/contabilidad/conciliacion" element={<ConciliacionPage />} />
                   <Route path="/contabilidad/presupuestos-anuales" element={<PresupuestosAnualesPage />} />
+                  <Route path="/contabilidad/sii" element={<SIIPage />} />
+                  <Route path="/contabilidad/modelos-fiscales" element={<ModelosFiscalesPage />} />
                   <Route path="/tpv" element={<TPVPage />} />
                   <Route path="/crm" element={<CRMPage />} />
                   <Route path="/email" element={<EmailPage />} />

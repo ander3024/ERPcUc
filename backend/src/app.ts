@@ -84,6 +84,8 @@ import incidenciasRouter from './modules/incidencias/incidencias.router';
 import objetivosRouter from './modules/objetivos/objetivos.router';
 import aprobacionesRouter from './modules/aprobaciones/aprobaciones.router';
 import presupuestosAnualesRouter from './routers/presupuestosAnualesRouter';
+import siiRouter from './modules/sii/sii.router';
+import preciosRouter from './modules/precios/precios.router';
 
 const app = express();
 const httpServer = createServer(app);
@@ -151,6 +153,7 @@ app.use('/config/documentos/preview', (req: any, _res, next) => {
 app.use('/config', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), configRouter);
 app.use('/usuarios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), usuariosRouter);
 app.use('/verifactu', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), verifactuRouter);
+app.use('/sii', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), siiRouter);
 app.use('/fiskaly', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), fiskalyRouter);
 app.use('/remesas', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), remesasRouter);
 app.use('/crm', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), crmRouter);
@@ -189,6 +192,7 @@ app.use('/incidencias', authMiddleware, incidenciasRouter);
 app.use('/objetivos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), objetivosRouter);
 app.use('/aprobaciones', authMiddleware, aprobacionesRouter);
 app.use('/presupuestos-anuales', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), presupuestosAnualesRouter);
+app.use('/precios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), preciosRouter);
 app.use('/backup/descargar', (req: any, _res: any, next: any) => {
   if (req.query.token && !req.headers.authorization) {
     req.headers.authorization = 'Bearer ' + req.query.token;

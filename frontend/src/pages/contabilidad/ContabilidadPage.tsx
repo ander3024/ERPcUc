@@ -1324,6 +1324,176 @@ function TabCierre({ ejercicio }: { ejercicio: number }) {
   );
 }
 
+// ---- LIBRO DE IVA ----
+function TabLibroIVA({ ejercicio }: { ejercicio: number }) {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [trimestre, setTrimestre] = useState(0);
+  const [vista, setVista] = useState<'repercutido' | 'soportado'>('repercutido');
+
+  useEffect(() => {
+    setLoading(true);
+    const params = new URLSearchParams({ ejercicio: String(ejercicio) });
+    if (trimestre > 0) params.set('trimestre', String(trimestre));
+    fetch(API + '/contabilidad/libro-iva?' + params, { headers: H() })
+      .then(r => r.json()).then(setData).finally(() => setLoading(false));
+  }, [ejercicio, trimestre]);
+
+  if (loading) return <div className="flex items-center justify-center h-40"><div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"/></div>;
+  if (!data) return null;
+
+  const registros = vista === 'repercutido' ? data.repercutido : data.soportado;
+  const kpis = [
+    { label: 'IVA Repercutido', value: fmt(data.repercutido.totalIva), color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20' },
+    { label: 'IVA Soportado', value: fmt(data.soportado.totalIva), color: 'text-green-400', bg: 'bg-green-500/10 border-green-500/20' },
+    { label: 'Liquidación', value: fmt(data.liquidacion), color: data.liquidacion >= 0 ? 'text-red-400' : 'text-green-400', bg: data.liquidacion >= 0 ? 'bg-red-500/10 border-red-500/20' : 'bg-green-500/10 border-green-500/20' },
+    { label: 'Facturas emitidas', value: data.repercutido.registros.length, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
+    { label: 'Facturas recibidas', value: data.soportado.registros.length, color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/20' },
+  ];
+
+  return (
+    <div className="space-y-4 overflow-y-auto max-h-[calc(100vh-200px)]">
+      <div className="grid grid-cols-5 gap-4">
+        {kpis.map((k, i) => (
+          <div key={i} className={"rounded-xl p-4 border " + k.bg}>
+            <div className="text-xs text-slate-500 mb-2">{k.label}</div>
+            <div className={"font-bold text-xl " + k.color}>{k.value}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-3">
+        <div className="flex gap-1 bg-slate-800 rounded-lg p-0.5 border border-slate-700">
+          {[{ v: 0, l: 'Anual' }, { v: 1, l: '1T' }, { v: 2, l: '2T' }, { v: 3, l: '3T' }, { v: 4, l: '4T' }].map(t => (
+            <button key={t.v} onClick={() => setTrimestre(t.v)}
+              className={"px-3 py-1.5 rounded text-xs font-medium " + (trimestre === t.v ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white')}>
+              {t.l}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-1 bg-slate-800 rounded-lg p-0.5 border border-slate-700">
+          {[{ v: 'repercutido' as const, l: 'IVA Repercutido' }, { v: 'soportado' as const, l: 'IVA Soportado' }].map(t => (
+            <button key={t.v} onClick={() => setVista(t.v)}
+              className={"px-3 py-1.5 rounded text-xs font-medium " + (vista === t.v ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white')}>
+              {t.l}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-slate-800 rounded-xl border border-slate-700">
+        <div className="p-3 border-b border-slate-700 flex justify-between items-center">
+          <span className="text-xs text-slate-500">{registros.registros.length} registros</span>
+          <span className="text-xs text-slate-400">Base: {fmt(registros.totalBase)} | IVA: {fmt(registros.totalIva)} | Total: {fmt(registros.total)}</span>
+        </div>
+        <div className="overflow-y-auto max-h-96">
+          <table className="w-full">
+            <thead><tr className="border-b border-slate-700">
+              {['Fecha','Número','Tercero','CIF/NIF','Base','%IVA','Cuota IVA','Total'].map(h => (
+                <th key={h} className="text-left text-slate-400 text-xs font-medium px-3 py-2.5 uppercase tracking-wide">{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>{registros.registros.map((r: any) => (
+              <tr key={r.id} className="border-b border-slate-700/50 hover:bg-slate-700/20">
+                <td className="px-3 py-2 text-xs text-slate-300">{fmtDate(r.fecha)}</td>
+                <td className="px-3 py-2 text-xs font-mono text-white">{r.numero}</td>
+                <td className="px-3 py-2 text-xs text-white max-w-40 truncate">{r.tercero}</td>
+                <td className="px-3 py-2 text-xs text-slate-400 font-mono">{r.cif}</td>
+                <td className="px-3 py-2 text-xs text-slate-300 text-right">{fmt(r.base)}</td>
+                <td className="px-3 py-2 text-xs text-slate-400 text-center">{r.tipoIva}%</td>
+                <td className="px-3 py-2 text-xs text-slate-300 text-right">{fmt(r.cuotaIva)}</td>
+                <td className="px-3 py-2 text-xs font-medium text-white text-right">{fmt(r.total)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- AUTO-ASIENTOS ----
+function TabAutoAsientos({ ejercicio }: { ejercicio: number }) {
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<any>(null);
+
+  const generar = async (tipo?: string) => {
+    setLoading(true);
+    try {
+      const r = await fetch(API + '/contabilidad/auto-asiento/generar-masivo', {
+        method: 'POST', headers: H(),
+        body: JSON.stringify({ ejercicio, tipo }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error);
+      setResult(data);
+      toast.success(`${data.generados} asientos generados`);
+    } catch (e: any) { toast.error(e.message); }
+    setLoading(false);
+  };
+
+  const seedPGC = async () => {
+    setLoading(true);
+    try {
+      const r = await fetch(API + '/contabilidad/pgc/seed', { method: 'POST', headers: H() });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error);
+      toast.success(`PGC: ${data.creadas} cuentas creadas, ${data.existentes} ya existían`);
+      setResult(data);
+    } catch (e: any) { toast.error(e.message); }
+    setLoading(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-slate-800 rounded-xl border border-slate-700 p-6">
+        <h3 className="text-lg font-bold text-white mb-2">Plan General Contable</h3>
+        <p className="text-sm text-slate-400 mb-4">Carga automática del PGC español (grupos 1-7) con las cuentas más habituales para PYMES.</p>
+        <button onClick={seedPGC} disabled={loading}
+          className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium">
+          <Wand2 className="w-4 h-4"/>Cargar PGC
+        </button>
+      </div>
+
+      <div className="bg-slate-800 rounded-xl border border-slate-700 p-6">
+        <h3 className="text-lg font-bold text-white mb-2">Generar asientos automáticos</h3>
+        <p className="text-sm text-slate-400 mb-4">
+          Genera asientos contables automáticamente desde las facturas de venta, compra y cobros del ejercicio {ejercicio}.
+          Solo se crean asientos para documentos que aún no tienen uno asociado.
+        </p>
+        <div className="flex gap-3">
+          <button onClick={() => generar()} disabled={loading}
+            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            <Wand2 className="w-4 h-4"/>Generar todos
+          </button>
+          <button onClick={() => generar('ventas')} disabled={loading}
+            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            Solo ventas
+          </button>
+          <button onClick={() => generar('compras')} disabled={loading}
+            className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            Solo compras
+          </button>
+          <button onClick={() => generar('cobros')} disabled={loading}
+            className="flex items-center gap-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            Solo cobros
+          </button>
+        </div>
+        {loading && <div className="mt-4 flex items-center gap-2 text-sm text-slate-400"><RefreshCw className="w-4 h-4 animate-spin"/>Generando asientos...</div>}
+        {result && !loading && (
+          <div className="mt-4 bg-slate-700/50 rounded-lg p-4">
+            <div className="flex gap-6">
+              {result.generados !== undefined && <div><span className="text-xs text-slate-500">Generados</span><div className="text-xl font-bold text-green-400">{result.generados}</div></div>}
+              {result.existentes !== undefined && <div><span className="text-xs text-slate-500">Ya existían</span><div className="text-xl font-bold text-slate-400">{result.existentes}</div></div>}
+              {result.creadas !== undefined && <div><span className="text-xs text-slate-500">Cuentas creadas</span><div className="text-xl font-bold text-purple-400">{result.creadas}</div></div>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ---- PAGINA PRINCIPAL ----
 const TABS = [
   { id: 'resumen', label: 'Resumen', icon: BarChart2 },
@@ -1331,6 +1501,8 @@ const TABS = [
   { id: 'balance', label: 'Balance', icon: ArrowUpDown },
   { id: 'asientos', label: 'Asientos', icon: BookOpen },
   { id: 'cuentas', label: 'Plan cuentas', icon: List },
+  { id: 'iva', label: 'Libro IVA', icon: FileText },
+  { id: 'auto', label: 'Auto-asientos', icon: Wand2 },
   { id: 'conciliacion', label: 'Banco', icon: Landmark },
   { id: 'presupuesto', label: 'Presupuesto', icon: PiggyBank },
   { id: 'modelos', label: 'Modelos fiscales', icon: FileText },
@@ -1386,6 +1558,8 @@ export default function ContabilidadPage() {
         {tab === 'balance' && <TabBalance ejercicio={ejercicio}/>}
         {tab === 'asientos' && <div className="h-full"><TabAsientos ejercicio={ejercicio} cuentas={cuentas}/></div>}
         {tab === 'cuentas' && <TabPlanCuentas cuentas={cuentas} onReload={cargarCuentas}/>}
+        {tab === 'iva' && <TabLibroIVA ejercicio={ejercicio}/>}
+        {tab === 'auto' && <TabAutoAsientos ejercicio={ejercicio}/>}
         {tab === 'conciliacion' && <TabConciliacion ejercicio={ejercicio}/>}
         {tab === 'presupuesto' && <TabPresupuestoContable ejercicio={ejercicio}/>}
         {tab === 'modelos' && <TabModelosFiscales ejercicio={ejercicio}/>}

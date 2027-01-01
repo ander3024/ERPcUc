@@ -243,6 +243,8 @@ model Cliente {
   mensajesWhatsApp MensajeWhatsApp[]
   recibosRemesa    ReciboRemesa[]
   incidencias      Incidencia[]
+  reglasPrecio     ReglaPrecio[] @relation("ReglasCliente")
+  rappels          RappelConfig[] @relation("RappelCliente")
 
   @@map("clientes")
 }
@@ -394,6 +396,7 @@ model Articulo {
   componenteEn     ComponenteBOM[] @relation("ComponenteArticulo")
   ordenesFabricacion OrdenFabricacion[]
   magentoSourceItems MagentoSourceItem[]
+  reglasPrecio    ReglaPrecio[] @relation("ReglasArticulo")
 
   @@map("articulos")
 }
@@ -922,6 +925,7 @@ model Factura {
   rectificativas  Factura[]     @relation("Rectificativas")
   firmasFiscales  FirmaFiscalFactura[]
   recibosRemesa   ReciboRemesa[]
+  siiEnvios       SiiEnvio[]
   facturaRecurrenteId String?
   facturaRecurrente   FacturaRecurrente? @relation(fields: [facturaRecurrenteId], references: [id])
   ejercicioId     Int?
@@ -1254,6 +1258,9 @@ model CuentaContable {
   codigo      String   @unique
   nombre      String
   tipo        TipoCuenta
+  parentId    String?
+  parent      CuentaContable? @relation("CuentaHija", fields: [parentId], references: [id])
+  hijas       CuentaContable[] @relation("CuentaHija")
   nivel       Int
   padre       String?
   activa      Boolean  @default(true)
@@ -1279,6 +1286,8 @@ model AsientoContable {
   fecha       DateTime
   concepto    String
   diario      String    @default("DIARIO")
+  documentoTipo String?
+  documentoId   String?
   creadorId   String
   createdAt   DateTime  @default(now())
 
@@ -2159,17 +2168,28 @@ model InformePersonalizado {
 // ============================================
 
 model Empresa {
-  id           String    @id @default(cuid())
-  nombre       String
-  nif          String    @unique
-  email        String?
-  telefono     String?
-  direccion    String?
-  logo         String?
-  activa       Boolean   @default(true)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  usuarios     EmpresaUsuario[]
+  id                  String    @id @default(cuid())
+  nombre              String
+  nif                 String    @unique
+  email               String?
+  telefono            String?
+  direccion           String?
+  codigoPostal        String?
+  ciudad              String?
+  provincia           String?
+  pais                String    @default("ES")
+  logo                String?
+  registroMercantil   String?
+  actividadEconomica  String?
+  siiActivo           Boolean   @default(false)
+  siiCertificadoNombre String?
+  siiEntornoPruebas   Boolean   @default(true)
+  serieFacturaDefecto String?
+  almacenDefecto      String?
+  activa              Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  usuarios            EmpresaUsuario[]
 
   @@map("empresas")
 }
@@ -2915,4 +2935,89 @@ model PartidaPresupuestoAnual {
   presupuesto         PresupuestoAnual @relation(fields: [presupuestoId], references: [id], onDelete: Cascade)
 
   @@map("partidas_presupuesto_anual")
+}
+
+model ReglaPrecio {
+  id              String    @id @default(cuid())
+  nombre          String
+  tipo            String
+  clienteId       String?
+  grupoCliente    String?
+  familiaId       String?
+  articuloId      String?
+  cantidadMinima  Float     @default(0)
+  valor           Float
+  fechaInicio     DateTime?
+  fechaFin        DateTime?
+  prioridad       Int       @default(0)
+  activa          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+
+  cliente         Cliente?   @relation("ReglasCliente", fields: [clienteId], references: [id], onDelete: Cascade)
+  articulo        Articulo?  @relation("ReglasArticulo", fields: [articuloId], references: [id], onDelete: Cascade)
+
+  @@map("reglas_precio")
+}
+
+model Promocion {
+  id              String    @id @default(cuid())
+  nombre          String
+  codigo          String?   @unique
+  tipo            String
+  valor           Float     @default(0)
+  cantidadCompra  Int       @default(0)
+  cantidadGratis  Int       @default(0)
+  familiaId       String?
+  articuloId      String?
+  fechaInicio     DateTime
+  fechaFin        DateTime
+  activa          Boolean   @default(true)
+  usosMaximos     Int?
+  usosActuales    Int       @default(0)
+  createdAt       DateTime  @default(now())
+
+  @@map("promociones")
+}
+
+model RappelConfig {
+  id              String    @id @default(cuid())
+  nombre          String
+  clienteId       String?
+  grupoCliente    String?
+  periodo         String    @default("TRIMESTRAL")
+  activo          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+
+  tramos          RappelTramo[]
+  cliente         Cliente?   @relation("RappelCliente", fields: [clienteId], references: [id], onDelete: Cascade)
+
+  @@map("rappel_configs")
+}
+
+model RappelTramo {
+  id              String    @id @default(cuid())
+  rappelId        String
+  importeDesde    Float
+  importeHasta    Float?
+  porcentaje      Float
+
+  rappel          RappelConfig @relation(fields: [rappelId], references: [id], onDelete: Cascade)
+
+  @@map("rappel_tramos")
+}
+
+model SiiEnvio {
+  id               String    @id @default(cuid())
+  facturaId        String
+  factura          Factura   @relation(fields: [facturaId], references: [id])
+  tipo             String
+  estado           String    @default("PENDIENTE")
+  csvRespuesta     String?
+  xmlEnviado       String?   @db.Text
+  xmlRespuesta     String?   @db.Text
+  errorDescripcion String?
+  fechaEnvio       DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@map("sii_envios")
 }
