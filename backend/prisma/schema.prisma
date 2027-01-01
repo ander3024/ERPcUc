@@ -397,8 +397,45 @@ model Articulo {
   ordenesFabricacion OrdenFabricacion[]
   magentoSourceItems MagentoSourceItem[]
   reglasPrecio    ReglaPrecio[] @relation("ReglasArticulo")
+  variantes       VarianteArticulo[]
+  atributos       AtributoArticulo[]
+  esProductoPadre Boolean   @default(false)
 
   @@map("articulos")
+}
+
+model AtributoArticulo {
+  id          String   @id @default(cuid())
+  articuloId  String
+  nombre      String
+  valores     String[]
+  orden       Int      @default(0)
+
+  articulo    Articulo @relation(fields: [articuloId], references: [id], onDelete: Cascade)
+
+  @@unique([articuloId, nombre])
+  @@map("atributos_articulo")
+}
+
+model VarianteArticulo {
+  id             String   @id @default(cuid())
+  articuloId     String
+  sku            String   @unique
+  nombre         String
+  atributos      Json
+  precioExtra    Float    @default(0)
+  precioVenta    Float?
+  precioCoste    Float?
+  stockActual    Float    @default(0)
+  stockMinimo    Float    @default(0)
+  codigoBarras   String?
+  imagen         String?
+  activo         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  articulo       Articulo @relation(fields: [articuloId], references: [id], onDelete: Cascade)
+
+  @@map("variantes_articulo")
 }
 
 model FamiliaArticulo {

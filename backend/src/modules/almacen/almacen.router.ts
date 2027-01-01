@@ -761,4 +761,130 @@ router.post('/reposicion/check', async (_req: AuthRequest, res: Response) => {
   }
 });
 
+// ─── VARIANTES DE ARTÍCULO ───
+
+// GET /almacen/articulos/:id/variantes
+router.get('/articulos/:id/variantes', async (req: any, res) => {
+  try {
+    const variantes = await prisma.varianteArticulo.findMany({
+      where: { articuloId: req.params.id },
+      orderBy: { nombre: 'asc' },
+    });
+    const atributos = await prisma.atributoArticulo.findMany({
+      where: { articuloId: req.params.id },
+      orderBy: { orden: 'asc' },
+    });
+    res.json({ variantes, atributos });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /almacen/articulos/:id/atributos
+router.post('/articulos/:id/atributos', async (req: any, res) => {
+  try {
+    const { nombre, valores } = req.body;
+    const atributo = await prisma.atributoArticulo.upsert({
+      where: { articuloId_nombre: { articuloId: req.params.id, nombre } },
+      create: { articuloId: req.params.id, nombre, valores },
+      update: { valores },
+    });
+    res.json(atributo);
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
+});
+
+// POST /almacen/articulos/:id/variantes
+router.post('/articulos/:id/variantes', async (req: any, res) => {
+  try {
+    const { sku, nombre, atributos, precioExtra, precioVenta, precioCoste, stockActual, codigoBarras } = req.body;
+    const variante = await prisma.varianteArticulo.create({
+      data: {
+        articuloId: req.params.id,
+        sku,
+        nombre,
+        atributos: atributos || {},
+        precioExtra: precioExtra || 0,
+        precioVenta,
+        precioCoste,
+        stockActual: stockActual || 0,
+        codigoBarras,
+      },
+    });
+    await prisma.articulo.update({ where: { id: req.params.id }, data: { esProductoPadre: true } });
+    res.status(201).json(variante);
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
+});
+
+// POST /almacen/articulos/:id/generar-variantes — Auto-generate from attributes
+router.post('/articulos/:id/generar-variantes', async (req: any, res) => {
+  try {
+    const articuloId = req.params.id;
+    const articulo = await prisma.articulo.findUnique({ where: { id: articuloId } });
+    if (!articulo) return res.status(404).json({ error: 'Artículo no encontrado' });
+
+    const atributos = await prisma.atributoArticulo.findMany({
+      where: { articuloId },
+      orderBy: { orden: 'asc' },
+    });
+
+    if (atributos.length === 0) return res.status(400).json({ error: 'No hay atributos definidos' });
+
+    // Generate combinations
+    const combinations: Record<string, string>[][] = [[]];
+    for (const attr of atributos) {
+      const newCombinations: Record<string, string>[][] = [];
+      for (const combo of combinations) {
+        for (const value of attr.valores) {
+          newCombinations.push([...combo, { [attr.nombre]: value }]);
+        }
+      }
+      combinations.length = 0;
+      combinations.push(...newCombinations);
+    }
+
+    let created = 0;
+    for (const combo of combinations) {
+      const attrs = Object.assign({}, ...combo);
+      const suffix = Object.values(attrs).join('-');
+      const sku = `${articulo.referencia}-${suffix}`.toUpperCase().replace(/\s+/g, '');
+      const nombre = `${articulo.nombre} (${Object.values(attrs).join(', ')})`;
+
+      const existing = await prisma.varianteArticulo.findUnique({ where: { sku } });
+      if (existing) continue;
+
+      await prisma.varianteArticulo.create({
+        data: {
+          articuloId,
+          sku,
+          nombre,
+          atributos: attrs,
+          precioVenta: articulo.precioVenta,
+          precioCoste: articulo.precioCoste,
+        },
+      });
+      created++;
+    }
+
+    await prisma.articulo.update({ where: { id: articuloId }, data: { esProductoPadre: true } });
+    res.json({ generadas: created, total: combinations.length });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// PUT /almacen/variantes/:id
+router.put('/variantes/:id', async (req: any, res) => {
+  try {
+    const variante = await prisma.varianteArticulo.update({
+      where: { id: req.params.id },
+      data: req.body,
+    });
+    res.json(variante);
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
+});
+
+// DELETE /almacen/variantes/:id
+router.delete('/variantes/:id', async (req: any, res) => {
+  try {
+    await prisma.varianteArticulo.delete({ where: { id: req.params.id } });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
+});
+
 export default router;
