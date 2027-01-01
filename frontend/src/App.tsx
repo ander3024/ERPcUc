@@ -14,6 +14,7 @@ const LoginPage            = lazy(() => import('./pages/auth/LoginPage'));
 const PortalClientePage    = lazy(() => import('./pages/portal/PortalClientePage'));
 const FirmarPresupuestoPage = lazy(() => import('./pages/portal/FirmarPresupuestoPage'));
 const DashboardPage        = lazy(() => import('./pages/dashboard/DashboardPage'));
+const CuadroMandoPage      = lazy(() => import('./pages/dashboard/CuadroMandoPage'));
 const ClientesPage         = lazy(() => import('./pages/clientes/ClientesPage'));
 const ClienteDetallePage   = lazy(() => import('./pages/clientes/ClienteDetallePage'));
 const AlmacenPage          = lazy(() => import('./pages/almacen/AlmacenPage'));
@@ -46,11 +47,13 @@ const FacturasCompraPage   = lazy(() => import('./pages/compras/FacturasCompraPa
 const PagosCompraPage      = lazy(() => import('./pages/compras/PagosCompraPage'));
 const NuevoDocumentoCompraPage = lazy(() => import('./pages/compras/NuevoDocumentoCompraPage'));
 const InformesPage         = lazy(() => import('./pages/informes/InformesPage'));
+const SituacionFinancieraPage = lazy(() => import('./pages/informes/SituacionFinancieraPage'));
 const ContabilidadPage     = lazy(() => import('./pages/contabilidad/ContabilidadPage'));
 const ConciliacionPage     = lazy(() => import('./pages/contabilidad/ConciliacionPage'));
 const PresupuestosAnualesPage = lazy(() => import('./pages/contabilidad/PresupuestosAnualesPage'));
 const SIIPage              = lazy(() => import('./pages/contabilidad/SIIPage'));
 const ModelosFiscalesPage  = lazy(() => import('./pages/contabilidad/ModelosFiscalesPage'));
+const CentrosCoste         = lazy(() => import('./pages/contabilidad/CentrosCoste'));
 const TPVPage              = lazy(() => import('./pages/tpv/TPVPage'));
 const RRHHPage             = lazy(() => import('./pages/rrhh/RRHHPage'));
 const NominasPage          = lazy(() => import('./pages/rrhh/NominasPage'));
@@ -80,6 +83,7 @@ const FabricacionPage      = lazy(() => import('./pages/fabricacion/FabricacionP
 const NotificacionesPage   = lazy(() => import('./pages/notificaciones/NotificacionesPage'));
 const CapturaGastoPage     = lazy(() => import('./pages/CapturaGastoPage'));
 const GastosPage           = lazy(() => import('./pages/gastos/GastosPage'));
+const GastosGestionPage    = lazy(() => import('./pages/gastos/GastosGestionPage'));
 const ImportacionPage      = lazy(() => import('./pages/ImportacionPage'));
 const BIPage               = lazy(() => import('./pages/BIPage'));
 const AnalyticsPage        = lazy(() => import('./pages/AnalyticsPage'));
@@ -120,6 +124,7 @@ export default function App() {
                 <Route element={<EjercicioProvider><AppLayout /></EjercicioProvider>}>
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
                   <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/cuadro-mando" element={<CuadroMandoPage />} />
                   <Route path="/clientes" element={<ClientesPage />} />
                   <Route path="/clientes/:id" element={<ClienteDetallePage />} />
                   <Route path="/almacen" element={<AlmacenPage />} />
@@ -154,11 +159,13 @@ export default function App() {
                   <Route path="/compras/facturas" element={<FacturasCompraPage />} />
                   <Route path="/compras/pagos" element={<PagosCompraPage />} />
                   <Route path="/informes" element={<InformesPage />} />
+                  <Route path="/informes/situacion-financiera" element={<SituacionFinancieraPage />} />
                   <Route path="/contabilidad" element={<ContabilidadPage />} />
                   <Route path="/contabilidad/conciliacion" element={<ConciliacionPage />} />
                   <Route path="/contabilidad/presupuestos-anuales" element={<PresupuestosAnualesPage />} />
                   <Route path="/contabilidad/sii" element={<SIIPage />} />
                   <Route path="/contabilidad/modelos-fiscales" element={<ModelosFiscalesPage />} />
+                  <Route path="/contabilidad/centros-coste" element={<CentrosCoste />} />
                   <Route path="/tpv" element={<TPVPage />} />
                   <Route path="/crm" element={<CRMPage />} />
                   <Route path="/email" element={<EmailPage />} />
@@ -191,6 +198,7 @@ export default function App() {
                   <Route path="/notificaciones" element={<NotificacionesPage />} />
                   <Route path="/gastos" element={<GastosPage />} />
                   <Route path="/gastos/captura" element={<CapturaGastoPage />} />
+                  <Route path="/gastos/gestion" element={<GastosGestionPage />} />
                   <Route path="/importacion" element={<ImportacionPage />} />
                   <Route path="/informes/bi" element={<BIPage />} />
                   <Route path="/informes/analytics" element={<AnalyticsPage />} />

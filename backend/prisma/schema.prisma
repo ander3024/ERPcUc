@@ -335,6 +335,7 @@ model Proveedor {
   pagos            Pago[]
   formaPago        FormaPago?  @relation(fields: [formaPagoId], references: [id])
   articulosHabitual Articulo[] @relation("ProveedorHabitual")
+  gastos            Gasto[]
 
   @@map("proveedores")
 }
@@ -3227,6 +3228,85 @@ model MovimientoAlmacen {
   almacenDestino Almacen? @relation("MovDestinoAlmacen", fields: [almacenDestinoId], references: [id])
 
   @@map("movimientos_almacen")
+}
+
+// ============================================
+// CENTROS DE COSTE / CONTABILIDAD ANALÍTICA
+// ============================================
+
+model CentroCoste {
+  id          String   @id @default(cuid())
+  codigo      String   @unique
+  nombre      String
+  tipo        String   @default("DEPARTAMENTO")
+  parentId    String?
+  parent      CentroCoste?  @relation("CentroCosteHierarchy", fields: [parentId], references: [id])
+  children    CentroCoste[] @relation("CentroCosteHierarchy")
+  activo      Boolean  @default(true)
+  presupuesto Float?
+  imputaciones ImputacionCoste[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@map("centros_coste")
+}
+
+model ImputacionCoste {
+  id            String   @id @default(cuid())
+  centroCosteId String
+  centroCoste   CentroCoste @relation(fields: [centroCosteId], references: [id])
+  tipo          String
+  referenciaId  String?
+  concepto      String
+  importe       Float
+  fecha         DateTime
+  createdAt     DateTime @default(now())
+  @@map("imputaciones_coste")
+}
+
+// ============================================
+// GASTOS
+// ============================================
+
+model Gasto {
+  id              String    @id @default(cuid())
+  numero          String    @unique
+  fecha           DateTime
+  proveedorId     String?
+  proveedor       Proveedor? @relation(fields: [proveedorId], references: [id])
+  categoria       String
+  subcategoria    String?
+  concepto        String
+  baseImponible   Float
+  tipoIva         Float     @default(21)
+  totalIva        Float
+  total           Float
+  formaPago       String?
+  estado          String    @default("PENDIENTE")
+  aprobadoPor     String?
+  fechaAprobacion DateTime?
+  documentoUrl    String?
+  notas           String?
+  deducible       Boolean   @default(true)
+  proyectoId      String?
+  empleadoId      String?
+  creadorId       String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  @@map("gastos")
+}
+
+model PresupuestoGasto {
+  id        String   @id @default(cuid())
+  nombre    String
+  periodo   String
+  categoria String
+  importe   Float
+  gastado   Float    @default(0)
+  alerta    Float    @default(80)
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@map("presupuestos_gasto")
 }
 
 // Webhooks (definidos arriba en Bloque 7: Integraciones)

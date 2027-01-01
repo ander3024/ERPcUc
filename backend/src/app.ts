@@ -92,9 +92,13 @@ import webhookRouter from './modules/webhooks/webhook.router';
 import emailSenderRouter from './modules/email/email-sender.router';
 import insightsRouter from './modules/insights/insights.router';
 import forecastingRouter from './modules/forecasting/forecasting.router';
+import centrosCosteRouter from './modules/contabilidad/centros-coste.router';
+import agingRouter from './modules/informes/aging.router';
 import nominasRouter from './modules/rrhh/nominas.router';
 import schedulerRouter from './modules/scheduler/scheduler.router';
 import { initScheduler } from './modules/scheduler/scheduler.service';
+import gastosGestionRouter from './modules/gastos-gestion/gastos-gestion.router';
+import cuadroMandoRouter from './modules/cuadro-mando/cuadro-mando.router';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -148,9 +152,11 @@ app.use('/ventas/recordatorios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN
 app.use('/ventas', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), ventasRouter);
 app.use('/facturas', authMiddleware, facturasRouter);
 app.use('/informes', authMiddleware, informesRouter);
+app.use('/informes/financiero', authMiddleware, agingRouter);
 app.use('/notificaciones', authMiddleware, notificacionesRouter);
 app.use('/compras', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'ALMACEN'), comprasRouter);
 app.use('/contabilidad', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), contabilidadRouter);
+app.use('/contabilidad/centros-coste', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), centrosCosteRouter);
 app.use('/tpv', authMiddleware, tpvRouter);
 app.use('/tpv', authMiddleware, cierresTPVRouter);
 app.use('/rrhh', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'RRHH'), rrhhRouter);
@@ -218,6 +224,8 @@ app.use('/backup/descargar', (req: any, _res: any, next: any) => {
 });
 app.use('/backup', authMiddleware, requireRol('SUPERADMIN'), backupRouter);
 app.use('/scheduler', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), schedulerRouter);
+app.use('/gastos-gestion', authMiddleware, gastosGestionRouter);
+app.use('/cuadro-mando', authMiddleware, cuadroMandoRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {
