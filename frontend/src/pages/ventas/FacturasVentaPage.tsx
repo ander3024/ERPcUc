@@ -721,6 +721,12 @@ export default function FacturasVentaPage() {
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [bulkEstado, setBulkEstado] = useState('');
   const [bulkLoading, setBulkLoading] = useState(false);
+  const [showBatchEmail, setShowBatchEmail] = useState(false);
+  const [batchEmailAsunto, setBatchEmailAsunto] = useState('');
+  const [batchEmailMensaje, setBatchEmailMensaje] = useState('');
+  const [batchEmailSending, setBatchEmailSending] = useState(false);
+  const [batchEmailResults, setBatchEmailResults] = useState<any>(null);
+  const [showBatchConfirmCobrar, setShowBatchConfirmCobrar] = useState(false);
 
   const cargar = useCallback(async (page = 1) => {
     setLoading(true);
@@ -795,10 +801,14 @@ export default function FacturasVentaPage() {
     if (!bulkEstado || checkedIds.size === 0) return;
     setBulkLoading(true);
     try {
-      await fetch(API + '/ventas/facturas/bulk/estado', { method: 'PUT', headers: headers(), body: JSON.stringify({ ids: Array.from(checkedIds), estado: bulkEstado }) });
+      const r = await fetch(API + '/ventas/facturas/batch-estado', { method: 'POST', headers: headers(), body: JSON.stringify({ ids: Array.from(checkedIds), estado: bulkEstado }) });
+      const data = await r.json();
+      if (r.ok) toast.success(`${data.actualizados} facturas actualizadas`);
+      else throw new Error(data.error || 'Error');
       setBulkEstado('');
       cargar(pagination.page);
-    } catch {} finally { setBulkLoading(false); }
+    } catch (e: any) { toast.error(e.message); }
+    finally { setBulkLoading(false); }
   };
 
   const bulkImprimir = async () => {
@@ -811,25 +821,78 @@ export default function FacturasVentaPage() {
     }
   };
 
-  const bulkMarcarCobrada = async () => {
-    setBulkLoading(true);
-    try {
-      await fetch(API + '/ventas/facturas/bulk/estado', { method: 'PUT', headers: headers(), body: JSON.stringify({ ids: Array.from(checkedIds), estado: 'COBRADA' }) });
-      cargar(pagination.page);
-    } catch {} finally { setBulkLoading(false); }
+  const bulkMarcarCobrada = () => {
+    setShowBatchConfirmCobrar(true);
   };
 
-  const bulkEnviarEmail = async () => {
+  const doBatchCobrar = async () => {
+    setShowBatchConfirmCobrar(false);
     setBulkLoading(true);
     try {
-      const res = await fetch(API + '/email/enviar-masivo', {
+      const r = await fetch(API + '/ventas/facturas/batch-cobrar', {
         method: 'POST', headers: headers(),
-        body: JSON.stringify({ tipo: 'factura', ids: Array.from(checkedIds) }),
+        body: JSON.stringify({ ids: Array.from(checkedIds) }),
       });
-      const data = await res.json();
-      if (res.ok) toast.success(`${data.enviados}/${data.total} emails enviados`);
-      else toast.error(data.error || 'Error al enviar');
-    } catch { toast.error('Error de conexión'); }
+      const data = await r.json();
+      if (r.ok) {
+        toast.success(`${data.procesados} facturas marcadas como cobradas`);
+        cargar(pagination.page);
+      } else throw new Error(data.error || 'Error');
+    } catch (e: any) { toast.error(e.message); }
+    finally { setBulkLoading(false); }
+  };
+
+  const bulkEnviarEmail = () => {
+    setBatchEmailAsunto('');
+    setBatchEmailMensaje('');
+    setBatchEmailResults(null);
+    setShowBatchEmail(true);
+  };
+
+  const doBatchEmail = async () => {
+    setBatchEmailSending(true);
+    setBatchEmailResults(null);
+    try {
+      const r = await fetch(API + '/ventas/facturas/batch-email', {
+        method: 'POST', headers: headers(),
+        body: JSON.stringify({
+          ids: Array.from(checkedIds),
+          asunto: batchEmailAsunto || undefined,
+          mensaje: batchEmailMensaje || undefined,
+        }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'Error al enviar');
+      setBatchEmailResults(data);
+      if (data.enviados > 0) toast.success(`${data.enviados} email(s) enviados`);
+      if (data.fallidos > 0) toast.error(`${data.fallidos} fallidos`);
+    } catch (e: any) {
+      toast.error(e.message || 'Error al enviar emails');
+    }
+    setBatchEmailSending(false);
+  };
+
+  const bulkDescargarPDF = async () => {
+    setBulkLoading(true);
+    try {
+      const r = await fetch(API + '/ventas/facturas/batch-pdf', {
+        method: 'POST', headers: headers(),
+        body: JSON.stringify({ ids: Array.from(checkedIds) }),
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        throw new Error(err.error || 'Error al generar PDFs');
+      }
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const ct = r.headers.get('content-type') || '';
+      a.download = ct.includes('pdf') ? 'Factura.pdf' : `Facturas_${new Date().toISOString().slice(0,10)}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`PDFs descargados (${checkedIds.size} facturas)`);
+    } catch (e: any) { toast.error(e.message || 'Error descargando PDFs'); }
     finally { setBulkLoading(false); }
   };
 
@@ -956,6 +1019,14 @@ export default function FacturasVentaPage() {
                   </button>
                 )}
               </div>
+              <button onClick={bulkDescargarPDF} disabled={bulkLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-red-700 hover:bg-red-600 disabled:opacity-50 text-white rounded text-xs font-medium">
+                {bulkLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Descargar PDFs
+              </button>
+              <button onClick={bulkEnviarEmail} disabled={bulkLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/80 hover:bg-emerald-600 disabled:opacity-50 text-white rounded text-xs font-medium">
+                <Mail className="w-3.5 h-3.5" />Enviar por email
+              </button>
               <button onClick={bulkMarcarCobrada} disabled={bulkLoading}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600/80 hover:bg-green-600 disabled:opacity-50 text-white rounded text-xs font-medium">
                 <CheckCircle className="w-3.5 h-3.5" />Marcar cobradas
@@ -978,13 +1049,9 @@ export default function FacturasVentaPage() {
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600/80 hover:bg-indigo-600 disabled:opacity-50 text-white rounded text-xs font-medium">
                 <ShieldCheck className="w-3.5 h-3.5" />Firmar Fiskaly
               </button>
-              <button onClick={bulkEnviarEmail} disabled={bulkLoading}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600/80 hover:bg-purple-600 disabled:opacity-50 text-white rounded text-xs font-medium">
-                <Mail className="w-3.5 h-3.5" />Enviar email
-              </button>
               <button onClick={bulkExportCSV}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/80 hover:bg-emerald-600 text-white rounded text-xs font-medium">
-                <Download className="w-3.5 h-3.5" />Exportar CSV
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-600/80 hover:bg-slate-600 text-white rounded text-xs font-medium">
+                <Download className="w-3.5 h-3.5" />CSV
               </button>
               <button onClick={() => setCheckedIds(new Set())} className="ml-auto text-xs text-slate-400 hover:text-white">
                 Deseleccionar

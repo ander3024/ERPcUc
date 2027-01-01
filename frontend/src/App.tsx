@@ -109,6 +109,7 @@ const InsightsPage         = lazy(() => import('./pages/insights/InsightsPage'))
 const SchedulerPage        = lazy(() => import('./pages/config/SchedulerPage'));
 const EstadoSistemaPage    = lazy(() => import('./pages/config/EstadoSistemaPage'));
 const ForecastingPage      = lazy(() => import('./pages/forecasting/ForecastingPage'));
+const ControlCenterPage    = lazy(() => import('./pages/ControlCenterPage'));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
 
@@ -215,6 +216,7 @@ export default function App() {
                   <Route path="/rrhh/fichaje" element={<FichajePage />} />
                   <Route path="/ventas/contratos" element={<ContratosPage />} />
                   <Route path="/dashboard/kpi" element={<DashboardKPIPage />} />
+                  <Route path="/dashboard/control" element={<ControlCenterPage />} />
                   <Route path="/clientes/mapa" element={<MapaClientesPage />} />
                   <Route path="/config/whatsapp" element={<WhatsAppConfigPage />} />
                   <Route path="/config/plantillas-email" element={<PlantillasEmailPage />} />

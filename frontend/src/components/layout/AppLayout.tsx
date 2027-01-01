@@ -95,6 +95,7 @@ const NAV_ITEMS: NavItem[] = [
     children: [
       { label: 'General', path: '/dashboard' },
       { label: 'Mi KPI', path: '/dashboard/kpi' },
+      { label: 'Centro de Control', path: '/dashboard/control' },
       { label: 'Cuadro de Mando', path: '/cuadro-mando' },
     ],
   },

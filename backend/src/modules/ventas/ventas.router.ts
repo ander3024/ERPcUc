@@ -13,6 +13,8 @@ import { generarAlbaranPDF } from './albaran-pdf.generator';
 import { generarPresupuestoPDF } from './presupuesto-pdf.generator';
 import { generarPedidoPDF } from './pedido-pdf.generator';
 import { convertirPresupuestoAFactura, facturaMultipleDesdeAlbaranes, getWorkflowCadena } from './workflow.service';
+import { generarFacturaPDF } from '../facturas/pdf.generator';
+import { enviarFactura as enviarFacturaEmail } from '../email/email-sender.service';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -199,6 +201,201 @@ router.put('/facturas/bulk/estado', async (req: Request, res: Response) => {
     res.json({ updated: result.count });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
+
+// ── BATCH OPERATIONS (facturas) ──
+router.post('/facturas/batch-pdf', async (req: any, res: Response) => {
+  try {
+    const { ids } = req.body;
+    if (!ids?.length) return res.status(400).json({ error: 'ids requeridos' });
+    if (ids.length > 100) return res.status(400).json({ error: 'Maximo 100 facturas' });
+
+    const files: { name: string; data: Buffer }[] = [];
+    for (const id of ids) {
+      try {
+        const factura = await prisma.factura.findUnique({ where: { id }, select: { numeroCompleto: true } });
+        if (!factura) continue;
+        const pdfBuffer = await generarFacturaPDF(id);
+        const safeName = (factura.numeroCompleto || id).replace(/[\/\\:*?"<>|]/g, '-');
+        files.push({ name: `Factura_${safeName}.pdf`, data: pdfBuffer });
+      } catch (e) {
+        // Skip failed PDFs
+      }
+    }
+
+    if (files.length === 0) return res.status(404).json({ error: 'No se generaron PDFs' });
+
+    // If only one file, return the PDF directly
+    if (files.length === 1) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${files[0].name}"`);
+      return res.send(files[0].data);
+    }
+
+    // Build a simple ZIP file using raw binary format (no external deps)
+    const crc32 = (buf: Buffer): number => {
+      let crc = 0xFFFFFFFF;
+      for (let i = 0; i < buf.length; i++) {
+        crc ^= buf[i];
+        for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+      }
+      return (crc ^ 0xFFFFFFFF) >>> 0;
+    };
+
+    const centralHeaders: Buffer[] = [];
+    const localParts: Buffer[] = [];
+    let offset = 0;
+
+    for (const file of files) {
+      const nameBuffer = Buffer.from(file.name, 'utf8');
+      const crc = crc32(file.data);
+
+      const local = Buffer.alloc(30);
+      local.writeUInt32LE(0x04034b50, 0);
+      local.writeUInt16LE(20, 4);
+      local.writeUInt16LE(0, 6);
+      local.writeUInt16LE(0, 8);
+      local.writeUInt16LE(0, 10);
+      local.writeUInt16LE(0, 12);
+      local.writeUInt32LE(crc, 14);
+      local.writeUInt32LE(file.data.length, 18);
+      local.writeUInt32LE(file.data.length, 22);
+      local.writeUInt16LE(nameBuffer.length, 26);
+      local.writeUInt16LE(0, 28);
+      localParts.push(local, nameBuffer, file.data);
+
+      const central = Buffer.alloc(46);
+      central.writeUInt32LE(0x02014b50, 0);
+      central.writeUInt16LE(20, 4);
+      central.writeUInt16LE(20, 6);
+      central.writeUInt16LE(0, 8);
+      central.writeUInt16LE(0, 10);
+      central.writeUInt16LE(0, 12);
+      central.writeUInt16LE(0, 14);
+      central.writeUInt32LE(crc, 16);
+      central.writeUInt32LE(file.data.length, 20);
+      central.writeUInt32LE(file.data.length, 24);
+      central.writeUInt16LE(nameBuffer.length, 28);
+      central.writeUInt16LE(0, 30);
+      central.writeUInt16LE(0, 32);
+      central.writeUInt16LE(0, 34);
+      central.writeUInt16LE(0, 36);
+      central.writeUInt32LE(0, 38);
+      central.writeUInt32LE(offset, 42);
+      centralHeaders.push(central, nameBuffer);
+
+      offset += 30 + nameBuffer.length + file.data.length;
+    }
+
+    const centralDirOffset = offset;
+    const centralDirSize = centralHeaders.reduce((s, b) => s + b.length, 0);
+
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(0, 4);
+    eocd.writeUInt16LE(0, 6);
+    eocd.writeUInt16LE(files.length, 8);
+    eocd.writeUInt16LE(files.length, 10);
+    eocd.writeUInt32LE(centralDirSize, 12);
+    eocd.writeUInt32LE(centralDirOffset, 16);
+    eocd.writeUInt16LE(0, 20);
+
+    const zipBuffer = Buffer.concat([...localParts, ...centralHeaders, eocd]);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="Facturas_${new Date().toISOString().slice(0, 10)}.zip"`);
+    res.send(zipBuffer);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post('/facturas/batch-email', async (req: any, res: Response) => {
+  try {
+    const { ids } = req.body;
+    if (!ids?.length) return res.status(400).json({ error: 'ids requeridos' });
+    if (ids.length > 50) return res.status(400).json({ error: 'Maximo 50 facturas' });
+
+    const detalles: any[] = [];
+    let enviados = 0, fallidos = 0, omitidos = 0;
+
+    for (const id of ids) {
+      try {
+        const factura = await prisma.factura.findUnique({
+          where: { id },
+          include: { cliente: { select: { nombre: true, email: true } } }
+        });
+        if (!factura) { detalles.push({ id, estado: 'error', mensaje: 'Factura no encontrada' }); fallidos++; continue; }
+        if (!factura.cliente?.email) { detalles.push({ id, numero: factura.numeroCompleto, estado: 'omitido', mensaje: 'Cliente sin email' }); omitidos++; continue; }
+
+        await enviarFacturaEmail(id);
+        detalles.push({ id, numero: factura.numeroCompleto, estado: 'enviado', email: factura.cliente.email });
+        enviados++;
+      } catch (e: any) {
+        detalles.push({ id, estado: 'error', mensaje: e.message });
+        fallidos++;
+      }
+    }
+
+    res.json({ enviados, fallidos, omitidos, detalles });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post('/facturas/batch-estado', async (req: any, res: Response) => {
+  try {
+    const { ids, estado } = req.body;
+    if (!ids?.length || !estado) return res.status(400).json({ error: 'ids y estado requeridos' });
+    const result = await prisma.factura.updateMany({ where: { id: { in: ids } }, data: { estado } });
+    res.json({ actualizados: result.count });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post('/facturas/batch-cobrar', async (req: any, res: Response) => {
+  try {
+    const { ids } = req.body;
+    if (!ids?.length) return res.status(400).json({ error: 'ids requeridos' });
+
+    let procesados = 0;
+    for (const id of ids) {
+      try {
+        const factura = await prisma.factura.findUnique({ where: { id }, include: { cobros: true } });
+        if (!factura || factura.estado === 'COBRADA' || factura.estado === 'ANULADA') continue;
+
+        const totalPagado = factura.cobros.filter(c => c.estado === 'PAGADO').reduce((s, c) => s + Number(c.importe), 0);
+        const pendiente = Number(factura.total) - totalPagado;
+
+        if (pendiente > 0) {
+          await prisma.cobro.create({
+            data: {
+              facturaId: id,
+              clienteId: factura.clienteId,
+              importe: pendiente,
+              fecha: new Date(),
+              formaPago: 'Pago directo',
+              estado: 'PAGADO',
+              observaciones: 'Cobro generado al marcar factura como cobrada (lote)'
+            }
+          });
+        }
+
+        await prisma.cobro.updateMany({
+          where: { facturaId: id, estado: 'PENDIENTE' },
+          data: { estado: 'PAGADO', fecha: new Date() }
+        });
+
+        await prisma.factura.update({ where: { id }, data: { estado: 'COBRADA' } });
+        procesados++;
+      } catch { /* skip individual failures */ }
+    }
+
+    res.json({ procesados });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── VERIFACTU (facturas) ──
 router.post('/facturas/:id/verifactu', async (req: any, res: Response) => {
   try {

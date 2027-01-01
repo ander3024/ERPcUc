@@ -1228,4 +1228,119 @@ router.get('/aging-proveedores', async (req: any, res: Response) => {
   }
 });
 
+// 15. GET /health-check - Business health monitoring with alerts
+router.get('/health-check', async (req: any, res: Response) => {
+  try {
+    const ahora = new Date();
+    const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+    const inicioMesAnt = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
+    const finMesAnt = new Date(ahora.getFullYear(), ahora.getMonth(), 0);
+
+    const [
+      ventasMes, ventasMesAnt, facturasVencidas, stockBajo,
+      pedidosSinServir, presupSinResponder, cobrosHoy, ventasHoy
+    ] = await Promise.all([
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COALESCE(SUM(total), 0)::float AS total, COUNT(*)::int AS count
+        FROM facturas WHERE estado != 'ANULADA' AND "esAbono" = false AND fecha >= $1
+      `, inicioMes),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COALESCE(SUM(total), 0)::float AS total, COUNT(*)::int AS count
+        FROM facturas WHERE estado != 'ANULADA' AND "esAbono" = false AND fecha >= $1 AND fecha <= $2
+      `, inicioMesAnt, finMesAnt),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS count, COALESCE(SUM(importe - "importePagado"), 0)::float AS total
+        FROM vencimientos WHERE estado = 'VENCIDO' AND "importePagado" < importe
+      `),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS count FROM articulos
+        WHERE "controlStock" = true AND activo = true AND "stockActual" <= "stockMinimo"
+      `),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS count, COALESCE(SUM(total), 0)::float AS total
+        FROM pedidos_venta WHERE estado IN ('PENDIENTE', 'EN_PROCESO', 'PARCIALMENTE_SERVIDO')
+      `),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS count, COALESCE(SUM(total), 0)::float AS total
+        FROM presupuestos WHERE estado IN ('BORRADOR', 'ENVIADO')
+          AND fecha >= CURRENT_DATE - INTERVAL '30 days'
+      `),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(*)::int AS count, COALESCE(SUM(importe), 0)::float AS total
+        FROM cobros WHERE fecha >= CURRENT_DATE AND fecha < CURRENT_DATE + INTERVAL '1 day'
+      `),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COALESCE(SUM(total), 0)::float AS total, COUNT(*)::int AS count
+        FROM facturas WHERE estado != 'ANULADA' AND "esAbono" = false
+          AND fecha >= CURRENT_DATE AND fecha < CURRENT_DATE + INTERVAL '1 day'
+      `),
+    ]);
+
+    const round = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+    const vMes = round(ventasMes[0]?.total);
+    const vMesAnt = round(ventasMesAnt[0]?.total);
+    const variacionVentas = vMesAnt > 0 ? round(((vMes - vMesAnt) / vMesAnt) * 100) : 0;
+
+    const alertas: { tipo: string; nivel: 'info' | 'warning' | 'danger'; titulo: string; detalle: string; enlace?: string }[] = [];
+
+    const nVencidas = Number(facturasVencidas[0]?.count || 0);
+    const importeVencido = round(facturasVencidas[0]?.total);
+    if (nVencidas > 0) {
+      alertas.push({
+        tipo: 'cobranza', nivel: importeVencido > 10000 ? 'danger' : 'warning',
+        titulo: `${nVencidas} facturas vencidas`,
+        detalle: `${importeVencido.toLocaleString('es-ES')} € pendientes de cobro`,
+        enlace: '/tesoreria/impagados',
+      });
+    }
+
+    const nStockBajo = Number(stockBajo[0]?.count || 0);
+    if (nStockBajo > 0) {
+      alertas.push({
+        tipo: 'stock', nivel: nStockBajo > 10 ? 'danger' : 'warning',
+        titulo: `${nStockBajo} artículos bajo stock mínimo`,
+        detalle: 'Revisar reposición de inventario',
+        enlace: '/almacen/reposicion',
+      });
+    }
+
+    const nPedidos = Number(pedidosSinServir[0]?.count || 0);
+    if (nPedidos > 0) {
+      alertas.push({
+        tipo: 'pedidos', nivel: nPedidos > 20 ? 'warning' : 'info',
+        titulo: `${nPedidos} pedidos pendientes de servir`,
+        detalle: `${round(pedidosSinServir[0]?.total).toLocaleString('es-ES')} € en pedidos abiertos`,
+        enlace: '/ventas/pedidos',
+      });
+    }
+
+    if (variacionVentas < -20) {
+      alertas.push({
+        tipo: 'ventas', nivel: 'danger',
+        titulo: `Ventas cayendo ${Math.abs(variacionVentas).toFixed(0)}%`,
+        detalle: `Este mes: ${vMes.toLocaleString('es-ES')} € vs anterior: ${vMesAnt.toLocaleString('es-ES')} €`,
+        enlace: '/informes/bi',
+      });
+    }
+
+    res.json({
+      resumen: {
+        ventasMes: vMes, ventasMesAnterior: vMesAnt, variacionVentas,
+        ventasHoy: round(ventasHoy[0]?.total), facturasHoy: Number(ventasHoy[0]?.count || 0),
+        cobrosHoy: round(cobrosHoy[0]?.total), nCobrosHoy: Number(cobrosHoy[0]?.count || 0),
+        facturasVencidas: nVencidas, importeVencido,
+        stockBajo: nStockBajo,
+        pedidosPendientes: nPedidos, importePedidos: round(pedidosSinServir[0]?.total),
+        presupuestosPendientes: Number(presupSinResponder[0]?.count || 0),
+        importePresupuestos: round(presupSinResponder[0]?.total),
+      },
+      alertas,
+      timestamp: ahora.toISOString(),
+    });
+  } catch (error: any) {
+    console.error('BI health-check error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 export default router;
