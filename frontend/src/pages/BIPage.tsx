@@ -390,6 +390,7 @@ export default function BIPage() {
   const [agingProv, setAgingProv] = useState<any>(null);
   const [rentProyectos, setRentProyectos] = useState<any>(null);
   const [velocidad, setVelocidad] = useState<any>(null);
+  const [compCompleta, setCompCompleta] = useState<any>(null);
 
   const fetchAll = useCallback(async (y: number) => {
     setLoading(true);
@@ -415,6 +416,7 @@ export default function BIPage() {
         fetch(`${API}/bi/aging-proveedores`, h).then(r => r.ok ? r.json() : null),
         fetch(`${API}/bi/rentabilidad-proyectos`, h).then(r => r.ok ? r.json() : null),
         fetch(`${API}/bi/velocidad-ventas?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/comparativa-completa?year1=${y-1}&year2=${y}`, h).then(r => r.ok ? r.json() : null),
       ]);
       if (rKpi) setKpis(rKpi);
       if (rMensual?.meses) setVentasMensual(rMensual.meses);
