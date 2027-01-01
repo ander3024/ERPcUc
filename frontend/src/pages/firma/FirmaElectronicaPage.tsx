@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const ESTADOS: Record<string, { label: string; color: string }> = {
   PENDIENTE: { label: 'Pendiente', color: 'bg-yellow-100 text-yellow-700' },
@@ -27,9 +25,9 @@ export default function FirmaElectronicaPage() {
   const cargar = useCallback(async () => {
     try {
       const [r1, r2, r3] = await Promise.all([
-        fetch(`${API}/firma-electronica`, { headers: headers() }),
-        fetch(`${API}/firma-electronica/pendientes/mias`, { headers: headers() }),
-        fetch(`${API}/mensajeria/usuarios`, { headers: headers() })
+        apiFetch(`${API}/firma-electronica`, { headers: authHeaders() }),
+        apiFetch(`${API}/firma-electronica/pendientes/mias`, { headers: authHeaders() }),
+        apiFetch(`${API}/mensajeria/usuarios`, { headers: authHeaders() })
       ]);
       const d1 = await r1.json();
       setDocumentos(d1.documentos || []);
@@ -44,8 +42,8 @@ export default function FirmaElectronicaPage() {
   const verDetalle = async (id: string) => {
     try {
       const [r1, r2] = await Promise.all([
-        fetch(`${API}/firma-electronica/${id}`, { headers: headers() }),
-        fetch(`${API}/firma-electronica/${id}/auditoria`, { headers: headers() })
+        apiFetch(`${API}/firma-electronica/${id}`, { headers: authHeaders() }),
+        apiFetch(`${API}/firma-electronica/${id}/auditoria`, { headers: authHeaders() })
       ]);
       setDocDetalle(await r1.json());
       setAuditoria(await r2.json());
@@ -54,8 +52,8 @@ export default function FirmaElectronicaPage() {
 
   const firmar = async (docId: string) => {
     try {
-      await fetch(`${API}/firma-electronica/${docId}/firmar`, {
-        method: 'POST', headers: headers(),
+      await apiFetch(`${API}/firma-electronica/${docId}/firmar`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ ip: 'web-client', userAgent: navigator.userAgent })
       });
       cargar();
@@ -67,8 +65,8 @@ export default function FirmaElectronicaPage() {
     const motivo = prompt('Motivo del rechazo:');
     if (motivo === null) return;
     try {
-      await fetch(`${API}/firma-electronica/${docId}/rechazar`, {
-        method: 'POST', headers: headers(),
+      await apiFetch(`${API}/firma-electronica/${docId}/rechazar`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ motivo })
       });
       cargar();
@@ -78,8 +76,8 @@ export default function FirmaElectronicaPage() {
   const crear = async () => {
     if (!form.titulo.trim() || form.firmanteIds.length === 0) return;
     try {
-      await fetch(`${API}/firma-electronica`, {
-        method: 'POST', headers: headers(),
+      await apiFetch(`${API}/firma-electronica`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ ...form, fechaExpiracion: form.fechaExpiracion || null })
       });
       setForm({ titulo: '', descripcion: '', contenido: '', tipo: 'CONTRATO', firmanteIds: [], fechaExpiracion: '' });

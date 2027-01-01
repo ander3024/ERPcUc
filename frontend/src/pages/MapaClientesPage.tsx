@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { apiFetch, API, authHeaders } from '../services/apiFetch';
 
 interface ClienteMapa {
   clienteId: string;
@@ -30,8 +31,8 @@ export default function MapaClientesPage() {
   useEffect(() => {
     const token = localStorage.getItem('accessToken');
     Promise.all([
-      fetch('/api/mapa/clientes', { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
-      fetch('/api/mapa/estadisticas-provincia', { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json())
+      apiFetch('/api/mapa/clientes', { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
+      apiFetch('/api/mapa/estadisticas-provincia', { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json())
     ])
     .then(([clientesData, provinciasData]) => {
       setClientes(Array.isArray(clientesData) ? clientesData : []);

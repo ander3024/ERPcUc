@@ -7,9 +7,8 @@ import {
   PieChart, PlayCircle, PauseCircle, StopCircle,
 } from 'lucide-react';
 import clsx from 'clsx';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('accessToken') || '';
 const H = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
@@ -75,8 +74,8 @@ function TabKanban() {
   const cargar = async () => {
     try {
       const [ops, res] = await Promise.all([
-        fetch(API + '/crm/oportunidades', { headers: H() }).then(r => r.json()),
-        fetch(API + '/crm/oportunidades/resumen', { headers: H() }).then(r => r.json()),
+        apiFetch(API + '/crm/oportunidades', { headers: H() }).then(r => r.json()),
+        apiFetch(API + '/crm/oportunidades/resumen', { headers: H() }).then(r => r.json()),
       ]);
       setOportunidades(Array.isArray(ops) ? ops : []);
       setResumen(res);
@@ -89,7 +88,7 @@ function TabKanban() {
     setClienteSearch(q);
     if (q.length < 2) { setClienteResults([]); return; }
     try {
-      const r = await fetch(API + '/clientes?search=' + encodeURIComponent(q) + '&limit=8', { headers: H() }).then(r => r.json());
+      const r = await apiFetch(API + '/clientes?search=' + encodeURIComponent(q) + '&limit=8', { headers: H() }).then(r => r.json());
       setClienteResults(r.data || []);
     } catch {}
   };
@@ -97,7 +96,7 @@ function TabKanban() {
   const crear = async () => {
     setSaving(true);
     try {
-      await fetch(API + '/crm/oportunidades', { method: 'POST', headers: H(), body: JSON.stringify({ ...form, clienteId: selectedClienteId || null }) });
+      await apiFetch(API + '/crm/oportunidades', { method: 'POST', headers: H(), body: JSON.stringify({ ...form, clienteId: selectedClienteId || null }) });
       setModal(false); cargar();
       setForm({ titulo: '', contactoNombre: '', contactoEmail: '', contactoTelefono: '', importe: 0, probabilidad: 50, etapa: 'NUEVA', origen: '', observaciones: '', prioridad: 'MEDIA' });
       setSelectedClienteId(''); setClienteSearch('');
@@ -106,7 +105,7 @@ function TabKanban() {
 
   const moverEtapa = async (id: string, etapa: string) => {
     setOportunidades(prev => prev.map(o => o.id === id ? { ...o, etapa } : o));
-    await fetch(API + '/crm/oportunidades/' + id + '/etapa', { method: 'PUT', headers: H(), body: JSON.stringify({ etapa }) });
+    await apiFetch(API + '/crm/oportunidades/' + id + '/etapa', { method: 'PUT', headers: H(), body: JSON.stringify({ etapa }) });
     cargar();
   };
 
@@ -114,16 +113,16 @@ function TabKanban() {
     if (!detailPanel) return;
     setSaving(true);
     try {
-      await fetch(API + '/crm/oportunidades/' + detailPanel.id, { method: 'PUT', headers: H(), body: JSON.stringify(editForm) });
+      await apiFetch(API + '/crm/oportunidades/' + detailPanel.id, { method: 'PUT', headers: H(), body: JSON.stringify(editForm) });
       setEditingDetail(false);
       cargar();
-      const updated = await fetch(API + '/crm/oportunidades/' + detailPanel.id, { headers: H() }).then(r => r.json()).catch(() => null);
+      const updated = await apiFetch(API + '/crm/oportunidades/' + detailPanel.id, { headers: H() }).then(r => r.json()).catch(() => null);
       if (updated) setDetailPanel(updated);
     } finally { setSaving(false); }
   };
 
   const eliminar = async (id: string) => {
-    await fetch(API + '/crm/oportunidades/' + id, { method: 'DELETE', headers: H() });
+    await apiFetch(API + '/crm/oportunidades/' + id, { method: 'DELETE', headers: H() });
     if (detailPanel?.id === id) setDetailPanel(null);
     cargar();
   };
@@ -661,7 +660,7 @@ function TabActividades() {
     try {
       const params = new URLSearchParams({ limit: '50' });
       if (filtro) params.set('completada', filtro);
-      const r = await fetch(API + '/crm/actividades?' + params, { headers: H() }).then(r => r.json());
+      const r = await apiFetch(API + '/crm/actividades?' + params, { headers: H() }).then(r => r.json());
       setActividades(r.data || []);
     } catch {}
     setLoading(false);
@@ -670,18 +669,18 @@ function TabActividades() {
   useEffect(() => { cargar(); }, [filtro]);
 
   const crear = async () => {
-    await fetch(API + '/crm/actividades', { method: 'POST', headers: H(), body: JSON.stringify(form) });
+    await apiFetch(API + '/crm/actividades', { method: 'POST', headers: H(), body: JSON.stringify(form) });
     setModal(false); cargar();
     setForm({ tipo: 'NOTA', titulo: '', descripcion: '', fecha: new Date().toISOString().slice(0, 10) });
   };
 
   const toggleCompletada = async (id: string) => {
-    await fetch(API + '/crm/actividades/' + id + '/toggle', { method: 'PUT', headers: H() });
+    await apiFetch(API + '/crm/actividades/' + id + '/toggle', { method: 'PUT', headers: H() });
     cargar();
   };
 
   const eliminar = async (id: string) => {
-    await fetch(API + '/crm/actividades/' + id, { method: 'DELETE', headers: H() });
+    await apiFetch(API + '/crm/actividades/' + id, { method: 'DELETE', headers: H() });
     cargar();
   };
 
@@ -773,8 +772,8 @@ function TabPipeline() {
       setLoading(true);
       try {
         const [p, c] = await Promise.all([
-          fetch(API + '/crm/pipeline/resumen', { headers: H() }).then(r => r.json()),
-          fetch(API + '/crm/conversion-rate', { headers: H() }).then(r => r.json()),
+          apiFetch(API + '/crm/pipeline/resumen', { headers: H() }).then(r => r.json()),
+          apiFetch(API + '/crm/conversion-rate', { headers: H() }).then(r => r.json()),
         ]);
         setPipeline(p);
         setConversion(c);
@@ -933,7 +932,7 @@ function TabCampanas() {
   const cargar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/crm/campanas', { headers: H() }).then(r => r.json());
+      const r = await apiFetch(API + '/crm/campanas', { headers: H() }).then(r => r.json());
       setCampanas(Array.isArray(r) ? r : []);
     } catch {}
     setLoading(false);
@@ -942,24 +941,24 @@ function TabCampanas() {
   useEffect(() => { cargar(); }, []);
 
   const crear = async () => {
-    await fetch(API + '/crm/campanas', { method: 'POST', headers: H(), body: JSON.stringify(form) });
+    await apiFetch(API + '/crm/campanas', { method: 'POST', headers: H(), body: JSON.stringify(form) });
     setModal(false); cargar();
     setForm({ nombre: '', descripcion: '', tipo: 'EMAIL', presupuesto: 0, objetivo: '', fechaInicio: '', fechaFin: '' });
   };
 
   const guardarEdicion = async () => {
     if (!editModal) return;
-    await fetch(API + '/crm/campanas/' + editModal.id, { method: 'PUT', headers: H(), body: JSON.stringify(editForm) });
+    await apiFetch(API + '/crm/campanas/' + editModal.id, { method: 'PUT', headers: H(), body: JSON.stringify(editForm) });
     setEditModal(null); cargar();
   };
 
   const cambiarEstado = async (id: string, estado: string) => {
-    await fetch(API + '/crm/campanas/' + id, { method: 'PUT', headers: H(), body: JSON.stringify({ estado }) });
+    await apiFetch(API + '/crm/campanas/' + id, { method: 'PUT', headers: H(), body: JSON.stringify({ estado }) });
     cargar();
   };
 
   const eliminar = async (id: string) => {
-    await fetch(API + '/crm/campanas/' + id, { method: 'DELETE', headers: H() });
+    await apiFetch(API + '/crm/campanas/' + id, { method: 'DELETE', headers: H() });
     cargar();
   };
 

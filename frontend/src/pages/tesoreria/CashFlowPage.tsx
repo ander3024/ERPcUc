@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { TrendingUp, RefreshCw, ArrowUpRight, ArrowDownRight, Wallet, AlertTriangle, ChevronDown, ChevronRight, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 
 interface Desglose {
@@ -42,7 +40,7 @@ export default function CashFlowPage() {
   const cargar = async (m: number) => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/tesoreria/prevision?meses=${m}`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/tesoreria/prevision?meses=${m}`, { headers: authHeaders() });
       if (!r.ok) throw new Error('Error al cargar datos');
       setData(await r.json());
     } catch (e: any) {

@@ -1,10 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Send, RefreshCw, FileText, CheckCircle, XCircle, Clock, AlertTriangle, Download, ChevronDown, Loader2, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 interface Estado { pendientes: number; enviadas: number; aceptadas: number; rechazadas: number; conErrores: number; }
 interface Factura { id: string; numeroCompleto: string; fecha: string; total: number; baseImponible: number; totalIva: number; nombreCliente: string; cifNif: string; estado: string; }
@@ -23,7 +21,7 @@ export default function SIIPage() {
 
   const fetchEstado = useCallback(async () => {
     try {
-      const r = await fetch(API + '/sii/estado', { headers: hdrs() });
+      const r = await apiFetch(API + '/sii/estado', { headers: authHeaders() });
       setEstado(await r.json());
     } catch {}
   }, []);
@@ -31,7 +29,7 @@ export default function SIIPage() {
   const fetchPendientes = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/sii/pendientes', { headers: hdrs() });
+      const r = await apiFetch(API + '/sii/pendientes', { headers: authHeaders() });
       const d = await r.json();
       setFacturas(d.facturas || []);
     } catch {} finally { setLoading(false); }
@@ -40,7 +38,7 @@ export default function SIIPage() {
   const fetchHistorial = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + `/sii/historial?estado=${filtroEstado}`, { headers: hdrs() });
+      const r = await apiFetch(API + `/sii/historial?estado=${filtroEstado}`, { headers: authHeaders() });
       const d = await r.json();
       setEnvios(d.envios || []);
     } catch {} finally { setLoading(false); }
@@ -64,8 +62,8 @@ export default function SIIPage() {
     if (!selected.size) return toast.error('Selecciona facturas');
     setSending(true);
     try {
-      const r = await fetch(API + '/sii/enviar', {
-        method: 'POST', headers: hdrs(),
+      const r = await apiFetch(API + '/sii/enviar', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ facturaIds: Array.from(selected) }),
       });
       const d = await r.json();
@@ -81,7 +79,7 @@ export default function SIIPage() {
 
   const reenviar = async (id: string) => {
     try {
-      const r = await fetch(API + `/sii/reenviar/${id}`, { method: 'POST', headers: hdrs() });
+      const r = await apiFetch(API + `/sii/reenviar/${id}`, { method: 'POST', headers: authHeaders() });
       if (!r.ok) throw new Error('Error al reenviar');
       toast.success('Reenviada');
       fetchHistorial();

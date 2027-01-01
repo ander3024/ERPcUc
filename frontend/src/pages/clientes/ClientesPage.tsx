@@ -6,8 +6,8 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { SkeletonTable } from '../../components/ui/Skeleton';
 import { Avatar } from '../../components/ui/Avatar';
 import { CopyButton } from '../../components/ui/CopyButton';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 
 const IVA_TIPOS = [
@@ -68,8 +68,8 @@ export default function ClientesPage() {
     try {
       const params = new URLSearchParams({ page: String(page), limit: String(limit), search, ...(filtroActivo && { activo: filtroActivo }) });
       const [cRes, sRes] = await Promise.all([
-        fetch(`${API}/clientes?${params}`, { headers }),
-        fetch(`${API}/clientes/stats`, { headers }),
+        apiFetch(`${API}/clientes?${params}`, { headers }),
+        apiFetch(`${API}/clientes/stats`, { headers }),
       ]);
       const cData = await cRes.json();
       const sData = await sRes.json();
@@ -82,8 +82,8 @@ export default function ClientesPage() {
   const fetchMeta = async () => {
     try {
       const [gRes, fpRes] = await Promise.all([
-        fetch(`${API}/clientes/grupos/list`, { headers }),
-        fetch(`${API}/clientes/formas-pago/list`, { headers }),
+        apiFetch(`${API}/clientes/grupos/list`, { headers }),
+        apiFetch(`${API}/clientes/formas-pago/list`, { headers }),
       ]);
       const gData = await gRes.json(); setGrupos(Array.isArray(gData) ? gData : []);
       const fpData = await fpRes.json(); setFormasPago(Array.isArray(fpData) ? fpData : []);
@@ -114,7 +114,7 @@ export default function ClientesPage() {
         web: form.web || undefined,
         cuentaContable: form.cuentaContable || undefined,
       };
-      const res = await fetch(`${API}/clientes`, { method: 'POST', headers, body: JSON.stringify(payload) });
+      const res = await apiFetch(`${API}/clientes`, { method: 'POST', headers, body: JSON.stringify(payload) });
       const d = await res.json();
       if (!res.ok) { setError(d.error || 'Error al guardar'); return; }
       setModal(false);
@@ -140,7 +140,7 @@ export default function ClientesPage() {
           </button>
           <button onClick={async () => {
             try {
-              const r = await fetch(`${API}/exportar/clientes`, { headers: { Authorization: `Bearer ${token}` } });
+              const r = await apiFetch(`${API}/exportar/clientes`, { headers: { Authorization: `Bearer ${token}` } });
               if (!r.ok) throw new Error('Error');
               const blob = await r.blob();
               const url = URL.createObjectURL(blob);

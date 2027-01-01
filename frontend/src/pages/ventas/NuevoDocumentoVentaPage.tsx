@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2, Search, Save, FileText, Package, AlertTriangle } from 'lucide-react'
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api'
 
 type TipoDoc = 'presupuesto' | 'pedido' | 'albaran' | 'factura'
 
@@ -120,7 +120,7 @@ export default function NuevoDocumentoVentaPage() {
     if (!editId) return
     setEditando(true)
     setCargandoEdit(true)
-    fetch(API + cfg.endpoint + '/' + editId, { headers: { Authorization: 'Bearer ' + token } })
+    apiFetch(API + cfg.endpoint + '/' + editId, { headers: { Authorization: 'Bearer ' + token } })
       .then(r => r.json())
       .then(doc => {
         if (doc.error) { setError(doc.error); return }
@@ -166,13 +166,13 @@ export default function NuevoDocumentoVentaPage() {
   const artTimerRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({})
 
   useEffect(() => {
-    fetch(`${API}/clientes/formas-pago/list`, {
+    apiFetch(`${API}/clientes/formas-pago/list`, {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then(r => r.json())
       .then(d => setFormasPago(Array.isArray(d) ? d : []))
       .catch(() => {})
-    fetch(`${API}/config/monedas`, {
+    apiFetch(`${API}/config/monedas`, {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then(r => r.json())
@@ -187,7 +187,7 @@ export default function NuevoDocumentoVentaPage() {
 
   useEffect(() => {
     if (!clienteSeleccionado?.tarifaId) { setTarifaLineas({}); return }
-    fetch(`${API}/config/tarifas/${clienteSeleccionado.tarifaId}/lineas`, {
+    apiFetch(`${API}/config/tarifas/${clienteSeleccionado.tarifaId}/lineas`, {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then(r => r.json())
@@ -205,7 +205,7 @@ export default function NuevoDocumentoVentaPage() {
     if (clienteTimerRef.current) clearTimeout(clienteTimerRef.current)
     if (clienteQuery.length < 2) { setClienteSugerencias([]); return }
     clienteTimerRef.current = setTimeout(() => {
-      fetch(`${API}/clientes?search=${encodeURIComponent(clienteQuery)}&limit=10`, {
+      apiFetch(`${API}/clientes?search=${encodeURIComponent(clienteQuery)}&limit=10`, {
         headers: { Authorization: `Bearer ${token}` }
       })
         .then(r => r.json())
@@ -219,7 +219,7 @@ export default function NuevoDocumentoVentaPage() {
     setArtQueryMap(prev => ({ ...prev, [idx]: q }))
     if (q.length < 2) { setArtSugMap(prev => ({ ...prev, [idx]: [] })); return }
     artTimerRef.current[idx] = setTimeout(() => {
-      fetch(`${API}/articulos?search=${encodeURIComponent(q)}&limit=10`, {
+      apiFetch(`${API}/articulos?search=${encodeURIComponent(q)}&limit=10`, {
         headers: { Authorization: `Bearer ${token}` }
       })
         .then(r => r.json())
@@ -351,7 +351,7 @@ export default function NuevoDocumentoVentaPage() {
       if (clienteSeleccionado.agenteId) body.agenteId = clienteSeleccionado.agenteId
       const url = editId ? API + cfg.endpoint + '/' + editId : API + cfg.endpoint
       const method = editId ? 'PUT' : 'POST'
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify(body),

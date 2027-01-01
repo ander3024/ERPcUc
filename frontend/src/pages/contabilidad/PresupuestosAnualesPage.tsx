@@ -2,10 +2,8 @@ import { useState, useEffect } from 'react';
 import { Calculator, TrendingUp, TrendingDown, AlertTriangle, Plus, Trash2, Save, CheckCircle, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const MESES_CORTOS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const CATEGORIAS = ['Compras','Personal','Marketing','Oficina','Transporte','Tecnología','Dietas','Otros gastos'];
@@ -46,7 +44,7 @@ export default function PresupuestosAnualesPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API}/presupuestos-anuales/${year}`, { headers: headers() });
+      const res = await apiFetch(`${API}/presupuestos-anuales/${year}`, { headers: authHeaders() });
       const d = await res.json();
       setData(d);
       if (d.partidas?.length) {
@@ -109,8 +107,8 @@ export default function PresupuestosAnualesPage() {
     if (valid.length === 0) return toast.error('Añade al menos una partida');
     setSaving(true);
     try {
-      const res = await fetch(`${API}/presupuestos-anuales`, {
-        method: 'POST', headers: headers(),
+      const res = await apiFetch(`${API}/presupuestos-anuales`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ ejercicio: year, partidas: valid }),
       });
       if (!res.ok) throw new Error((await res.json()).error);
@@ -122,7 +120,7 @@ export default function PresupuestosAnualesPage() {
 
   const handleAprobar = async () => {
     try {
-      const res = await fetch(`${API}/presupuestos-anuales/${year}/aprobar`, { method: 'POST', headers: headers() });
+      const res = await apiFetch(`${API}/presupuestos-anuales/${year}/aprobar`, { method: 'POST', headers: authHeaders() });
       if (!res.ok) throw new Error((await res.json()).error);
       toast.success('Presupuesto aprobado');
       fetchData();

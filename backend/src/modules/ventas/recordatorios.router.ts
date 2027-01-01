@@ -1,7 +1,6 @@
+import { prisma } from '../../config/database';
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient();
 const router = Router();
 
 function getTemplate(nivel: number, numeroFactura: string) {

@@ -1,11 +1,10 @@
 import { useState, useEffect, useCallback, useRef, DragEvent } from 'react';
 import { BookOpen, TrendingUp, BarChart2, List, Search, Plus, RefreshCw, X, Save, Trash2, AlertTriangle, ChevronRight, ArrowUpDown, Landmark, PiggyBank, FileText, Lock, CheckCircle, XCircle, Building2, Upload, Wand2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
-const token = () => localStorage.getItem('accessToken') || '';
 const H = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -25,7 +24,7 @@ function TabResumen({ ejercicio }: { ejercicio: number }) {
 
   useEffect(() => {
     setLoading(true);
-    fetch(API + '/contabilidad/resumen?ejercicio=' + ejercicio, { headers: H() })
+    apiFetch(API + '/contabilidad/resumen?ejercicio=' + ejercicio, { headers: H() })
       .then(r => r.json()).then(setData).finally(() => setLoading(false));
   }, [ejercicio]);
 
@@ -83,7 +82,7 @@ function TabResultados({ ejercicio }: { ejercicio: number }) {
 
   useEffect(() => {
     setLoading(true);
-    fetch(API + '/contabilidad/cuenta-resultados?ejercicio=' + ejercicio, { headers: H() })
+    apiFetch(API + '/contabilidad/cuenta-resultados?ejercicio=' + ejercicio, { headers: H() })
       .then(r => r.json()).then(setData).finally(() => setLoading(false));
   }, [ejercicio]);
 
@@ -162,7 +161,7 @@ function TabBalance({ ejercicio }: { ejercicio: number }) {
 
   useEffect(() => {
     setLoading(true);
-    fetch(API + '/contabilidad/balance-sumas-saldos?ejercicio=' + ejercicio, { headers: H() })
+    apiFetch(API + '/contabilidad/balance-sumas-saldos?ejercicio=' + ejercicio, { headers: H() })
       .then(r => r.json()).then(setData).finally(() => setLoading(false));
   }, [ejercicio]);
 
@@ -239,7 +238,7 @@ function ModalAsiento({ onClose, onSaved, cuentas }: { onClose: () => void; onSa
     setSaving(true);
     try {
       const body = { ...form, lineas: lineas.filter(l => l.importeDebe || l.importeHaber).map(l => ({ ...l, importeDebe: parseFloat(l.importeDebe) || 0, importeHaber: parseFloat(l.importeHaber) || 0 })) };
-      const r = await fetch(API + '/contabilidad/asientos', { method: 'POST', headers: H(), body: JSON.stringify(body) });
+      const r = await apiFetch(API + '/contabilidad/asientos', { method: 'POST', headers: H(), body: JSON.stringify(body) });
       if (!r.ok) throw new Error(await r.text());
       onSaved(); onClose();
     } catch (e: any) { setError(String(e.message)); }
@@ -349,7 +348,7 @@ function TabAsientos({ ejercicio, cuentas }: { ejercicio: number; cuentas: any[]
     setLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page), limit: '20', ejercicio: String(ejercicio), search });
-      const dr = await fetch(API + '/contabilidad/asientos?' + params, { headers: H() }).then(r => r.json());
+      const dr = await apiFetch(API + '/contabilidad/asientos?' + params, { headers: H() }).then(r => r.json());
       setData(Array.isArray(dr.data) ? dr.data : []);
       setPagination(dr.pagination || { page: 1, total: 0, pages: 0 });
     } catch { setData([]); } finally { setLoading(false); }
@@ -363,7 +362,7 @@ function TabAsientos({ ejercicio, cuentas }: { ejercicio: number; cuentas: any[]
   const eliminar = async (id: string) => {
     setDeleting(true);
     try {
-      await fetch(API + '/contabilidad/asientos/' + id, { method: 'DELETE', headers: H() });
+      await apiFetch(API + '/contabilidad/asientos/' + id, { method: 'DELETE', headers: H() });
       setSelectedId(null); cargar(1);
       setMsg('Asiento eliminado');
       setTimeout(() => setMsg(''), 3000);
@@ -484,7 +483,7 @@ function TabPlanCuentas({ cuentas, onReload }: { cuentas: any[]; onReload: () =>
   const crear = async () => {
     setSaving(true);
     try {
-      const r = await fetch(API + '/contabilidad/cuentas', { method: 'POST', headers: H(), body: JSON.stringify({...form, nivel: parseInt(form.nivel)}) });
+      const r = await apiFetch(API + '/contabilidad/cuentas', { method: 'POST', headers: H(), body: JSON.stringify({...form, nivel: parseInt(form.nivel)}) });
       if (!r.ok) throw new Error(await r.text());
       setMsg('Cuenta creada'); onReload(); setShowNew(false); setForm({ codigo: '', nombre: '', tipo: 'ACTIVO', nivel: '1' });
       setTimeout(() => setMsg(''), 3000);
@@ -584,7 +583,7 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
 
   const cargarCuentas = async () => {
     try {
-      const r = await fetch(API + '/contabilidad/banco/cuentas', { headers: H() }).then(r => r.json());
+      const r = await apiFetch(API + '/contabilidad/banco/cuentas', { headers: H() }).then(r => r.json());
       setCuentas(Array.isArray(r) ? r : []);
     } catch {}
   };
@@ -595,7 +594,7 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
     try {
       const params = new URLSearchParams({ cuentaId: selCuenta, limit: '50' });
       if (filtroConciliado) params.set('conciliado', filtroConciliado);
-      const r = await fetch(API + '/contabilidad/banco/movimientos?' + params, { headers: H() }).then(r => r.json());
+      const r = await apiFetch(API + '/contabilidad/banco/movimientos?' + params, { headers: H() }).then(r => r.json());
       setMovimientos(r.data || []);
     } catch {}
     setLoading(false);
@@ -603,7 +602,7 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
 
   const cargarResumen = async () => {
     try {
-      const r = await fetch(API + '/contabilidad/banco/resumen', { headers: H() }).then(r => r.json());
+      const r = await apiFetch(API + '/contabilidad/banco/resumen', { headers: H() }).then(r => r.json());
       setPendientes(r.pendientes || 0);
     } catch {}
   };
@@ -612,23 +611,23 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
   useEffect(() => { cargarMovimientos(); }, [selCuenta, filtroConciliado]);
 
   const guardarCuenta = async () => {
-    await fetch(API + '/contabilidad/banco/cuentas', { method: 'POST', headers: H(), body: JSON.stringify({ ...formCuenta, saldoActual: formCuenta.saldoInicial }) });
+    await apiFetch(API + '/contabilidad/banco/cuentas', { method: 'POST', headers: H(), body: JSON.stringify({ ...formCuenta, saldoActual: formCuenta.saldoInicial }) });
     setShowNewCuenta(false); cargarCuentas(); setFormCuenta({ nombre: '', iban: '', entidad: '', saldoInicial: 0 });
   };
 
   const guardarMov = async () => {
     if (!selCuenta) return;
-    await fetch(API + '/contabilidad/banco/movimientos', { method: 'POST', headers: H(), body: JSON.stringify({ ...formMov, cuentaBancariaId: selCuenta }) });
+    await apiFetch(API + '/contabilidad/banco/movimientos', { method: 'POST', headers: H(), body: JSON.stringify({ ...formMov, cuentaBancariaId: selCuenta }) });
     setShowNewMov(false); cargarMovimientos(); cargarCuentas(); setFormMov({ fecha: new Date().toISOString().slice(0,10), concepto: '', importe: 0, tipo: 'OTROS', referencia: '' });
   };
 
   const conciliar = async (id: string) => {
-    await fetch(API + '/contabilidad/banco/movimientos/' + id + '/conciliar', { method: 'PUT', headers: H(), body: JSON.stringify({}) });
+    await apiFetch(API + '/contabilidad/banco/movimientos/' + id + '/conciliar', { method: 'PUT', headers: H(), body: JSON.stringify({}) });
     cargarMovimientos(); cargarResumen();
   };
 
   const desconciliar = async (id: string) => {
-    await fetch(API + '/contabilidad/banco/movimientos/' + id + '/desconciliar', { method: 'PUT', headers: H() });
+    await apiFetch(API + '/contabilidad/banco/movimientos/' + id + '/desconciliar', { method: 'PUT', headers: H() });
     cargarMovimientos(); cargarResumen();
   };
 
@@ -651,7 +650,7 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
     setImporting(true);
     try {
       const text = await file.text();
-      const r = await fetch(API + '/banco/importar-n43', {
+      const r = await apiFetch(API + '/banco/importar-n43', {
         method: 'POST', headers: H(),
         body: JSON.stringify({ contenido: text })
       });
@@ -669,7 +668,7 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
   const autoConciliar = async () => {
     setAutoConciliando(true);
     try {
-      const r = await fetch(API + '/banco/auto-conciliar', { method: 'POST', headers: H() });
+      const r = await apiFetch(API + '/banco/auto-conciliar', { method: 'POST', headers: H() });
       if (!r.ok) throw new Error('Error en auto-conciliacion');
       const result = await r.json();
       toast.success(`Conciliados ${result.conciliados || 0} movimientos`);
@@ -685,7 +684,7 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
     setShowSugerencias(movId);
     setLoadingSugerencias(true);
     try {
-      const r = await fetch(API + '/banco/sugerencias/' + movId, { headers: H() });
+      const r = await apiFetch(API + '/banco/sugerencias/' + movId, { headers: H() });
       const json = await r.json();
       setSugerencias(Array.isArray(json) ? json : json.data || []);
     } catch {
@@ -697,7 +696,7 @@ function TabConciliacion({ ejercicio }: { ejercicio: number }) {
 
   const conciliarConSugerencia = async (movId: string, cobroId: string) => {
     try {
-      await fetch(API + '/contabilidad/banco/movimientos/' + movId + '/conciliar', {
+      await apiFetch(API + '/contabilidad/banco/movimientos/' + movId + '/conciliar', {
         method: 'PUT', headers: H(),
         body: JSON.stringify({ cobroId })
       });
@@ -906,7 +905,7 @@ function TabPresupuestoContable({ ejercicio }: { ejercicio: number }) {
   const cargar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/contabilidad/presupuestos-contables?ejercicio=' + ejercicio, { headers: H() }).then(r => r.json());
+      const r = await apiFetch(API + '/contabilidad/presupuestos-contables?ejercicio=' + ejercicio, { headers: H() }).then(r => r.json());
       setPresupuestos(Array.isArray(r) ? r : []);
     } catch {}
     setLoading(false);
@@ -914,7 +913,7 @@ function TabPresupuestoContable({ ejercicio }: { ejercicio: number }) {
 
   const cargarCuentasContables = async () => {
     try {
-      const r = await fetch(API + '/contabilidad/cuentas', { headers: H() }).then(r => r.json());
+      const r = await apiFetch(API + '/contabilidad/cuentas', { headers: H() }).then(r => r.json());
       setCuentas(Array.isArray(r) ? r : []);
     } catch {}
   };
@@ -941,13 +940,13 @@ function TabPresupuestoContable({ ejercicio }: { ejercicio: number }) {
   }, [selId, presupuestos]);
 
   const crear = async () => {
-    await fetch(API + '/contabilidad/presupuestos-contables', { method: 'POST', headers: H(), body: JSON.stringify({ ...form, ejercicio }) });
+    await apiFetch(API + '/contabilidad/presupuestos-contables', { method: 'POST', headers: H(), body: JSON.stringify({ ...form, ejercicio }) });
     setShowNew(false); setForm({ nombre: '', observaciones: '' }); cargar();
   };
 
   const eliminar = async (id: string) => {
     if (!confirm('Eliminar presupuesto?')) return;
-    await fetch(API + '/contabilidad/presupuestos-contables/' + id, { method: 'DELETE', headers: H() });
+    await apiFetch(API + '/contabilidad/presupuestos-contables/' + id, { method: 'DELETE', headers: H() });
     if (selId === id) setSelId(null);
     cargar();
   };
@@ -978,7 +977,7 @@ function TabPresupuestoContable({ ejercicio }: { ejercicio: number }) {
           items.push({ cuentaContableId: cuentaId, mes: parseInt(mes), importePrevisto: importe });
         });
       });
-      await fetch(API + '/contabilidad/presupuestos-contables/' + selId + '/partidas', {
+      await apiFetch(API + '/contabilidad/presupuestos-contables/' + selId + '/partidas', {
         method: 'PUT', headers: H(),
         body: JSON.stringify({ partidas: items })
       });
@@ -1145,7 +1144,7 @@ function TabModelosFiscales({ ejercicio }: { ejercicio: number }) {
   const cargar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/contabilidad/modelos-fiscales?ejercicio=' + ejercicio, { headers: H() }).then(r => r.json());
+      const r = await apiFetch(API + '/contabilidad/modelos-fiscales?ejercicio=' + ejercicio, { headers: H() }).then(r => r.json());
       setModelos(Array.isArray(r) ? r : []);
     } catch {}
     setLoading(false);
@@ -1156,7 +1155,7 @@ function TabModelosFiscales({ ejercicio }: { ejercicio: number }) {
   const calcular303 = async (trimestre: number) => {
     setCalculating('303-' + trimestre);
     try {
-      await fetch(API + '/contabilidad/modelos-fiscales/calcular-303', { method: 'POST', headers: H(), body: JSON.stringify({ ejercicio, trimestre }) });
+      await apiFetch(API + '/contabilidad/modelos-fiscales/calcular-303', { method: 'POST', headers: H(), body: JSON.stringify({ ejercicio, trimestre }) });
       cargar();
     } catch {}
     setCalculating('');
@@ -1165,7 +1164,7 @@ function TabModelosFiscales({ ejercicio }: { ejercicio: number }) {
   const calcular390 = async () => {
     setCalculating('390');
     try {
-      await fetch(API + '/contabilidad/modelos-fiscales/calcular-390', { method: 'POST', headers: H(), body: JSON.stringify({ ejercicio }) });
+      await apiFetch(API + '/contabilidad/modelos-fiscales/calcular-390', { method: 'POST', headers: H(), body: JSON.stringify({ ejercicio }) });
       cargar();
     } catch {}
     setCalculating('');
@@ -1245,7 +1244,7 @@ function TabCierre({ ejercicio }: { ejercicio: number }) {
   const cargar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/contabilidad/cierres', { headers: H() }).then(r => r.json());
+      const r = await apiFetch(API + '/contabilidad/cierres', { headers: H() }).then(r => r.json());
       setCierres(Array.isArray(r) ? r : []);
     } catch {}
     setLoading(false);
@@ -1257,7 +1256,7 @@ function TabCierre({ ejercicio }: { ejercicio: number }) {
     if (!confirm(`Cerrar ejercicio ${ejercicio}? Se crearan asientos de cierre y apertura.`)) return;
     setClosing(true);
     try {
-      await fetch(API + '/contabilidad/cierres', { method: 'POST', headers: H(), body: JSON.stringify({ ejercicio }) });
+      await apiFetch(API + '/contabilidad/cierres', { method: 'POST', headers: H(), body: JSON.stringify({ ejercicio }) });
       cargar();
     } catch {}
     setClosing(false);
@@ -1265,7 +1264,7 @@ function TabCierre({ ejercicio }: { ejercicio: number }) {
 
   const reabrir = async (id: string) => {
     if (!confirm('Reabrir ejercicio? Se eliminaran los asientos de cierre y apertura.')) return;
-    await fetch(API + '/contabilidad/cierres/' + id, { method: 'DELETE', headers: H() });
+    await apiFetch(API + '/contabilidad/cierres/' + id, { method: 'DELETE', headers: H() });
     cargar();
   };
 
@@ -1335,7 +1334,7 @@ function TabLibroIVA({ ejercicio }: { ejercicio: number }) {
     setLoading(true);
     const params = new URLSearchParams({ ejercicio: String(ejercicio) });
     if (trimestre > 0) params.set('trimestre', String(trimestre));
-    fetch(API + '/contabilidad/libro-iva?' + params, { headers: H() })
+    apiFetch(API + '/contabilidad/libro-iva?' + params, { headers: H() })
       .then(r => r.json()).then(setData).finally(() => setLoading(false));
   }, [ejercicio, trimestre]);
 
@@ -1420,7 +1419,7 @@ function TabAutoAsientos({ ejercicio }: { ejercicio: number }) {
   const generar = async (tipo?: string) => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/contabilidad/auto-asiento/generar-masivo', {
+      const r = await apiFetch(API + '/contabilidad/auto-asiento/generar-masivo', {
         method: 'POST', headers: H(),
         body: JSON.stringify({ ejercicio, tipo }),
       });
@@ -1435,7 +1434,7 @@ function TabAutoAsientos({ ejercicio }: { ejercicio: number }) {
   const seedPGC = async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/contabilidad/pgc/seed', { method: 'POST', headers: H() });
+      const r = await apiFetch(API + '/contabilidad/pgc/seed', { method: 'POST', headers: H() });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error);
       toast.success(`PGC: ${data.creadas} cuentas creadas, ${data.existentes} ya existían`);
@@ -1516,7 +1515,7 @@ export default function ContabilidadPage() {
 
   const cargarCuentas = useCallback(async () => {
     try {
-      const r = await fetch(API + '/contabilidad/cuentas', { headers: H() }).then(r => r.json());
+      const r = await apiFetch(API + '/contabilidad/cuentas', { headers: H() }).then(r => r.json());
       setCuentas(Array.isArray(r) ? r : []);
     } catch {}
   }, []);

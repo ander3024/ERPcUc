@@ -4,10 +4,8 @@ import {
   BarChart3, Calendar, RefreshCw, ChevronDown
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const COLORES = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#06b6d4','#f97316','#84cc16','#6366f1'];
 
@@ -394,29 +392,29 @@ export default function BIPage() {
 
   const fetchAll = useCallback(async (y: number) => {
     setLoading(true);
-    const h = { headers: hdrs() };
+    const h = { headers: authHeaders() };
     try {
       const [
         rKpi, rMensual, rClientes, rArticulos, rMargen,
         rCartera, rComp, rAgentes, rAbc, rFamilias, rEmbudo,
         rRent, rAgingP, rRentProy, rVeloc
       ] = await Promise.all([
-        fetch(`${API}/bi/kpis?year=${y}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/ventas-mensual?year=${y}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/top-clientes?limit=10&year=${y}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/top-articulos?limit=10&year=${y}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/margen-bruto?year=${y}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/evolucion-cartera`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/comparativa-periodos?year=${y}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/ventas-por-agente?year=${y}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/abc-clientes?year=${y}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/ventas-por-familia?year=${y}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/embudo-ventas?year=${y}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/rentabilidad-clientes?year=${y}&limit=15`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/aging-proveedores`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/rentabilidad-proyectos`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/velocidad-ventas?year=${y}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/comparativa-completa?year1=${y-1}&year2=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/kpis?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/ventas-mensual?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/top-clientes?limit=10&year=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/top-articulos?limit=10&year=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/margen-bruto?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/evolucion-cartera`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/comparativa-periodos?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/ventas-por-agente?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/abc-clientes?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/ventas-por-familia?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/embudo-ventas?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/rentabilidad-clientes?year=${y}&limit=15`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/aging-proveedores`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/rentabilidad-proyectos`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/velocidad-ventas?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/comparativa-completa?year1=${y-1}&year2=${y}`, h).then(r => r.ok ? r.json() : null),
       ]);
       if (rKpi) setKpis(rKpi);
       if (rMensual?.meses) setVentasMensual(rMensual.meses);

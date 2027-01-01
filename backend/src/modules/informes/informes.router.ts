@@ -1,5 +1,5 @@
+import { prisma } from '../../config/database';
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { generateModelo303 } from './modelo303.service';
 import { calcularModelo347 } from './modelo347.service';
 import { calcularModelo349 } from './modelo349.service';
@@ -10,7 +10,6 @@ import nodemailer from 'nodemailer';
 // @ts-ignore
 import { redis } from '../../config/redis';
 const router = Router();
-const prisma = new PrismaClient();
 
 // ============================================
 // GET /informes/iva-trimestral?year=2026&trimestre=1

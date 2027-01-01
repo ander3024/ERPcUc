@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { imprimirDocumento } from './printUtils';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/ventas';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => (d ? new Date(d).toLocaleDateString('es-ES') : '—');
 
@@ -42,8 +42,8 @@ export default function FacturaDetalle({ facturaId, onClose, onUpdated }: Props)
     if (!facturaId) return;
     setLoading(true);
     try {
-      setDoc(await fetch(`${API}/facturas/${facturaId}`, { headers }).then(r => r.json()));
-      fetch(`${API}/workflow/cadena/factura/${facturaId}`, { headers })
+      setDoc(await apiFetch(`${API}/facturas/${facturaId}`, { headers }).then(r => r.json()));
+      apiFetch(`${API}/workflow/cadena/factura/${facturaId}`, { headers })
         .then(r => r.json()).then(d => setCadena(d.cadena || [])).catch(() => {});
     }
     catch { showToast('Error al cargar'); } finally { setLoading(false); }
@@ -53,7 +53,7 @@ export default function FacturaDetalle({ facturaId, onClose, onUpdated }: Props)
 
   const cambiarEstado = async (s: string) => {
     setWorking('e');
-    const res = await fetch(`${API}/facturas/${facturaId}`, { method: 'PUT', headers, body: JSON.stringify({ estado: s }) });
+    const res = await apiFetch(`${API}/facturas/${facturaId}`, { method: 'PUT', headers, body: JSON.stringify({ estado: s }) });
     if (res.ok) { showToast(`✅ ${ESTADOS[s]?.label}`); await cargar(); onUpdated(); }
     else { const d = await res.json(); showToast(d.error || 'Error'); }
     setWorking('');
@@ -61,7 +61,7 @@ export default function FacturaDetalle({ facturaId, onClose, onUpdated }: Props)
 
   const eliminar = async () => {
     setWorking('del');
-    const res = await fetch(`${API}/facturas/${facturaId}`, { method: 'DELETE', headers });
+    const res = await apiFetch(`${API}/facturas/${facturaId}`, { method: 'DELETE', headers });
     if (res.ok) { showToast('✅ Eliminada'); onUpdated(); onClose(); }
     else { const d = await res.json(); showToast(d.error || 'No se puede eliminar'); }
     setWorking(''); setConfirmDel(false);
@@ -71,7 +71,7 @@ export default function FacturaDetalle({ facturaId, onClose, onUpdated }: Props)
     const imp = parseFloat(cobro.importe);
     if (!imp || imp <= 0) { showToast('Importe inválido'); return; }
     setWorking('cobro');
-    const res = await fetch('/api/ventas/cobros', {
+    const res = await apiFetch('/api/ventas/cobros', {
       method: 'POST', headers,
       body: JSON.stringify({ facturaId, clienteId: doc.clienteId, importe: imp, fecha: cobro.fecha, formaPago: cobro.formaPago, texto: cobro.texto || null, estado: 'PAGADO' }),
     });
@@ -85,7 +85,7 @@ export default function FacturaDetalle({ facturaId, onClose, onUpdated }: Props)
 
   const eliminarCobro = async (id: string) => {
     setWorking('dc' + id);
-    const res = await fetch(`/api/ventas/cobros/${id}`, { method: 'DELETE', headers });
+    const res = await apiFetch(`/api/ventas/cobros/${id}`, { method: 'DELETE', headers });
     if (res.ok) { showToast('✅ Cobro eliminado'); await cargar(); onUpdated(); }
     else showToast('Error');
     setWorking('');
@@ -95,7 +95,7 @@ export default function FacturaDetalle({ facturaId, onClose, onUpdated }: Props)
     setEmailSending(true);
     setEmailResult(null);
     try {
-      const res = await fetch(`/api/email/enviar-factura/${facturaId}`, { method: 'POST', headers });
+      const res = await apiFetch(`/api/email/enviar-factura/${facturaId}`, { method: 'POST', headers });
       const data = await res.json();
       if (res.ok) {
         setEmailResult(data.preview ? 'Email registrado (SMTP no configurado)' : 'Email enviado correctamente');
@@ -115,7 +115,7 @@ export default function FacturaDetalle({ facturaId, onClose, onUpdated }: Props)
   const duplicar = async () => {
     setWorking('dup');
     try {
-      const res = await fetch(`${API}/facturas/${facturaId}/duplicar`, { method: 'POST', headers });
+      const res = await apiFetch(`${API}/facturas/${facturaId}/duplicar`, { method: 'POST', headers });
       if (res.ok) {
         const data = await res.json();
         showToast('Factura duplicada');

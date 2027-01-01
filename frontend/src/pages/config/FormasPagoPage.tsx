@@ -1,10 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { CreditCard, Plus, Pencil, Trash2, Save, X } from 'lucide-react';
 import clsx from 'clsx';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 interface FormaPago {
   id: string;
@@ -26,7 +24,7 @@ export default function FormasPagoPage() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API}/config/formas-pago`, { headers: headers() });
+      const res = await apiFetch(`${API}/config/formas-pago`, { headers: authHeaders() });
       const data = await res.json();
       setItems(Array.isArray(data) ? data : data.data || []);
     } catch { /* */ }
@@ -41,14 +39,14 @@ export default function FormasPagoPage() {
   const save = async () => {
     const url = editId ? `${API}/config/formas-pago/${editId}` : `${API}/config/formas-pago`;
     const method = editId ? 'PUT' : 'POST';
-    await fetch(url, { method, headers: headers(), body: JSON.stringify(form) });
+    await apiFetch(url, { method, headers: authHeaders(), body: JSON.stringify(form) });
     setModal(false);
     fetchData();
   };
 
   const deleteFP = async (id: string) => {
     if (!confirm('Eliminar forma de pago?')) return;
-    await fetch(`${API}/config/formas-pago/${id}`, { method: 'DELETE', headers: headers() });
+    await apiFetch(`${API}/config/formas-pago/${id}`, { method: 'DELETE', headers: authHeaders() });
     fetchData();
   };
 

@@ -1,10 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Tag, Plus, Pencil, Trash2, Search, X, Save, Calculator, Gift, TrendingUp, ChevronRight, Copy } from 'lucide-react';
 import clsx from 'clsx';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 interface Regla { id: string; nombre: string; tipo: string; clienteId: string | null; grupoCliente: string | null; familiaId: string | null; articuloId: string | null; cantidadMinima: number; valor: number; fechaInicio: string | null; fechaFin: string | null; prioridad: number; activa: boolean; cliente?: { nombre: string; codigo: string } | null; articulo?: { referencia: string; nombre: string } | null; }
 interface Promo { id: string; nombre: string; codigo: string | null; tipo: string; valor: number; cantidadCompra: number; cantidadGratis: number; familiaId: string | null; articuloId: string | null; fechaInicio: string; fechaFin: string; activa: boolean; usosMaximos: number | null; usosActuales: number; }
@@ -63,7 +61,7 @@ function ReglasTab() {
     try {
       const params = new URLSearchParams();
       if (filtroTipo) params.set('tipo', filtroTipo);
-      const res = await fetch(`${API}/precios/reglas?${params}`, { headers: headers() });
+      const res = await apiFetch(`${API}/precios/reglas?${params}`, { headers: authHeaders() });
       setReglas(await res.json());
     } catch { /* */ }
     setLoading(false);
@@ -78,14 +76,14 @@ function ReglasTab() {
     if (!data.fechaInicio) { delete data.fechaInicio; } else { data.fechaInicio = new Date(data.fechaInicio).toISOString(); }
     if (!data.fechaFin) { delete data.fechaFin; } else { data.fechaFin = new Date(data.fechaFin).toISOString(); }
     const url = editId ? `${API}/precios/reglas/${editId}` : `${API}/precios/reglas`;
-    await fetch(url, { method: editId ? 'PUT' : 'POST', headers: headers(), body: JSON.stringify(data) });
+    await apiFetch(url, { method: editId ? 'PUT' : 'POST', headers: authHeaders(), body: JSON.stringify(data) });
     setModal(false);
     fetch_();
   };
 
   const del = async (id: string) => {
     if (!confirm('Eliminar regla?')) return;
-    await fetch(`${API}/precios/reglas/${id}`, { method: 'DELETE', headers: headers() });
+    await apiFetch(`${API}/precios/reglas/${id}`, { method: 'DELETE', headers: authHeaders() });
     fetch_();
   };
 
@@ -209,7 +207,7 @@ function PromosTab() {
 
   const fetch_ = useCallback(async () => {
     setLoading(true);
-    try { const res = await fetch(`${API}/precios/promociones`, { headers: headers() }); setPromos(await res.json()); } catch { /* */ }
+    try { const res = await apiFetch(`${API}/precios/promociones`, { headers: authHeaders() }); setPromos(await res.json()); } catch { /* */ }
     setLoading(false);
   }, []);
 
@@ -226,11 +224,11 @@ function PromosTab() {
     const data: any = { ...form, valor: parseFloat(String(form.valor)), cantidadCompra: parseInt(String(form.cantidadCompra)) || 0, cantidadGratis: parseInt(String(form.cantidadGratis)) || 0, usosMaximos: form.usosMaximos ? parseInt(String(form.usosMaximos)) : null, fechaInicio: new Date(form.fechaInicio).toISOString(), fechaFin: new Date(form.fechaFin).toISOString() };
     if (!data.codigo) delete data.codigo;
     const url = editId ? `${API}/precios/promociones/${editId}` : `${API}/precios/promociones`;
-    await fetch(url, { method: editId ? 'PUT' : 'POST', headers: headers(), body: JSON.stringify(data) });
+    await apiFetch(url, { method: editId ? 'PUT' : 'POST', headers: authHeaders(), body: JSON.stringify(data) });
     setModal(false); fetch_();
   };
 
-  const del = async (id: string) => { if (!confirm('Eliminar promoción?')) return; await fetch(`${API}/precios/promociones/${id}`, { method: 'DELETE', headers: headers() }); fetch_(); };
+  const del = async (id: string) => { if (!confirm('Eliminar promoción?')) return; await apiFetch(`${API}/precios/promociones/${id}`, { method: 'DELETE', headers: authHeaders() }); fetch_(); };
 
   const now = new Date();
   const activas = promos.filter(p => p.activa && new Date(p.fechaFin) >= now);
@@ -362,13 +360,13 @@ function SimuladorTab() {
   const searchArt = async (q: string) => {
     setArtQuery(q); setSelectedArt(null);
     if (q.length < 2) { setArtResults([]); return; }
-    try { const res = await fetch(`${API}/articulos?search=${encodeURIComponent(q)}&limit=8`, { headers: headers() }); const d = await res.json(); setArtResults(Array.isArray(d) ? d : d.data || []); } catch { /* */ }
+    try { const res = await apiFetch(`${API}/articulos?search=${encodeURIComponent(q)}&limit=8`, { headers: authHeaders() }); const d = await res.json(); setArtResults(Array.isArray(d) ? d : d.data || []); } catch { /* */ }
   };
 
   const searchCliente = async (q: string) => {
     setClienteQuery(q); setSelectedCliente(null);
     if (q.length < 2) { setClienteResults([]); return; }
-    try { const res = await fetch(`${API}/clientes?search=${encodeURIComponent(q)}&limit=8`, { headers: headers() }); const d = await res.json(); setClienteResults(Array.isArray(d) ? d : d.data || []); } catch { /* */ }
+    try { const res = await apiFetch(`${API}/clientes?search=${encodeURIComponent(q)}&limit=8`, { headers: authHeaders() }); const d = await res.json(); setClienteResults(Array.isArray(d) ? d : d.data || []); } catch { /* */ }
   };
 
   const simular = async () => {
@@ -376,7 +374,7 @@ function SimuladorTab() {
     try {
       const params = new URLSearchParams({ articuloId: selectedArt.id, cantidad: String(cantidad) });
       if (selectedCliente) params.set('clienteId', selectedCliente.id);
-      const res = await fetch(`${API}/precios/simular?${params}`, { headers: headers() });
+      const res = await apiFetch(`${API}/precios/simular?${params}`, { headers: authHeaders() });
       setResult(await res.json());
     } catch { /* */ }
   };

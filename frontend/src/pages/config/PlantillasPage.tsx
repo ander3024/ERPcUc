@@ -1,9 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Palette, Type, Image, Eye, Save, Loader2, CheckCircle, AlertCircle, RotateCcw, FileText, Truck, ShoppingCart, ClipboardList } from 'lucide-react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const FUENTES = ['Arial', 'Helvetica', 'Segoe UI', 'Times New Roman', 'Georgia', 'Courier New', 'Verdana'];
 
@@ -56,7 +54,7 @@ export default function PlantillasPage() {
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
 
   useEffect(() => {
-    fetch(API + '/config/plantillas', { headers: hdrs() })
+    apiFetch(API + '/config/plantillas', { headers: authHeaders() })
       .then(r => r.json())
       .then(d => {
         const merged: Record<string, any> = {};
@@ -79,7 +77,7 @@ export default function PlantillasPage() {
     setSaving(true);
     setMsg(null);
     try {
-      const r = await fetch(API + '/config/plantillas/' + tipo, { method: 'PUT', headers: hdrs(), body: JSON.stringify(form) });
+      const r = await apiFetch(API + '/config/plantillas/' + tipo, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(form) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Error');
       setMsg({ type: 'ok', text: `Plantilla de ${TIPOS.find(t => t.id === tipo)?.label} guardada` });

@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
 import { Avatar } from '../../components/ui/Avatar';
+import { apiFetch, authHeaders } from '../../services/apiFetch';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -14,17 +15,7 @@ const fmt = (n: number) =>
 const fmtDate = (d: string) =>
   d ? new Date(d).toLocaleDateString('es-ES') : '—';
 
-const getToken = () => localStorage.getItem('accessToken') || '';
-
-const apiFetch = (url: string, opts: RequestInit = {}) =>
-  fetch(url, {
-    ...opts,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${getToken()}`,
-      ...(opts.headers || {}),
-    },
-  });
+// apiFetch imported from services/apiFetch
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -990,9 +981,8 @@ export default function FacturasCompraPage() {
                 if (!file) return;
                 const xml = await file.text();
                 try {
-                  const r = await fetch('/api/compras/importar-facturae', {
+                  const r = await apiFetch('/api/compras/importar-facturae', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('accessToken')}` },
                     body: JSON.stringify({ xml }),
                   });
                   const data = await r.json();

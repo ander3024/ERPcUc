@@ -1,11 +1,10 @@
+import { prisma } from '../../config/database';
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import multer from 'multer';
 import * as XLSX from 'xlsx';
 import crypto from 'crypto';
 
 const router = Router();
-const prisma = new PrismaClient();
 const upload = multer({ dest: 'uploads/imports/', limits: { fileSize: 20 * 1024 * 1024 } });
 
 // ============================================

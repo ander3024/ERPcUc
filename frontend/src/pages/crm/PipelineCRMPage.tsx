@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n);
 
 const ETAPA_COLORS: Record<string, string> = {
@@ -31,9 +31,9 @@ export default function PipelineCRMPage() {
     setLoading(true);
     try {
       const [ops, dash, emb] = await Promise.all([
-        fetch(`${API}/crm/pipeline/oportunidades`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/crm/pipeline/dashboard`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/crm/pipeline/embudo`, { headers: headers() }).then(r => r.json()),
+        apiFetch(`${API}/crm/pipeline/oportunidades`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/crm/pipeline/dashboard`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/crm/pipeline/embudo`, { headers: authHeaders() }).then(r => r.json()),
       ]);
       setOportunidades(Array.isArray(ops) ? ops : []);
       setDashboard(dash);
@@ -44,7 +44,7 @@ export default function PipelineCRMPage() {
 
   const cargarClientes = async () => {
     try {
-      const r = await fetch(`${API}/clientes?limit=500`, { headers: headers() });
+      const r = await apiFetch(`${API}/clientes?limit=500`, { headers: authHeaders() });
       const data = await r.json();
       setClientes(Array.isArray(data) ? data : data?.data || []);
     } catch { /* ignore */ }
@@ -54,8 +54,8 @@ export default function PipelineCRMPage() {
 
   const crearOportunidad = async () => {
     try {
-      await fetch(`${API}/crm/pipeline/oportunidades`, {
-        method: 'POST', headers: headers(),
+      await apiFetch(`${API}/crm/pipeline/oportunidades`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ ...form, valor: parseFloat(form.valor) || 0, probabilidad: parseInt(form.probabilidad) || 50 }),
       });
       setShowModal(false);
@@ -65,15 +65,15 @@ export default function PipelineCRMPage() {
   };
 
   const moverOportunidad = async (id: string, etapa: string) => {
-    await fetch(`${API}/crm/pipeline/oportunidades/${id}/mover`, {
-      method: 'POST', headers: headers(), body: JSON.stringify({ etapa }),
+    await apiFetch(`${API}/crm/pipeline/oportunidades/${id}/mover`, {
+      method: 'POST', headers: authHeaders(), body: JSON.stringify({ etapa }),
     });
     cargar();
     setSelected(null);
   };
 
   const eliminar = async (id: string) => {
-    await fetch(`${API}/crm/pipeline/oportunidades/${id}`, { method: 'DELETE', headers: headers() });
+    await apiFetch(`${API}/crm/pipeline/oportunidades/${id}`, { method: 'DELETE', headers: authHeaders() });
     cargar();
     setSelected(null);
   };

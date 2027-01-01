@@ -3,10 +3,8 @@ import {
   BarChart, Bar, LineChart, Line, AreaChart, Area, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ComposedChart
 } from 'recharts';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n);
 const fmtPct = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`;
 
@@ -28,13 +26,13 @@ export default function CuadroMandoPage() {
     setLoading(true);
     try {
       const [r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
-        fetch(`${API}/cuadro-mando/resumen-ejecutivo`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/cuadro-mando/evolucion-ventas?meses=12`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/cuadro-mando/ranking-clientes?limite=10&anio=${anio}`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/cuadro-mando/ranking-articulos?limite=10&anio=${anio}`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/cuadro-mando/flujo-caja?meses=6`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/cuadro-mando/indicadores-rendimiento`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/cuadro-mando/comparativa-periodos?anio1=${anio}&anio2=${anio - 1}`, { headers: headers() }).then(r => r.json())
+        apiFetch(`${API}/cuadro-mando/resumen-ejecutivo`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/cuadro-mando/evolucion-ventas?meses=12`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/cuadro-mando/ranking-clientes?limite=10&anio=${anio}`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/cuadro-mando/ranking-articulos?limite=10&anio=${anio}`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/cuadro-mando/flujo-caja?meses=6`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/cuadro-mando/indicadores-rendimiento`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/cuadro-mando/comparativa-periodos?anio1=${anio}&anio2=${anio - 1}`, { headers: authHeaders() }).then(r => r.json())
       ]);
       setResumen(r1);
       setEvolucion(Array.isArray(r2) ? r2 : []);

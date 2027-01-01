@@ -6,10 +6,8 @@ import interactionPlugin from '@fullcalendar/interaction';
 import listPlugin from '@fullcalendar/list';
 import { Calendar, Plus, X, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const COLORES = ['#ef4444', '#3b82f6', '#8b5cf6', '#22c55e', '#f59e0b', '#ec4899'];
 
@@ -24,7 +22,7 @@ export default function CalendarioPage() {
     try {
       const inicio = info.start.toISOString();
       const fin = info.end.toISOString();
-      const r = await fetch(`${API}/calendario/eventos?inicio=${inicio}&fin=${fin}`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/calendario/eventos?inicio=${inicio}&fin=${fin}`, { headers: authHeaders() });
       const data = await r.json();
       successCb(data);
     } catch {
@@ -63,8 +61,8 @@ export default function CalendarioPage() {
     const event = info.event;
     if (!event.extendedProps?.editable) { info.revert(); return; }
     try {
-      await fetch(`${API}/calendario/eventos/${event.id}`, {
-        method: 'PUT', headers: hdrs(),
+      await apiFetch(`${API}/calendario/eventos/${event.id}`, {
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ inicio: event.start?.toISOString(), fin: event.end?.toISOString() }),
       });
     } catch { info.revert(); }
@@ -76,7 +74,7 @@ export default function CalendarioPage() {
     try {
       const url = selectedEvent ? `${API}/calendario/eventos/${selectedEvent.id}` : `${API}/calendario/eventos`;
       const method = selectedEvent ? 'PUT' : 'POST';
-      const r = await fetch(url, { method, headers: hdrs(), body: JSON.stringify(form) });
+      const r = await apiFetch(url, { method, headers: authHeaders(), body: JSON.stringify(form) });
       if (!r.ok) throw new Error();
       toast.success(selectedEvent ? 'Evento actualizado' : 'Evento creado');
       setShowModal(false);
@@ -88,7 +86,7 @@ export default function CalendarioPage() {
   const eliminar = async () => {
     if (!selectedEvent) return;
     try {
-      await fetch(`${API}/calendario/eventos/${selectedEvent.id}`, { method: 'DELETE', headers: hdrs() });
+      await apiFetch(`${API}/calendario/eventos/${selectedEvent.id}`, { method: 'DELETE', headers: authHeaders() });
       toast.success('Evento eliminado');
       setShowModal(false);
       calRef.current?.getApi().refetchEvents();

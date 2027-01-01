@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import clsx from 'clsx';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n || 0);
 

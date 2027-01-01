@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const ACCIONES = ['CREAR', 'MODIFICAR', 'ELIMINAR', 'LOGIN', 'LOGOUT', 'EXPORTAR', 'IMPRIMIR', 'APROBAR', 'RECHAZAR', 'VER'];
 const ENTIDADES = ['FACTURA', 'PRESUPUESTO', 'CLIENTE', 'ARTICULO', 'PEDIDO', 'ALBARAN', 'COBRO', 'PROVEEDOR', 'USUARIO', 'CONFIG'];
@@ -50,7 +48,7 @@ export default function ActividadPage() {
       if (filtros.desde) params.set('desde', filtros.desde);
       if (filtros.hasta) params.set('hasta', filtros.hasta);
       if (filtros.search) params.set('search', filtros.search);
-      const r = await fetch(`${API}/audit?${params}`, { headers: headers() });
+      const r = await apiFetch(`${API}/audit?${params}`, { headers: authHeaders() });
       const data = await r.json();
       setLogs(data.logs || []);
       setTotal(data.total || 0);
@@ -62,8 +60,8 @@ export default function ActividadPage() {
   const cargarResumen = useCallback(async () => {
     try {
       const [r1, r2] = await Promise.all([
-        fetch(`${API}/audit/resumen`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/audit/usuarios-activos`, { headers: headers() }).then(r => r.json()),
+        apiFetch(`${API}/audit/resumen`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/audit/usuarios-activos`, { headers: authHeaders() }).then(r => r.json()),
       ]);
       setResumen(r1);
       setActivos(Array.isArray(r2) ? r2 : []);
@@ -72,7 +70,7 @@ export default function ActividadPage() {
 
   const cargarEntidad = useCallback(async (entidad: string, id: string) => {
     try {
-      const r = await fetch(`${API}/audit/actividad/${entidad}/${id}`, { headers: headers() });
+      const r = await apiFetch(`${API}/audit/actividad/${entidad}/${id}`, { headers: authHeaders() });
       const data = await r.json();
       setEntidadLogs(Array.isArray(data) ? data : []);
       setEntidadDetalle({ entidad, id });

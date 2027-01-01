@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
 // ─── Style constants ───────────────────────────────────────────────────────────
 const inp =
@@ -131,7 +132,7 @@ function ArticuloDropdown({ value, onSelect }: ArticuloDropdownProps) {
       return;
     }
     setLoading(true);
-    fetch(`/api/articulos?search=${encodeURIComponent(q)}&page=1&limit=10`, {
+    apiFetch(`/api/articulos?search=${encodeURIComponent(q)}&page=1&limit=10`, {
       headers: { ...authHeader(), 'Content-Type': 'application/json' },
     })
       .then((r) => r.json())
@@ -238,7 +239,7 @@ export default function NuevoDocumentoCompraPage() {
   // ── Load existing document for edit mode ────────────────────────────────────
   useEffect(() => {
     if (!editId) return;
-    fetch(endpoint + '/' + editId, {
+    apiFetch(endpoint + '/' + editId, {
       headers: { ...authHeader(), 'Content-Type': 'application/json' },
     })
       .then((r) => r.json())
@@ -298,7 +299,7 @@ export default function NuevoDocumentoCompraPage() {
       return;
     }
     setProveedorLoading(true);
-    fetch(`/api/compras/proveedores?search=${encodeURIComponent(q)}`, {
+    apiFetch(`/api/compras/proveedores?search=${encodeURIComponent(q)}`, {
       headers: { ...authHeader(), 'Content-Type': 'application/json' },
     })
       .then((r) => r.json())
@@ -418,7 +419,7 @@ export default function NuevoDocumentoCompraPage() {
       setSubmitting(true);
       const url = editId ? endpoint + '/' + editId : endpoint;
       const method = editId ? 'PUT' : 'POST';
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers: {
           ...authHeader(),

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/portal';
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
 const fmtMoney = (n: number) => Number(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' EUR';
 
@@ -16,7 +16,7 @@ export default function FirmarPresupuestoPage() {
   const [firmado, setFirmado] = useState(false);
 
   useEffect(() => {
-    fetch(`${API}/firmar/${firmaToken}`)
+    apiFetch(`${API}/firmar/${firmaToken}`)
       .then(r => r.ok ? r.json() : Promise.reject('No encontrado'))
       .then(setData)
       .catch(() => setError('Presupuesto no encontrado o enlace invalido'))
@@ -27,7 +27,7 @@ export default function FirmarPresupuestoPage() {
     if (!nombre.trim() || !acepto) return;
     setFirmando(true);
     try {
-      const res = await fetch(`${API}/firmar/${firmaToken}`, {
+      const res = await apiFetch(`${API}/firmar/${firmaToken}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nombre }),

@@ -1,5 +1,5 @@
+import { prisma } from '../../config/database';
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import * as pres from './presupuestos.controller';
 import * as ped from './pedidos.controller';
@@ -17,7 +17,6 @@ import { generarFacturaPDF } from '../facturas/pdf.generator';
 import { enviarFactura as enviarFacturaEmail } from '../email/email-sender.service';
 
 const router = Router();
-const prisma = new PrismaClient();
 // authMiddleware ya aplicado en app.ts
 
 // ── REMESAS SEPA ──

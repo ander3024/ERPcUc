@@ -1,9 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n);
 
 export default function ComprasDashboardPage() {
@@ -17,10 +15,10 @@ export default function ComprasDashboardPage() {
     setLoading(true);
     try {
       const [r, t, e, v] = await Promise.all([
-        fetch(`${API}/compras-dashboard/resumen`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/compras-dashboard/top-proveedores`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/compras-dashboard/evolucion`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/compras-dashboard/vencimientos`, { headers: headers() }).then(r => r.json()),
+        apiFetch(`${API}/compras-dashboard/resumen`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/compras-dashboard/top-proveedores`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/compras-dashboard/evolucion`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/compras-dashboard/vencimientos`, { headers: authHeaders() }).then(r => r.json()),
       ]);
       setResumen(r);
       setTopProveedores(Array.isArray(t) ? t : []);

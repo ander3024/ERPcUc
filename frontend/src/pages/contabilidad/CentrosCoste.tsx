@@ -2,11 +2,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import { FolderTree, Plus, Edit3, Trash2, ChevronRight, ChevronDown, Target, TrendingUp, TrendingDown, DollarSign, Download, Filter, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/contabilidad/centros-coste';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtPct = (n: number | null) => n !== null ? `${n >= 0 ? '+' : ''}${n.toFixed(1)}%` : '-';
-const token = () => localStorage.getItem('accessToken') || '';
 const H = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const TIPOS = ['DEPARTAMENTO', 'PROYECTO', 'SUCURSAL', 'PRODUCTO'];
@@ -84,8 +83,8 @@ export default function CentrosCoste() {
     setLoading(true);
     try {
       const [arbolRes, flatRes] = await Promise.all([
-        fetch(API + '/arbol', { headers: H() }).then(r => r.json()),
-        fetch(API, { headers: H() }).then(r => r.json())
+        apiFetch(API + '/arbol', { headers: H() }).then(r => r.json()),
+        apiFetch(API, { headers: H() }).then(r => r.json())
       ]);
       setArbol(arbolRes);
       setCentrosFlat(flatRes);
@@ -97,8 +96,8 @@ export default function CentrosCoste() {
     if (filtroDesde) params.set('desde', filtroDesde);
     if (filtroHasta) params.set('hasta', filtroHasta);
     const [inf, dist] = await Promise.all([
-      fetch(API + '/informe?' + params, { headers: H() }).then(r => r.json()),
-      fetch(API + '/distribucion?' + params, { headers: H() }).then(r => r.json())
+      apiFetch(API + '/informe?' + params, { headers: H() }).then(r => r.json()),
+      apiFetch(API + '/distribucion?' + params, { headers: H() }).then(r => r.json())
     ]);
     setInforme(inf);
     setDistribucion(dist);
@@ -112,7 +111,7 @@ export default function CentrosCoste() {
     const params = new URLSearchParams();
     if (filtroDesde) params.set('desde', filtroDesde);
     if (filtroHasta) params.set('hasta', filtroHasta);
-    fetch(API + '/' + selected + '/resumen?' + params, { headers: H() })
+    apiFetch(API + '/' + selected + '/resumen?' + params, { headers: H() })
       .then(r => r.json()).then(setResumen);
   }, [selected, filtroDesde, filtroHasta]);
 
@@ -120,7 +119,7 @@ export default function CentrosCoste() {
     const body = { ...form, presupuesto: form.presupuesto ? Number(form.presupuesto) : null, parentId: form.parentId || null };
     const url = editCentro ? API + '/' + editCentro.id : API;
     const method = editCentro ? 'PUT' : 'POST';
-    const r = await fetch(url, { method, headers: H(), body: JSON.stringify(body) });
+    const r = await apiFetch(url, { method, headers: H(), body: JSON.stringify(body) });
     if (!r.ok) { const e = await r.json(); toast.error(e.error || 'Error'); return; }
     toast.success(editCentro ? 'Centro actualizado' : 'Centro creado');
     setShowModal(false);
@@ -130,7 +129,7 @@ export default function CentrosCoste() {
 
   const eliminar = async (id: string) => {
     if (!confirm('¿Eliminar este centro de coste y sus imputaciones?')) return;
-    await fetch(API + '/' + id, { method: 'DELETE', headers: H() });
+    await apiFetch(API + '/' + id, { method: 'DELETE', headers: H() });
     toast.success('Centro eliminado');
     if (selected === id) setSelected(null);
     cargar();
@@ -139,7 +138,7 @@ export default function CentrosCoste() {
   const imputar = async () => {
     if (!selected) return;
     const body = { ...impForm, importe: Number(impForm.importe) };
-    const r = await fetch(API + '/' + selected + '/imputar', { method: 'POST', headers: H(), body: JSON.stringify(body) });
+    const r = await apiFetch(API + '/' + selected + '/imputar', { method: 'POST', headers: H(), body: JSON.stringify(body) });
     if (!r.ok) { const e = await r.json(); toast.error(e.error || 'Error'); return; }
     toast.success('Imputación registrada');
     setShowImpModal(false);
@@ -147,7 +146,7 @@ export default function CentrosCoste() {
     const params = new URLSearchParams();
     if (filtroDesde) params.set('desde', filtroDesde);
     if (filtroHasta) params.set('hasta', filtroHasta);
-    fetch(API + '/' + selected + '/resumen?' + params, { headers: H() }).then(r2 => r2.json()).then(setResumen);
+    apiFetch(API + '/' + selected + '/resumen?' + params, { headers: H() }).then(r2 => r2.json()).then(setResumen);
     cargarInforme();
   };
 

@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Building2, Save, Upload, X, Settings, Users, FileText, Calendar, Shield, Loader2, ChevronRight, Lock, CheckCircle, AlertTriangle, BarChart3, ArrowRight, Rocket, RefreshCw } from 'lucide-react';
 import { ResetOnboarding } from '../../components/ui/Onboarding';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const inp = 'w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500';
 
 export default function ConfigPage() {
@@ -19,7 +19,7 @@ export default function ConfigPage() {
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000); };
 
   useEffect(() => {
-    fetch(API + '/config', { headers }).then(r => r.json()).then(d => {
+    apiFetch(API + '/config', { headers }).then(r => r.json()).then(d => {
       setForm(d);
       if (d.logo) setLogoPreview(d.logo);
       setLoading(false);
@@ -28,7 +28,7 @@ export default function ConfigPage() {
 
   const guardar = async () => {
     setSaving(true);
-    const r = await fetch(API + '/config', { method: 'PUT', headers, body: JSON.stringify(form) });
+    const r = await apiFetch(API + '/config', { method: 'PUT', headers, body: JSON.stringify(form) });
     if (r.ok) showToast('Configuracion guardada correctamente');
     else showToast('Error al guardar');
     setSaving(false);
@@ -258,9 +258,9 @@ function TabVeriFactu({ token, showToast }: { token: string | null; showToast: (
 
   const fetchAll = async () => {
     const [c, fk, e] = await Promise.all([
-      fetch(API + '/verifactu/config', { headers: hdrs }).then(r => r.json()).catch(() => ({})),
-      fetch(API + '/fiskaly/enabled', { headers: hdrs }).then(r => r.json()).catch(() => ({ enabled: false })),
-      fetch(API + '/verifactu/estado', { headers: hdrs }).then(r => r.json()).catch(() => ({})),
+      apiFetch(API + '/verifactu/config', { headers: hdrs }).then(r => r.json()).catch(() => ({})),
+      apiFetch(API + '/fiskaly/enabled', { headers: hdrs }).then(r => r.json()).catch(() => ({ enabled: false })),
+      apiFetch(API + '/verifactu/estado', { headers: hdrs }).then(r => r.json()).catch(() => ({})),
     ]);
     setConfig(c);
     setFiskalyEnabled(fk.enabled);
@@ -272,7 +272,7 @@ function TabVeriFactu({ token, showToast }: { token: string | null; showToast: (
 
   const guardar = async () => {
     setSaving(true);
-    const r = await fetch(API + '/verifactu/config', { method: 'PUT', headers: hdrs, body: JSON.stringify(config) });
+    const r = await apiFetch(API + '/verifactu/config', { method: 'PUT', headers: hdrs, body: JSON.stringify(config) });
     if (r.ok) showToast('Configuracion guardada');
     else showToast('Error al guardar');
     setSaving(false);
@@ -283,7 +283,7 @@ function TabVeriFactu({ token, showToast }: { token: string | null; showToast: (
     setSetupLoading(true);
     setSetupError('');
     try {
-      const r = await fetch(API + '/fiskaly/setup', { method: 'POST', headers: hdrs, body: JSON.stringify(setupForm) });
+      const r = await apiFetch(API + '/fiskaly/setup', { method: 'POST', headers: hdrs, body: JSON.stringify(setupForm) });
       const d = await r.json();
       if (r.ok && d.ok) {
         showToast('Fiskaly configurado correctamente');
@@ -299,7 +299,7 @@ function TabVeriFactu({ token, showToast }: { token: string | null; showToast: (
   const firmarLote = async () => {
     setFirmaLoteLoading(true);
     try {
-      const r = await fetch(API + '/fiskaly/firmar-lote', { method: 'POST', headers: hdrs, body: JSON.stringify({}) });
+      const r = await apiFetch(API + '/fiskaly/firmar-lote', { method: 'POST', headers: hdrs, body: JSON.stringify({}) });
       const d = await r.json();
       if (r.ok) {
         showToast(`Lote: ${d.success}/${d.total} firmadas` + (d.errors?.length ? `, ${d.errors.length} errores` : ''));
@@ -314,7 +314,7 @@ function TabVeriFactu({ token, showToast }: { token: string | null; showToast: (
   const consultarPendientes = async () => {
     setConsultaLoading(true);
     try {
-      const r = await fetch(API + '/fiskaly/consultar-pendientes', { method: 'POST', headers: hdrs });
+      const r = await apiFetch(API + '/fiskaly/consultar-pendientes', { method: 'POST', headers: hdrs });
       const d = await r.json();
       if (r.ok) {
         showToast(`Consulta: ${d.firmadas} firmadas, ${d.pendientes} pendientes, ${d.errores} errores`);
@@ -476,12 +476,12 @@ function TabEjercicioFiscal({ token, showToast }: { token: string | null; showTo
 
   const fetchEjercicios = async () => {
     try {
-      const r = await fetch('/api/ejercicios', { headers: hdrs });
+      const r = await apiFetch('/api/ejercicios', { headers: hdrs });
       const data = await r.json();
       setEjercicios(Array.isArray(data) ? data : []);
       // Fetch resumenes for each
       for (const ej of (Array.isArray(data) ? data : [])) {
-        fetch(`/api/ejercicios/${ej.anio}/resumen`, { headers: hdrs })
+        apiFetch(`/api/ejercicios/${ej.anio}/resumen`, { headers: hdrs })
           .then(r2 => r2.json())
           .then(res => setResumenes(prev => ({ ...prev, [ej.anio]: res })))
           .catch(() => {});
@@ -496,7 +496,7 @@ function TabEjercicioFiscal({ token, showToast }: { token: string | null; showTo
     setCreando(true);
     try {
       const maxAnio = ejercicios.length > 0 ? Math.max(...ejercicios.map(e => e.anio)) : new Date().getFullYear();
-      const r = await fetch('/api/ejercicios', { method: 'POST', headers: hdrs, body: JSON.stringify({ anio: maxAnio + 1 }) });
+      const r = await apiFetch('/api/ejercicios', { method: 'POST', headers: hdrs, body: JSON.stringify({ anio: maxAnio + 1 }) });
       if (r.ok) { showToast(`Ejercicio ${maxAnio + 1} creado`); fetchEjercicios(); }
       else { const d = await r.json(); showToast(d.error || 'Error'); }
     } catch { showToast('Error creando ejercicio'); }
@@ -508,7 +508,7 @@ function TabEjercicioFiscal({ token, showToast }: { token: string | null; showTo
     setCierreStep(1);
     // Load resumen
     try {
-      const r = await fetch(`/api/ejercicios/${ej.anio}/resumen`, { headers: hdrs });
+      const r = await apiFetch(`/api/ejercicios/${ej.anio}/resumen`, { headers: hdrs });
       setCierreData(await r.json());
     } catch { setCierreData(null); }
   };
@@ -517,7 +517,7 @@ function TabEjercicioFiscal({ token, showToast }: { token: string | null; showTo
     if (!selectedEj) return;
     setCerrando(true);
     try {
-      const r = await fetch(`/api/ejercicios/${selectedEj.id}/cerrar`, {
+      const r = await apiFetch(`/api/ejercicios/${selectedEj.id}/cerrar`, {
         method: 'PUT', headers: hdrs, body: JSON.stringify({ forzar }),
       });
       const d = await r.json();

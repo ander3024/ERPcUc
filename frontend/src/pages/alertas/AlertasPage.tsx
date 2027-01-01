@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const PRIORIDAD_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
   CRITICA: { bg: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-700 dark:text-red-300', dot: 'bg-red-500' },
@@ -40,7 +38,7 @@ export default function AlertasPage() {
       if (filtro.prioridad) params.set('prioridad', filtro.prioridad);
       if (filtro.leida) params.set('leida', filtro.leida);
       if (filtro.resuelta) params.set('resuelta', filtro.resuelta);
-      const r = await fetch(`${API}/alertas?${params}`, { headers: headers() });
+      const r = await apiFetch(`${API}/alertas?${params}`, { headers: authHeaders() });
       const data = await r.json();
       setAlertas(data.alertas || []);
       setTotalAlertas(data.total || 0);
@@ -49,14 +47,14 @@ export default function AlertasPage() {
 
   const cargarResumen = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/alertas/resumen`, { headers: headers() });
+      const r = await apiFetch(`${API}/alertas/resumen`, { headers: authHeaders() });
       setResumen(await r.json());
     } catch (err) { console.error(err); }
   }, []);
 
   const cargarReglas = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/alertas/reglas`, { headers: headers() });
+      const r = await apiFetch(`${API}/alertas/reglas`, { headers: authHeaders() });
       setReglas(await r.json());
     } catch (err) { console.error(err); }
   }, []);
@@ -66,24 +64,24 @@ export default function AlertasPage() {
   }, [cargarAlertas, cargarResumen, cargarReglas]);
 
   const marcarLeida = async (id: string) => {
-    await fetch(`${API}/alertas/${id}/leer`, { method: 'POST', headers: headers() });
+    await apiFetch(`${API}/alertas/${id}/leer`, { method: 'POST', headers: authHeaders() });
     cargarAlertas(); cargarResumen();
   };
 
   const resolver = async (id: string) => {
-    await fetch(`${API}/alertas/${id}/resolver`, { method: 'POST', headers: headers() });
+    await apiFetch(`${API}/alertas/${id}/resolver`, { method: 'POST', headers: authHeaders() });
     cargarAlertas(); cargarResumen();
   };
 
   const leerTodas = async () => {
-    await fetch(`${API}/alertas/leer-todas`, { method: 'POST', headers: headers() });
+    await apiFetch(`${API}/alertas/leer-todas`, { method: 'POST', headers: authHeaders() });
     cargarAlertas(); cargarResumen();
   };
 
   const evaluarTodas = async () => {
     setEvaluando(true);
     try {
-      const r = await fetch(`${API}/alertas/evaluar-todas`, { method: 'POST', headers: headers() });
+      const r = await apiFetch(`${API}/alertas/evaluar-todas`, { method: 'POST', headers: authHeaders() });
       const data = await r.json();
       alert(`Evaluadas ${data.reglasEvaluadas} reglas. ${data.alertasGeneradas} alertas generadas.`);
       cargarAlertas(); cargarResumen();
@@ -95,9 +93,9 @@ export default function AlertasPage() {
     try {
       const body = { ...reglaForm };
       if (editingReglaId) {
-        await fetch(`${API}/alertas/reglas/${editingReglaId}`, { method: 'PUT', headers: headers(), body: JSON.stringify(body) });
+        await apiFetch(`${API}/alertas/reglas/${editingReglaId}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(body) });
       } else {
-        await fetch(`${API}/alertas/reglas`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+        await apiFetch(`${API}/alertas/reglas`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
       }
       setModalRegla(false);
       setEditingReglaId(null);
@@ -108,17 +106,17 @@ export default function AlertasPage() {
 
   const eliminarRegla = async (id: string) => {
     if (!confirm('¿Eliminar esta regla y sus alertas?')) return;
-    await fetch(`${API}/alertas/reglas/${id}`, { method: 'DELETE', headers: headers() });
+    await apiFetch(`${API}/alertas/reglas/${id}`, { method: 'DELETE', headers: authHeaders() });
     cargarReglas(); cargarAlertas(); cargarResumen();
   };
 
   const toggleRegla = async (id: string, activa: boolean) => {
-    await fetch(`${API}/alertas/reglas/${id}`, { method: 'PUT', headers: headers(), body: JSON.stringify({ activa: !activa }) });
+    await apiFetch(`${API}/alertas/reglas/${id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ activa: !activa }) });
     cargarReglas();
   };
 
   const ejecutarRegla = async (id: string) => {
-    const r = await fetch(`${API}/alertas/reglas/${id}/ejecutar`, { method: 'POST', headers: headers() });
+    const r = await apiFetch(`${API}/alertas/reglas/${id}/ejecutar`, { method: 'POST', headers: authHeaders() });
     const data = await r.json();
     alert(`${data.alertasGeneradas} alertas generadas para "${data.regla}"`);
     cargarAlertas(); cargarResumen(); cargarReglas();
@@ -126,10 +124,10 @@ export default function AlertasPage() {
 
   const cargarPredefinidas = async () => {
     try {
-      const r = await fetch(`${API}/alertas/reglas/predefinidas`, { headers: headers() });
+      const r = await apiFetch(`${API}/alertas/reglas/predefinidas`, { headers: authHeaders() });
       const plantillas = await r.json();
       for (const p of plantillas) {
-        await fetch(`${API}/alertas/reglas`, { method: 'POST', headers: headers(), body: JSON.stringify(p) });
+        await apiFetch(`${API}/alertas/reglas`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(p) });
       }
       alert(`${plantillas.length} reglas predefinidas creadas`);
       cargarReglas();

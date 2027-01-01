@@ -653,14 +653,15 @@ router.get('/evolucion-cartera', async (req: any, res: Response) => {
       WHERE estado NOT IN ('COBRADA', 'ANULADA')
         AND "esAbono" = false
         AND (total - "totalPagado") > 0
-      GROUP BY bucket
-      ORDER BY
+      GROUP BY 1
+      ORDER BY MIN(
         CASE
           WHEN (CURRENT_DATE - fecha::date) <= 30 THEN 1
           WHEN (CURRENT_DATE - fecha::date) <= 60 THEN 2
           WHEN (CURRENT_DATE - fecha::date) <= 90 THEN 3
           ELSE 4
         END
+      )
     `);
 
     // Ensure all buckets exist
@@ -689,7 +690,7 @@ router.get('/evolucion-cartera', async (req: any, res: Response) => {
     });
   } catch (error: any) {
     console.error('BI evolucion-cartera error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Error calculando evolución de cartera' });
   }
 });
 

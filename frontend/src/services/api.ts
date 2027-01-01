@@ -1,6 +1,3 @@
-// ============================================
-// services/api.ts
-// ============================================
 import axios from 'axios';
 
 export const api = axios.create({
@@ -8,14 +5,12 @@ export const api = axios.create({
   timeout: 30000,
 });
 
-// Request interceptor - añadir JWT
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('accessToken');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-// Response interceptor - refresh token automático
 let isRefreshing = false;
 let refreshQueue: Array<(token: string) => void> = [];
 
@@ -60,6 +55,15 @@ api.interceptors.response.use(
         window.location.href = '/login';
       }
     }
+
+    if (error.response?.status === 429) {
+      const retryAfter = error.response.headers['retry-after'];
+      const msg = retryAfter
+        ? `Demasiadas peticiones. Reintenta en ${retryAfter}s.`
+        : 'Demasiadas peticiones. Espera un momento.';
+      error.message = msg;
+    }
+
     return Promise.reject(error);
   }
 );

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { imprimirDocumento } from './printUtils';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/ventas';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => (d ? new Date(d).toLocaleDateString('es-ES') : '—');
 
@@ -36,8 +36,8 @@ export default function PedidoDetalle({ pedidoId, onClose, onUpdated }: Props) {
     if (!pedidoId) return;
     setLoading(true);
     try {
-      setDoc(await fetch(`${API}/pedidos/${pedidoId}`, { headers }).then(r => r.json()));
-      fetch(`${API}/workflow/cadena/pedido/${pedidoId}`, { headers })
+      setDoc(await apiFetch(`${API}/pedidos/${pedidoId}`, { headers }).then(r => r.json()));
+      apiFetch(`${API}/workflow/cadena/pedido/${pedidoId}`, { headers })
         .then(r => r.json()).then(d => setCadena(d.cadena || [])).catch(() => {});
     }
     catch { showToast('Error al cargar'); } finally { setLoading(false); }
@@ -47,7 +47,7 @@ export default function PedidoDetalle({ pedidoId, onClose, onUpdated }: Props) {
 
   const cambiarEstado = async (s: string) => {
     setWorking('e');
-    const res = await fetch(`${API}/pedidos/${pedidoId}`, { method: 'PUT', headers, body: JSON.stringify({ estado: s }) });
+    const res = await apiFetch(`${API}/pedidos/${pedidoId}`, { method: 'PUT', headers, body: JSON.stringify({ estado: s }) });
     if (res.ok) { showToast(`✅ ${ESTADOS[s]?.label}`); await cargar(); onUpdated(); }
     else { const d = await res.json(); showToast(d.error || 'Error'); }
     setWorking('');
@@ -56,7 +56,7 @@ export default function PedidoDetalle({ pedidoId, onClose, onUpdated }: Props) {
   const convertir = async (tipo: 'albaran' | 'factura') => {
     setWorking(tipo);
     const url = tipo === 'albaran' ? `${API}/pedidos/${pedidoId}/convertir-albaran` : `${API}/pedidos/${pedidoId}/convertir-factura`;
-    const res = await fetch(url, { method: 'POST', headers, body: '{}' });
+    const res = await apiFetch(url, { method: 'POST', headers, body: '{}' });
     const d = await res.json();
     if (res.ok) { showToast(`✅ ${tipo === 'albaran' ? 'Albarán' : 'Factura'} creada`); await cargar(); onUpdated(); }
     else showToast(d.error || 'Error');
@@ -65,7 +65,7 @@ export default function PedidoDetalle({ pedidoId, onClose, onUpdated }: Props) {
 
   const eliminar = async () => {
     setWorking('del');
-    const res = await fetch(`${API}/pedidos/${pedidoId}`, { method: 'DELETE', headers });
+    const res = await apiFetch(`${API}/pedidos/${pedidoId}`, { method: 'DELETE', headers });
     if (res.ok) { showToast('✅ Eliminado'); onUpdated(); onClose(); }
     else { const d = await res.json(); showToast(d.error || 'No se puede eliminar'); }
     setWorking(''); setConfirmDel(false);

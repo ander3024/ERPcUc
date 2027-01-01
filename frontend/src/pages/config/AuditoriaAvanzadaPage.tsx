@@ -1,9 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const ACCION_COLORS: Record<string, string> = {
   CREAR: 'bg-green-100 text-green-700', ACTUALIZAR: 'bg-blue-100 text-blue-700',
@@ -26,7 +24,7 @@ export default function AuditoriaAvanzadaPage() {
     try {
       const params = new URLSearchParams({ page: String(page), limit: '30' });
       Object.entries(filtros).forEach(([k, v]) => { if (v) params.set(k, v); });
-      const r = await fetch(`${API}/auditoria-avanzada/historial?${params}`, { headers: headers() });
+      const r = await apiFetch(`${API}/auditoria-avanzada/historial?${params}`, { headers: authHeaders() });
       const data = await r.json();
       setLogs(data.logs || []);
       setTotal(data.total || 0);
@@ -37,8 +35,8 @@ export default function AuditoriaAvanzadaPage() {
   const cargarStats = useCallback(async () => {
     try {
       const [s, a] = await Promise.all([
-        fetch(`${API}/auditoria-avanzada/estadisticas`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/auditoria-avanzada/actividad-usuario`, { headers: headers() }).then(r => r.json()),
+        apiFetch(`${API}/auditoria-avanzada/estadisticas`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/auditoria-avanzada/actividad-usuario`, { headers: authHeaders() }).then(r => r.json()),
       ]);
       setStats(s);
       setActividad(Array.isArray(a) ? a : []);
@@ -49,7 +47,7 @@ export default function AuditoriaAvanzadaPage() {
   useEffect(() => { if (tab === 'estadisticas') cargarStats(); }, [tab, cargarStats]);
 
   const verDiff = async (auditId: string) => {
-    const r = await fetch(`${API}/auditoria-avanzada/diff/${auditId}`, { headers: headers() });
+    const r = await apiFetch(`${API}/auditoria-avanzada/diff/${auditId}`, { headers: authHeaders() });
     setDiffModal(await r.json());
   };
 

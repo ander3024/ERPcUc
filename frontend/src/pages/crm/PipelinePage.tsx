@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0 }).format(n);
 
 interface Etapa { key: string; label: string; color: string; probabilidad: number; orden: number }
@@ -54,9 +52,9 @@ export default function PipelinePage() {
       if (filtroResponsable) params.set('responsableId', filtroResponsable);
       if (filtroPrioridad) params.set('prioridad', filtroPrioridad);
       const [r1, r2, r3] = await Promise.all([
-        fetch(`${API}/crm/pipeline/etapas`, { headers: headers() }),
-        fetch(`${API}/crm/pipeline/oportunidades?${params}`, { headers: headers() }),
-        fetch(`${API}/crm/pipeline/dashboard`, { headers: headers() })
+        apiFetch(`${API}/crm/pipeline/etapas`, { headers: authHeaders() }),
+        apiFetch(`${API}/crm/pipeline/oportunidades?${params}`, { headers: authHeaders() }),
+        apiFetch(`${API}/crm/pipeline/dashboard`, { headers: authHeaders() })
       ]);
       setEtapas(await r1.json());
       setOportunidades(await r2.json());
@@ -67,8 +65,8 @@ export default function PipelinePage() {
   const cargarAux = useCallback(async () => {
     try {
       const [r1, r2] = await Promise.all([
-        fetch(`${API}/mensajeria/usuarios`, { headers: headers() }),
-        fetch(`${API}/clientes?limit=500`, { headers: headers() })
+        apiFetch(`${API}/mensajeria/usuarios`, { headers: authHeaders() }),
+        apiFetch(`${API}/clientes?limit=500`, { headers: authHeaders() })
       ]);
       setUsuarios(await r1.json());
       const cData = await r2.json();
@@ -82,8 +80,8 @@ export default function PipelinePage() {
     setDetalle(op);
     try {
       const [r1, r2] = await Promise.all([
-        fetch(`${API}/crm/pipeline/oportunidades/${op.id}/actividades`, { headers: headers() }),
-        fetch(`${API}/crm/pipeline/oportunidades/${op.id}/historial`, { headers: headers() })
+        apiFetch(`${API}/crm/pipeline/oportunidades/${op.id}/actividades`, { headers: authHeaders() }),
+        apiFetch(`${API}/crm/pipeline/oportunidades/${op.id}/historial`, { headers: authHeaders() })
       ]);
       setActividades(await r1.json());
       setHistorial(await r2.json());
@@ -94,8 +92,8 @@ export default function PipelinePage() {
     if (!form.titulo.trim()) return;
     try {
       const url = editando ? `${API}/crm/pipeline/oportunidades/${editando.id}` : `${API}/crm/pipeline/oportunidades`;
-      await fetch(url, {
-        method: editando ? 'PUT' : 'POST', headers: headers(),
+      await apiFetch(url, {
+        method: editando ? 'PUT' : 'POST', headers: authHeaders(),
         body: JSON.stringify({
           ...form,
           importe: parseFloat(form.importe) || 0,
@@ -112,35 +110,35 @@ export default function PipelinePage() {
 
   const moverEtapa = async (opId: string, etapa: string) => {
     try {
-      await fetch(`${API}/crm/pipeline/oportunidades/${opId}/mover`, {
-        method: 'POST', headers: headers(), body: JSON.stringify({ etapa })
+      await apiFetch(`${API}/crm/pipeline/oportunidades/${opId}/mover`, {
+        method: 'POST', headers: authHeaders(), body: JSON.stringify({ etapa })
       });
       cargar();
     } catch (err) { console.error(err); }
   };
 
   const ganar = async (id: string) => {
-    await fetch(`${API}/crm/pipeline/oportunidades/${id}/ganar`, { method: 'PUT', headers: headers() });
+    await apiFetch(`${API}/crm/pipeline/oportunidades/${id}/ganar`, { method: 'PUT', headers: authHeaders() });
     cargar(); setDetalle(null);
   };
 
   const perder = async () => {
     if (!modalPerder) return;
-    await fetch(`${API}/crm/pipeline/oportunidades/${modalPerder}/perder`, {
-      method: 'PUT', headers: headers(), body: JSON.stringify({ motivoPerdida })
+    await apiFetch(`${API}/crm/pipeline/oportunidades/${modalPerder}/perder`, {
+      method: 'PUT', headers: authHeaders(), body: JSON.stringify({ motivoPerdida })
     });
     setModalPerder(null); setMotivoPerdida(''); cargar(); setDetalle(null);
   };
 
   const eliminar = async (id: string) => {
-    await fetch(`${API}/crm/pipeline/oportunidades/${id}`, { method: 'DELETE', headers: headers() });
+    await apiFetch(`${API}/crm/pipeline/oportunidades/${id}`, { method: 'DELETE', headers: authHeaders() });
     cargar(); setDetalle(null);
   };
 
   const agregarActividad = async () => {
     if (!detalle || !nuevaActividad.titulo.trim()) return;
-    await fetch(`${API}/crm/pipeline/oportunidades/${detalle.id}/actividades`, {
-      method: 'POST', headers: headers(), body: JSON.stringify(nuevaActividad)
+    await apiFetch(`${API}/crm/pipeline/oportunidades/${detalle.id}/actividades`, {
+      method: 'POST', headers: authHeaders(), body: JSON.stringify(nuevaActividad)
     });
     setNuevaActividad({ tipo: 'NOTA', titulo: '', descripcion: '' });
     cargarDetalle(detalle);

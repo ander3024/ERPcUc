@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
 import { Avatar } from '../../components/ui/Avatar';
+import { apiFetch } from '../../services/apiFetch';
 
 // ─── Style constants ────────────────────────────────────────────────────────
 const inp =
@@ -191,23 +192,7 @@ function ConfirmDialog({
   )
 }
 
-// ─── API helper ───────────────────────────────────────────────────────────────
-async function apiFetch(path: string, options: RequestInit = {}) {
-  const token = localStorage.getItem('accessToken')
-  const res = await fetch(path, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers ?? {}),
-    },
-  })
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new Error(body?.message ?? `Error ${res.status}`)
-  }
-  return res.json()
-}
+// apiFetch imported from services/apiFetch
 
 // ─── Detail panel ─────────────────────────────────────────────────────────────
 function DetailPanel({
@@ -234,7 +219,7 @@ function DetailPanel({
   const fetchPedido = useCallback(async (id: number) => {
     setLoading(true)
     try {
-      const data = await apiFetch(`/api/compras/pedidos/${id}`)
+      const data = await apiFetch(`/api/compras/pedidos/${id}`).then(r => r.json())
       setPedido(data)
       setObservaciones(data.observaciones ?? '')
       setNewEstado('')
@@ -665,7 +650,7 @@ export default function PedidosCompraPage() {
   // Fetch stats
   const fetchStats = useCallback(async () => {
     try {
-      const data = await apiFetch('/api/compras/pedidos/stats')
+      const data = await apiFetch('/api/compras/pedidos/stats').then(r => r.json())
       setStats(data)
     } catch {
       // stats failure is non-blocking
@@ -683,7 +668,7 @@ export default function PedidosCompraPage() {
           search,
           estado: estadoFilter,
         })
-        const data = await apiFetch(`/api/compras/pedidos?${params}`)
+        const data = await apiFetch(`/api/compras/pedidos?${params}`).then(r => r.json())
         setPedidos(data.data ?? [])
         setPagination(data.pagination ?? { page, limit: 20, total: 0, totalPages: 1 })
       } catch (err: any) {

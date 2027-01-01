@@ -5,12 +5,10 @@ import {
   Clock, AlertTriangle, TrendingUp, Save, X, Edit3, CheckCircle
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = "/api";
 const fmt = (n: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n || 0);
 const fmtDate = (d: string) => (d ? new Date(d).toLocaleDateString("es-ES") : "--");
-const token = () => localStorage.getItem("accessToken") || "";
-const hdrs = () => ({ "Content-Type": "application/json", Authorization: "Bearer " + token() });
 
 const inp = "w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-colors";
 
@@ -64,7 +62,7 @@ export default function ProveedorDetallePage() {
 
   const cargarProveedor = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/compras/proveedores/${id}`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/compras/proveedores/${id}`, { headers: authHeaders() });
       if (!r.ok) { navigate("/compras/proveedores"); return; }
       const d = await r.json();
       setProveedor(d);
@@ -74,14 +72,14 @@ export default function ProveedorDetallePage() {
 
   const cargarResumen = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/compras/proveedores/${id}/resumen`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/compras/proveedores/${id}/resumen`, { headers: authHeaders() });
       if (r.ok) setResumen(await r.json());
     } catch { /* silencioso */ }
   }, [id]);
 
   const cargarFacturas = useCallback(async (page = 1) => {
     try {
-      const r = await fetch(`${API}/compras/proveedores/${id}/facturas-compra?page=${page}&limit=15`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/compras/proveedores/${id}/facturas-compra?page=${page}&limit=15`, { headers: authHeaders() });
       if (r.ok) {
         const d = await r.json();
         setFacturas(d.data || []);
@@ -92,7 +90,7 @@ export default function ProveedorDetallePage() {
 
   const cargarPedidos = useCallback(async (page = 1) => {
     try {
-      const r = await fetch(`${API}/compras/proveedores/${id}/pedidos-compra?page=${page}&limit=15`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/compras/proveedores/${id}/pedidos-compra?page=${page}&limit=15`, { headers: authHeaders() });
       if (r.ok) {
         const d = await r.json();
         setPedidos(d.data || []);
@@ -103,7 +101,7 @@ export default function ProveedorDetallePage() {
 
   const cargarPagos = useCallback(async (page = 1) => {
     try {
-      const r = await fetch(`${API}/compras/proveedores/${id}/pagos?page=${page}&limit=15`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/compras/proveedores/${id}/pagos?page=${page}&limit=15`, { headers: authHeaders() });
       if (r.ok) {
         const d = await r.json();
         setPagos(d.data || []);
@@ -114,7 +112,7 @@ export default function ProveedorDetallePage() {
 
   const cargarArticulos = useCallback(async (page = 1) => {
     try {
-      const r = await fetch(`${API}/compras/proveedores/${id}/articulos?page=${page}&limit=15`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/compras/proveedores/${id}/articulos?page=${page}&limit=15`, { headers: authHeaders() });
       if (r.ok) {
         const d = await r.json();
         setArticulos(d.data || []);
@@ -136,7 +134,7 @@ export default function ProveedorDetallePage() {
   }, [tab, cargarFacturas, cargarPedidos, cargarPagos, cargarArticulos]);
 
   useEffect(() => {
-    fetch(`${API}/config/formas-pago`, { headers: hdrs() })
+    apiFetch(`${API}/config/formas-pago`, { headers: authHeaders() })
       .then(r => r.ok ? r.json() : [])
       .then(d => setFormasPago(Array.isArray(d) ? d : d.data || []))
       .catch(() => {});
@@ -145,8 +143,8 @@ export default function ProveedorDetallePage() {
   const guardar = async () => {
     setSaving(true);
     try {
-      const r = await fetch(`${API}/compras/proveedores/${id}`, {
-        method: "PUT", headers: hdrs(), body: JSON.stringify(form),
+      const r = await apiFetch(`${API}/compras/proveedores/${id}`, {
+        method: "PUT", headers: authHeaders(), body: JSON.stringify(form),
       });
       const d = await r.json();
       if (r.ok) {

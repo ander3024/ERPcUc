@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 export default function MensajeriaPage() {
   const [conversaciones, setConversaciones] = useState<any[]>([]);
@@ -20,7 +18,7 @@ export default function MensajeriaPage() {
 
   const cargarConversaciones = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/mensajeria/conversaciones`, { headers: headers() });
+      const r = await apiFetch(`${API}/mensajeria/conversaciones`, { headers: authHeaders() });
       setConversaciones(await r.json());
     } catch (err) { console.error(err); }
     setLoading(false);
@@ -28,7 +26,7 @@ export default function MensajeriaPage() {
 
   const cargarMensajes = useCallback(async (convId: string) => {
     try {
-      const r = await fetch(`${API}/mensajeria/conversaciones/${convId}/mensajes`, { headers: headers() });
+      const r = await apiFetch(`${API}/mensajeria/conversaciones/${convId}/mensajes`, { headers: authHeaders() });
       setMensajes(await r.json());
       setTimeout(() => msgsEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
     } catch (err) { console.error(err); }
@@ -36,7 +34,7 @@ export default function MensajeriaPage() {
 
   const cargarUsuarios = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/mensajeria/usuarios`, { headers: headers() });
+      const r = await apiFetch(`${API}/mensajeria/usuarios`, { headers: authHeaders() });
       setUsuarios((await r.json()).filter((u: any) => u.id !== userId));
     } catch (err) { console.error(err); }
   }, [userId]);
@@ -55,8 +53,8 @@ export default function MensajeriaPage() {
     if (!nuevoMsg.trim() || !convActiva || sending) return;
     setSending(true);
     try {
-      await fetch(`${API}/mensajeria/conversaciones/${convActiva}/mensajes`, {
-        method: 'POST', headers: headers(),
+      await apiFetch(`${API}/mensajeria/conversaciones/${convActiva}/mensajes`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ contenido: nuevoMsg })
       });
       setNuevoMsg('');
@@ -69,8 +67,8 @@ export default function MensajeriaPage() {
   const crearConversacion = async () => {
     if (selectedUsers.length === 0) return;
     try {
-      const r = await fetch(`${API}/mensajeria/conversaciones`, {
-        method: 'POST', headers: headers(),
+      const r = await apiFetch(`${API}/mensajeria/conversaciones`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ participanteIds: selectedUsers, nombre: nombreGrupo || undefined, tipo: selectedUsers.length > 1 ? 'GRUPO' : 'DIRECTA' })
       });
       const conv = await r.json();

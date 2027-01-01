@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../hooks/useAuth';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n);
 
 export default function ModelosFiscalesPage() {
@@ -36,7 +36,7 @@ function Modelo303() {
   const cargar = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/fiscal/modelo-303?trimestre=${trimestre}&year=${year}`, { headers: headers() });
+      const r = await apiFetch(`${API}/fiscal/modelo-303?trimestre=${trimestre}&year=${year}`, { headers: authHeaders() });
       setData(await r.json());
     } catch { /* ignore */ }
     setLoading(false);
@@ -169,7 +169,7 @@ function Modelo347() {
   const cargar = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/fiscal/modelo-347?year=${year}`, { headers: headers() });
+      const r = await apiFetch(`${API}/fiscal/modelo-347?year=${year}`, { headers: authHeaders() });
       setData(await r.json());
     } catch { /* ignore */ }
     setLoading(false);

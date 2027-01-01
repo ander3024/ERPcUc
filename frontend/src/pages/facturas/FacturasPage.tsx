@@ -6,6 +6,7 @@ import { formatCurrency, formatDate } from '../../utils/format';
 import { Search, FileText, RefreshCw, ChevronRight, Download, CheckCircle } from 'lucide-react';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
 const ESTADOS: Record<string, { label: string; cls: string }> = {
   BORRADOR:  { label: 'Borrador',  cls: 'bg-slate-500/10 text-slate-400 border-slate-500/20' },

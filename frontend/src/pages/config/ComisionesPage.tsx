@@ -1,10 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { DollarSign, Calculator, Download, UserCheck, Save, CheckCircle, Clock, Pencil } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 
 interface Comision {
@@ -43,7 +41,7 @@ export default function ComisionesPage() {
   const cargarComisiones = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/comisiones?mes=${mes}&anio=${anio}`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/comisiones?mes=${mes}&anio=${anio}`, { headers: authHeaders() });
       const json = await r.json();
       setComisiones(Array.isArray(json) ? json : json.data || []);
     } catch {
@@ -54,7 +52,7 @@ export default function ComisionesPage() {
 
   const cargarAgentes = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/config/agentes`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/config/agentes`, { headers: authHeaders() });
       const json = await r.json();
       setAgentes(Array.isArray(json) ? json : json.data || []);
     } catch {
@@ -68,7 +66,7 @@ export default function ComisionesPage() {
   const calcular = async () => {
     setCalculando(true);
     try {
-      const r = await fetch(`${API}/comisiones/calcular?mes=${mes}&anio=${anio}`, { method: 'POST', headers: hdrs() });
+      const r = await apiFetch(`${API}/comisiones/calcular?mes=${mes}&anio=${anio}`, { method: 'POST', headers: authHeaders() });
       if (!r.ok) throw new Error('Error al calcular');
       toast.success('Comisiones calculadas correctamente');
       cargarComisiones();
@@ -80,7 +78,7 @@ export default function ComisionesPage() {
 
   const marcarPagada = async (id: string) => {
     try {
-      await fetch(`${API}/comisiones/${id}/pagar`, { method: 'PUT', headers: hdrs() });
+      await apiFetch(`${API}/comisiones/${id}/pagar`, { method: 'PUT', headers: authHeaders() });
       toast.success('Comision marcada como pagada');
       cargarComisiones();
     } catch {
@@ -93,8 +91,8 @@ export default function ComisionesPage() {
     if (nuevaComision === undefined || nuevaComision === agente.comision) return;
     setSavingAgente(agente.id);
     try {
-      await fetch(`${API}/config/agentes/${agente.id}`, {
-        method: 'PUT', headers: hdrs(),
+      await apiFetch(`${API}/config/agentes/${agente.id}`, {
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ ...agente, comision: nuevaComision })
       });
       toast.success('Comision actualizada');

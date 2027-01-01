@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowLeft, Plus, Trash2, Search, Save, RefreshCw, Package } from "lucide-react"
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || "/api"
 
 interface LineaRec {
   articuloId: string
@@ -101,7 +101,7 @@ export default function NuevaRecurrentePage() {
 
   // Load formas de pago
   useEffect(() => {
-    fetch(`${API}/clientes/formas-pago/list`, {
+    apiFetch(`${API}/clientes/formas-pago/list`, {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then(r => r.json())
@@ -112,7 +112,7 @@ export default function NuevaRecurrentePage() {
   // Load tarifa when client changes
   useEffect(() => {
     if (!clienteSeleccionado?.tarifaId) { setTarifaLineas({}); return }
-    fetch(`${API}/config/tarifas/${clienteSeleccionado.tarifaId}/lineas`, {
+    apiFetch(`${API}/config/tarifas/${clienteSeleccionado.tarifaId}/lineas`, {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then(r => r.json())
@@ -131,7 +131,7 @@ export default function NuevaRecurrentePage() {
     if (clienteTimerRef.current) clearTimeout(clienteTimerRef.current)
     if (clienteQuery.length < 2) { setClienteSugerencias([]); return }
     clienteTimerRef.current = setTimeout(() => {
-      fetch(`${API}/clientes?search=${encodeURIComponent(clienteQuery)}&limit=10`, {
+      apiFetch(`${API}/clientes?search=${encodeURIComponent(clienteQuery)}&limit=10`, {
         headers: { Authorization: `Bearer ${token}` }
       })
         .then(r => r.json())
@@ -146,7 +146,7 @@ export default function NuevaRecurrentePage() {
     setArtQueryMap(prev => ({ ...prev, [idx]: q }))
     if (q.length < 2) { setArtSugMap(prev => ({ ...prev, [idx]: [] })); return }
     artTimerRef.current[idx] = setTimeout(() => {
-      fetch(`${API}/articulos?search=${encodeURIComponent(q)}&limit=10`, {
+      apiFetch(`${API}/articulos?search=${encodeURIComponent(q)}&limit=10`, {
         headers: { Authorization: `Bearer ${token}` }
       })
         .then(r => r.json())
@@ -248,7 +248,7 @@ export default function NuevaRecurrentePage() {
           orden: idx + 1,
         })),
       }
-      const res = await fetch(`${API}/ventas/recurrentes`, {
+      const res = await apiFetch(`${API}/ventas/recurrentes`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify(body),

@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n);
 
 const TIPOS = [
@@ -30,7 +28,7 @@ export default function InformesCustomPage() {
 
   const cargarGuardados = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/informes-custom`, { headers: headers() });
+      const r = await apiFetch(`${API}/informes-custom`, { headers: authHeaders() });
       setGuardados(await r.json());
     } catch (err) { console.error(err); }
   }, []);
@@ -42,8 +40,8 @@ export default function InformesCustomPage() {
   const ejecutar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/informes-custom/preview`, {
-        method: 'POST', headers: headers(),
+      const r = await apiFetch(`${API}/informes-custom/preview`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ tipo, filtros: Object.fromEntries(Object.entries(filtros).filter(([, v]) => v)) }),
       });
       setResultado(await r.json());
@@ -53,8 +51,8 @@ export default function InformesCustomPage() {
 
   const guardar = async () => {
     if (!nombre.trim()) return;
-    await fetch(`${API}/informes-custom`, {
-      method: 'POST', headers: headers(),
+    await apiFetch(`${API}/informes-custom`, {
+      method: 'POST', headers: authHeaders(),
       body: JSON.stringify({ nombre, tipo, filtros, compartido: false }),
     });
     setNombre('');
@@ -62,7 +60,7 @@ export default function InformesCustomPage() {
   };
 
   const cargarInforme = async (id: string) => {
-    const r = await fetch(`${API}/informes-custom/${id}/ejecutar`, { method: 'POST', headers: headers() });
+    const r = await apiFetch(`${API}/informes-custom/${id}/ejecutar`, { method: 'POST', headers: authHeaders() });
     const data = await r.json();
     setResultado(data);
     const inf = guardados.find(g => g.id === id);
@@ -70,7 +68,7 @@ export default function InformesCustomPage() {
   };
 
   const eliminar = async (id: string) => {
-    await fetch(`${API}/informes-custom/${id}`, { method: 'DELETE', headers: headers() });
+    await apiFetch(`${API}/informes-custom/${id}`, { method: 'DELETE', headers: authHeaders() });
     cargarGuardados();
   };
 

@@ -1,10 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { FileText, Calculator, Download, RefreshCw, Loader2, ChevronDown, ChevronRight, Euro, TrendingUp, TrendingDown, Minus, BookOpen } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 const fmtNum = (n: number) => new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 
 interface ModeloFiscal {
@@ -47,7 +45,7 @@ export default function ModelosFiscalesPage() {
   const fetchModelos = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + `/contabilidad/modelos-fiscales?ejercicio=${ejercicio}`, { headers: hdrs() });
+      const r = await apiFetch(API + `/contabilidad/modelos-fiscales?ejercicio=${ejercicio}`, { headers: authHeaders() });
       setModelos(await r.json());
     } catch {} finally { setLoading(false); }
   }, [ejercicio]);
@@ -55,7 +53,7 @@ export default function ModelosFiscalesPage() {
   const fetchLibro = useCallback(async () => {
     setLibroLoading(true);
     try {
-      const r = await fetch(API + `/contabilidad/libro-iva?ejercicio=${ejercicio}&trimestre=${libroTrimestre}`, { headers: hdrs() });
+      const r = await apiFetch(API + `/contabilidad/libro-iva?ejercicio=${ejercicio}&trimestre=${libroTrimestre}`, { headers: authHeaders() });
       setLibro(await r.json());
     } catch {} finally { setLibroLoading(false); }
   }, [ejercicio, libroTrimestre]);
@@ -66,8 +64,8 @@ export default function ModelosFiscalesPage() {
   const calcular303 = async (trimestre: number) => {
     setCalculating(`303-${trimestre}`);
     try {
-      const r = await fetch(API + '/contabilidad/modelos-fiscales/calcular-303', {
-        method: 'POST', headers: hdrs(),
+      const r = await apiFetch(API + '/contabilidad/modelos-fiscales/calcular-303', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ ejercicio, trimestre }),
       });
       if (!r.ok) throw new Error('Error al calcular');
@@ -80,8 +78,8 @@ export default function ModelosFiscalesPage() {
   const calcular390 = async () => {
     setCalculating('390');
     try {
-      const r = await fetch(API + '/contabilidad/modelos-fiscales/calcular-390', {
-        method: 'POST', headers: hdrs(),
+      const r = await apiFetch(API + '/contabilidad/modelos-fiscales/calcular-390', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ ejercicio }),
       });
       if (!r.ok) throw new Error('Error al calcular');
@@ -95,13 +93,13 @@ export default function ModelosFiscalesPage() {
     setCalculating('todos');
     try {
       for (let t = 1; t <= 4; t++) {
-        await fetch(API + '/contabilidad/modelos-fiscales/calcular-303', {
-          method: 'POST', headers: hdrs(),
+        await apiFetch(API + '/contabilidad/modelos-fiscales/calcular-303', {
+          method: 'POST', headers: authHeaders(),
           body: JSON.stringify({ ejercicio, trimestre: t }),
         });
       }
-      await fetch(API + '/contabilidad/modelos-fiscales/calcular-390', {
-        method: 'POST', headers: hdrs(),
+      await apiFetch(API + '/contabilidad/modelos-fiscales/calcular-390', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ ejercicio }),
       });
       toast.success('Todos los modelos calculados');

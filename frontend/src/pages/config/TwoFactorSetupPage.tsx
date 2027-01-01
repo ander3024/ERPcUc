@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { ShieldCheck, ShieldOff, Loader2, Copy, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 export default function TwoFactorSetupPage() {
   const [enabled, setEnabled] = useState(false);
@@ -18,7 +16,7 @@ export default function TwoFactorSetupPage() {
 
   const fetchStatus = async () => {
     try {
-      const r = await fetch(API + '/auth/2fa/status', { headers: hdrs() });
+      const r = await apiFetch(API + '/auth/2fa/status', { headers: authHeaders() });
       const d = await r.json();
       setEnabled(d.enabled);
     } catch {} finally {
@@ -31,7 +29,7 @@ export default function TwoFactorSetupPage() {
   const handleSetup = async () => {
     try {
       setLoading(true);
-      const r = await fetch(API + '/auth/2fa/setup', { method: 'POST', headers: hdrs() });
+      const r = await apiFetch(API + '/auth/2fa/setup', { method: 'POST', headers: authHeaders() });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       setQrCode(d.qrCode);
@@ -46,8 +44,8 @@ export default function TwoFactorSetupPage() {
   const handleVerify = async () => {
     setVerifying(true);
     try {
-      const r = await fetch(API + '/auth/2fa/verify', {
-        method: 'POST', headers: hdrs(),
+      const r = await apiFetch(API + '/auth/2fa/verify', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ code }),
       });
       const d = await r.json();
@@ -67,8 +65,8 @@ export default function TwoFactorSetupPage() {
   const handleDisable = async () => {
     setVerifying(true);
     try {
-      const r = await fetch(API + '/auth/2fa/disable', {
-        method: 'POST', headers: hdrs(),
+      const r = await apiFetch(API + '/auth/2fa/disable', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ code: disableCode }),
       });
       const d = await r.json();

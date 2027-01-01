@@ -1,8 +1,7 @@
+import { prisma } from '../../config/database';
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { generarVencimientos } from '../../services/vencimientos.service';
 
-const prisma = new PrismaClient();
 const router = Router();
 
 function calcularSiguienteEmision(actual: Date, periodicidad: string, diaEmision: number): Date {

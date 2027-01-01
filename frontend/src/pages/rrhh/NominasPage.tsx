@@ -4,8 +4,8 @@ import {
   ChevronRight, Calendar, BarChart3, Trash2, Edit3, CreditCard, RefreshCw,
   AlertCircle, CheckCircle, Clock, Briefcase, Hash, Percent, ArrowRight,
 } from 'lucide-react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/nominas';
 const fmtNum = (n: number) => new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
 const inp = 'w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500';
@@ -59,7 +59,7 @@ function TabEmpleados() {
     setLoading(true);
     try {
       const params = new URLSearchParams({ search: debouncedSearch, limit: '50' });
-      const r = await fetch(`${API}/empleados?${params}`, { headers: getHeaders() }).then(r => r.json());
+      const r = await apiFetch(`${API}/empleados?${params}`, { headers: getHeaders() }).then(r => r.json());
       setData(r.data || []);
     } catch { setData([]); }
     setLoading(false);
@@ -91,7 +91,7 @@ function TabEmpleados() {
       const url = editItem ? `${API}/empleados/${editItem.id}` : `${API}/empleados`;
       const method = editItem ? 'PUT' : 'POST';
       const body = { ...form, salarioBruto: Number(form.salarioBruto), jornadaHoras: Number(form.jornadaHoras), retencionIRPF: Number(form.retencionIRPF) };
-      const r = await fetch(url, { method, headers: getHeaders(), body: JSON.stringify(body) });
+      const r = await apiFetch(url, { method, headers: getHeaders(), body: JSON.stringify(body) });
       if (!r.ok) { const e = await r.json(); throw new Error(e.error || 'Error'); }
       showToast(editItem ? 'Empleado actualizado' : 'Empleado creado');
       setShowModal(false);
@@ -260,7 +260,7 @@ function TabNominas() {
     if (!periodo) return;
     setLoading(true);
     try {
-      const r = await fetch(`${API}/periodo/${periodo}`, { headers: getHeaders() }).then(r => r.json());
+      const r = await apiFetch(`${API}/periodo/${periodo}`, { headers: getHeaders() }).then(r => r.json());
       setNominas(r.data || []);
       setResumen(r.resumen || null);
     } catch { setNominas([]); }
@@ -272,7 +272,7 @@ function TabNominas() {
   const calcular = async () => {
     setCalculating(true);
     try {
-      const r = await fetch(`${API}/calcular`, {
+      const r = await apiFetch(`${API}/calcular`, {
         method: 'POST', headers: getHeaders(), body: JSON.stringify({ periodo }),
       });
       const data = await r.json();
@@ -285,12 +285,12 @@ function TabNominas() {
 
   const aprobar = async (id: string) => {
     try {
-      const r = await fetch(`${API}/${id}/aprobar`, { method: 'PUT', headers: getHeaders() });
+      const r = await apiFetch(`${API}/${id}/aprobar`, { method: 'PUT', headers: getHeaders() });
       if (!r.ok) { const e = await r.json(); throw new Error(e.error); }
       showToast('Nomina aprobada');
       cargar();
       if (selected?.id === id) {
-        const updated = await fetch(`${API}/${id}`, { headers: getHeaders() }).then(r => r.json());
+        const updated = await apiFetch(`${API}/${id}`, { headers: getHeaders() }).then(r => r.json());
         setSelected(updated);
       }
     } catch (e: any) { showToast(e.message); }
@@ -298,12 +298,12 @@ function TabNominas() {
 
   const pagar = async (id: string) => {
     try {
-      const r = await fetch(`${API}/${id}/pagar`, { method: 'PUT', headers: getHeaders() });
+      const r = await apiFetch(`${API}/${id}/pagar`, { method: 'PUT', headers: getHeaders() });
       if (!r.ok) { const e = await r.json(); throw new Error(e.error); }
       showToast('Nomina marcada como pagada');
       cargar();
       if (selected?.id === id) {
-        const updated = await fetch(`${API}/${id}`, { headers: getHeaders() }).then(r => r.json());
+        const updated = await apiFetch(`${API}/${id}`, { headers: getHeaders() }).then(r => r.json());
         setSelected(updated);
       }
     } catch (e: any) { showToast(e.message); }
@@ -311,7 +311,7 @@ function TabNominas() {
 
   const openDetail = async (nom: any) => {
     try {
-      const r = await fetch(`${API}/${nom.id}`, { headers: getHeaders() }).then(r => r.json());
+      const r = await apiFetch(`${API}/${nom.id}`, { headers: getHeaders() }).then(r => r.json());
       setSelected(r);
     } catch { setSelected(nom); }
   };
@@ -556,7 +556,7 @@ function TabHistorico() {
   const cargar = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/resumen/${year}`, { headers: getHeaders() }).then(r => r.json());
+      const r = await apiFetch(`${API}/resumen/${year}`, { headers: getHeaders() }).then(r => r.json());
       setData(r);
     } catch { setData(null); }
     setLoading(false);
@@ -703,7 +703,7 @@ function TabConceptos() {
   const cargar = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/conceptos`, { headers: getHeaders() }).then(r => r.json());
+      const r = await apiFetch(`${API}/conceptos`, { headers: getHeaders() }).then(r => r.json());
       setData(Array.isArray(r) ? r : (r.data || []));
     } catch { setData([]); }
     setLoading(false);
@@ -736,7 +736,7 @@ function TabConceptos() {
         porcentaje: form.porcentaje !== '' ? Number(form.porcentaje) : null,
         cantidad: form.cantidad !== '' ? Number(form.cantidad) : null,
       };
-      const r = await fetch(url, { method, headers: getHeaders(), body: JSON.stringify(body) });
+      const r = await apiFetch(url, { method, headers: getHeaders(), body: JSON.stringify(body) });
       if (!r.ok) { const e = await r.json(); throw new Error(e.error || 'Error'); }
       showToast(editItem ? 'Concepto actualizado' : 'Concepto creado');
       setShowModal(false);
@@ -748,7 +748,7 @@ function TabConceptos() {
   const eliminar = async (id: string) => {
     if (!confirm('Eliminar este concepto?')) return;
     try {
-      const r = await fetch(`${API}/conceptos/${id}`, { method: 'DELETE', headers: getHeaders() });
+      const r = await apiFetch(`${API}/conceptos/${id}`, { method: 'DELETE', headers: getHeaders() });
       if (!r.ok) { const e = await r.json(); throw new Error(e.error || 'Error'); }
       showToast('Concepto eliminado');
       cargar();

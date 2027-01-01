@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Bot, Loader2, Play, DollarSign, Package, ShieldAlert, PartyPopper, Clock, Plus, Trash2, X, Zap, ToggleLeft, ToggleRight, Mail, Bell, FileText, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const MISIONES = [
   { key: 'cobros', icon: DollarSign, color: 'yellow', nombre: 'Cobros vencidos', desc: 'Detecta facturas vencidas y crea alertas para el equipo de cobros' },
@@ -63,14 +61,14 @@ export default function AutopilotPage() {
   const [savingRule, setSavingRule] = useState(false);
 
   useEffect(() => {
-    fetch(API + '/autopilot/estado', { headers: hdrs() }).then(r => r.json()).then(d => setEstado(d)).catch(() => {});
+    apiFetch(API + '/autopilot/estado', { headers: authHeaders() }).then(r => r.json()).then(d => setEstado(d)).catch(() => {});
     cargarReglas();
   }, []);
 
   const cargarReglas = async () => {
     setLoadingReglas(true);
     try {
-      const r = await fetch(API + '/automatizaciones', { headers: hdrs() });
+      const r = await apiFetch(API + '/automatizaciones', { headers: authHeaders() });
       if (r.ok) setReglas(await r.json());
     } catch {} finally { setLoadingReglas(false); }
   };
@@ -84,7 +82,7 @@ export default function AutopilotPage() {
   const ejecutar = async () => {
     setEjecutando(true);
     try {
-      const r = await fetch(API + '/autopilot/ejecutar', { method: 'POST', headers: hdrs() });
+      const r = await apiFetch(API + '/autopilot/ejecutar', { method: 'POST', headers: authHeaders() });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       setResultados(d.misiones);
@@ -106,7 +104,7 @@ export default function AutopilotPage() {
         condicion: { dias: parseInt(ruleForm.condicionDias) || 7 },
         accion: { tipo: ruleForm.accionTipo, mensaje: ruleForm.accionMensaje || ruleForm.nombre },
       };
-      const r = await fetch(API + '/automatizaciones', { method: 'POST', headers: hdrs(), body: JSON.stringify(body) });
+      const r = await apiFetch(API + '/automatizaciones', { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
       if (!r.ok) throw new Error();
       toast.success('Regla creada');
       setShowNewRule(false);
@@ -118,8 +116,8 @@ export default function AutopilotPage() {
 
   const toggleRegla = async (regla: Regla) => {
     try {
-      await fetch(API + '/automatizaciones/' + regla.id, {
-        method: 'PUT', headers: hdrs(), body: JSON.stringify({ activa: !regla.activa }),
+      await apiFetch(API + '/automatizaciones/' + regla.id, {
+        method: 'PUT', headers: authHeaders(), body: JSON.stringify({ activa: !regla.activa }),
       });
       setReglas(prev => prev.map(r => r.id === regla.id ? { ...r, activa: !r.activa } : r));
     } catch { toast.error('Error al cambiar estado'); }
@@ -127,7 +125,7 @@ export default function AutopilotPage() {
 
   const eliminarRegla = async (id: string) => {
     try {
-      await fetch(API + '/automatizaciones/' + id, { method: 'DELETE', headers: hdrs() });
+      await apiFetch(API + '/automatizaciones/' + id, { method: 'DELETE', headers: authHeaders() });
       setReglas(prev => prev.filter(r => r.id !== id));
       toast.success('Regla eliminada');
     } catch { toast.error('Error al eliminar'); }

@@ -1,10 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { UserCheck, Plus, Pencil, Trash2, Search, X, Save, ToggleLeft, ToggleRight } from 'lucide-react';
 import clsx from 'clsx';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 interface Agente {
   id: string;
@@ -27,7 +25,7 @@ export default function AgentesPage() {
   const fetchAgentes = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API}/config/agentes?search=${encodeURIComponent(search)}`, { headers: headers() });
+      const res = await apiFetch(`${API}/config/agentes?search=${encodeURIComponent(search)}`, { headers: authHeaders() });
       const data = await res.json();
       setAgentes(Array.isArray(data) ? data : data.data || []);
     } catch { /* */ }
@@ -42,19 +40,19 @@ export default function AgentesPage() {
   const save = async () => {
     const url = editId ? `${API}/config/agentes/${editId}` : `${API}/config/agentes`;
     const method = editId ? 'PUT' : 'POST';
-    await fetch(url, { method, headers: headers(), body: JSON.stringify(form) });
+    await apiFetch(url, { method, headers: authHeaders(), body: JSON.stringify(form) });
     setModal(false);
     fetchAgentes();
   };
 
   const toggleActivo = async (a: Agente) => {
-    await fetch(`${API}/config/agentes/${a.id}`, { method: 'PUT', headers: headers(), body: JSON.stringify({ ...a, activo: !a.activo }) });
+    await apiFetch(`${API}/config/agentes/${a.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ ...a, activo: !a.activo }) });
     fetchAgentes();
   };
 
   const deleteAgente = async (id: string) => {
     if (!confirm('Eliminar agente?')) return;
-    await fetch(`${API}/config/agentes/${id}`, { method: 'DELETE', headers: headers() });
+    await apiFetch(`${API}/config/agentes/${id}`, { method: 'DELETE', headers: authHeaders() });
     fetchAgentes();
   };
 

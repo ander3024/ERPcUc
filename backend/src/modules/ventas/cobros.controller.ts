@@ -1,9 +1,8 @@
+import { prisma } from '../../config/database';
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { asientoCobro } from '../../services/contabilidad.service';
 import { sincronizarVencimientosConCobros } from '../../services/vencimientos.service';
 
-const prisma = new PrismaClient();
 
 export const getCobros = async (req: Request, res: Response) => {
   try {

@@ -9,12 +9,10 @@ import { Avatar } from '../../components/ui/Avatar';
 import { relativeDate } from '../../utils/format';
 import { ESTADO_TOOLTIPS } from '../../utils/estadoTooltips';
 import { addRecentItem } from '../../hooks/useRecentlyVisited';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const METODO: Record<string, string> = {
   Transferencia: 'Transferencia',
@@ -45,7 +43,7 @@ function PanelDetalleCobro({ id, onClose, onRefresh }: { id: string; onClose: ()
   const cargar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/ventas/cobros/' + id, { headers: hdrs() });
+      const r = await apiFetch(API + '/ventas/cobros/' + id, { headers: authHeaders() });
       if (!r.ok) throw new Error('Error');
       const d = await r.json();
       setCobro(d);
@@ -72,7 +70,7 @@ function PanelDetalleCobro({ id, onClose, onRefresh }: { id: string; onClose: ()
         referencia: form.referencia || null,
         observaciones: form.observaciones || null,
       };
-      const r = await fetch(API + '/ventas/cobros/' + id, { method: 'PUT', headers: hdrs(), body: JSON.stringify(body) });
+      const r = await apiFetch(API + '/ventas/cobros/' + id, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(body) });
       if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || 'Error'); }
       setMsg({ type: 'ok', text: 'Cobro actualizado' }); toast.success('Cobro actualizado'); setEditing(false); cargar(); onRefresh();
       setTimeout(() => setMsg(null), 3000);
@@ -83,7 +81,7 @@ function PanelDetalleCobro({ id, onClose, onRefresh }: { id: string; onClose: ()
   const cambiarEstado = async (estado: string) => {
     setSaving(true);
     try {
-      const r = await fetch(API + '/ventas/cobros/' + id, { method: 'PUT', headers: hdrs(), body: JSON.stringify({ estado }) });
+      const r = await apiFetch(API + '/ventas/cobros/' + id, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ estado }) });
       if (!r.ok) throw new Error('Error');
       setMsg({ type: 'ok', text: 'Estado: ' + (ESTADO_COBRO[estado]?.label || estado) }); toast.success('Estado: ' + (ESTADO_COBRO[estado]?.label || estado)); cargar(); onRefresh();
       setTimeout(() => setMsg(null), 3000);
@@ -94,7 +92,7 @@ function PanelDetalleCobro({ id, onClose, onRefresh }: { id: string; onClose: ()
   const eliminar = async () => {
     setSaving(true);
     try {
-      await fetch(API + '/ventas/cobros/' + id, { method: 'DELETE', headers: hdrs() });
+      await apiFetch(API + '/ventas/cobros/' + id, { method: 'DELETE', headers: authHeaders() });
       toast.success('Cobro eliminado'); onRefresh(); onClose();
     } catch (e: any) { setMsg({ type: 'error', text: e.message }); setSaving(false); }
   };
@@ -288,7 +286,7 @@ function ModalNuevoCobro({ onClose, onCreated }: { onClose: () => void; onCreate
     debounceRef.current = setTimeout(async () => {
       setSearching(true);
       try {
-        const r = await fetch(API + '/ventas/facturas/buscar-pendientes?q=' + encodeURIComponent(query), { headers: hdrs() });
+        const r = await apiFetch(API + '/ventas/facturas/buscar-pendientes?q=' + encodeURIComponent(query), { headers: authHeaders() });
         const d = await r.json();
         setResults(Array.isArray(d) ? d : []);
       } catch { setResults([]); }
@@ -310,7 +308,7 @@ function ModalNuevoCobro({ onClose, onCreated }: { onClose: () => void; onCreate
     setSaving(true); setError('');
     try {
       const body = { facturaId: selected.id, clienteId: selected.clienteId, importe: parseFloat(importe), fecha, formaPago: metodo, referencia: referencia || undefined };
-      const r = await fetch(API + '/ventas/cobros', { method: 'POST', headers: hdrs(), body: JSON.stringify(body) });
+      const r = await apiFetch(API + '/ventas/cobros', { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
       if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || 'Error al crear cobro'); }
       onCreated();
     } catch (e: any) { setError(e.message); setSaving(false); }
@@ -423,7 +421,7 @@ function ModalSEPA({ cobroIds, cobros, onClose }: { cobroIds: string[]; cobros: 
   const total = selectedCobros.reduce((s, c) => s + (c.importe || 0), 0);
 
   useEffect(() => {
-    fetch(API + '/config', { headers: hdrs() })
+    apiFetch(API + '/config', { headers: authHeaders() })
       .then(r => r.json())
       .then((cfg: any) => {
         if (cfg.nombre) setNombre(cfg.nombre);
@@ -437,9 +435,9 @@ function ModalSEPA({ cobroIds, cobros, onClose }: { cobroIds: string[]; cobros: 
     if (!nombre || !cif || !iban) { setError('Completa todos los campos de la empresa'); return; }
     setSaving(true); setError('');
     try {
-      const r = await fetch(API + '/ventas/remesas/generar', {
+      const r = await apiFetch(API + '/ventas/remesas/generar', {
         method: 'POST',
-        headers: hdrs(),
+        headers: authHeaders(),
         body: JSON.stringify({ cobroIds, nombreEmpresa: nombre, cifEmpresa: cif, ibanEmpresa: iban }),
       });
       if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || 'Error al generar remesa'); }
@@ -536,8 +534,8 @@ export default function CobrosPage() {
       if (desde) params.set('desde', desde);
       if (hasta) params.set('hasta', hasta);
       const [dr, sr] = await Promise.all([
-        fetch(API + '/ventas/cobros?' + params, { headers: hdrs() }).then(r => r.json()),
-        fetch(API + '/ventas/cobros/stats', { headers: hdrs() }).then(r => r.json()).catch(() => ({})),
+        apiFetch(API + '/ventas/cobros?' + params, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(API + '/ventas/cobros/stats', { headers: authHeaders() }).then(r => r.json()).catch(() => ({})),
       ]);
       setData(Array.isArray(dr.data) ? dr.data : (Array.isArray(dr) ? dr : []));
       setPagination(dr.pagination || { page: 1, total: dr.length || 0, pages: 1 });

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/config';
 const TIPOS = ['FACTURA', 'ALBARAN', 'PEDIDO', 'PRESUPUESTO'];
 const TIPO_LABEL: Record<string, string> = { FACTURA: 'Factura', ALBARAN: 'Albaran', PEDIDO: 'Pedido', PRESUPUESTO: 'Presupuesto' };
 
@@ -18,7 +18,7 @@ export default function SeriesPage() {
   const fetchSeries = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API}/series`, { headers });
+      const res = await apiFetch(`${API}/series`, { headers });
       setSeries(await res.json());
     } catch {} finally { setLoading(false); }
   }, []);
@@ -42,7 +42,7 @@ export default function SeriesPage() {
     try {
       const url = modal === 'nuevo' ? `${API}/series` : `${API}/series/${editando.id}`;
       const method = modal === 'nuevo' ? 'POST' : 'PUT';
-      await fetch(url, { method, headers, body: JSON.stringify(form) });
+      await apiFetch(url, { method, headers, body: JSON.stringify(form) });
       setModal(null);
       fetchSeries();
     } catch {} finally { setSaving(false); }
@@ -50,7 +50,7 @@ export default function SeriesPage() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Eliminar esta serie?')) return;
-    await fetch(`${API}/series/${id}`, { method: 'DELETE', headers });
+    await apiFetch(`${API}/series/${id}`, { method: 'DELETE', headers });
     fetchSeries();
   };
 

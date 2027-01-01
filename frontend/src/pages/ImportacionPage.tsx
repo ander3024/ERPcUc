@@ -1,10 +1,8 @@
 import { useState, useRef } from 'react';
 import { Upload, Loader2, CheckCircle, XCircle, AlertTriangle, ArrowRight, ArrowLeft, Sparkles, Table } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const TIPOS = [
   { id: 'clientes', label: 'Clientes', icon: '👤', campos: ['nombre', 'email', 'cifNif', 'telefono', 'direccion', 'ciudad', 'codigoPostal', 'provincia', 'pais'] },
@@ -29,7 +27,7 @@ export default function ImportacionPage() {
       const formData = new FormData();
       formData.append('archivo', file);
       formData.append('tipo', tipo);
-      const r = await fetch(API + '/importacion/analizar', {
+      const r = await apiFetch(API + '/importacion/analizar', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token() },
         body: formData,
@@ -59,9 +57,9 @@ export default function ImportacionPage() {
         return obj;
       });
 
-      const r = await fetch(API + '/importacion/ejecutar', {
+      const r = await apiFetch(API + '/importacion/ejecutar', {
         method: 'POST',
-        headers: hdrs(),
+        headers: authHeaders(),
         body: JSON.stringify({ tipo, mapeo, datos }),
       });
       const d = await r.json();

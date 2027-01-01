@@ -58,7 +58,7 @@ router.post('/login', async (req: Request, res: Response) => {
     const accessToken = jwt.sign(
       { id: usuario.id, email: usuario.email, rol: usuario.rol },
       process.env.JWT_SECRET!,
-      { expiresIn: '15m' }
+      { expiresIn: '1h' }
     );
 
     const refreshToken = jwt.sign(
@@ -127,7 +127,7 @@ router.post('/refresh', async (req: Request, res: Response) => {
     const newAccessToken = jwt.sign(
       { id: sesion.usuario.id, email: sesion.usuario.email, rol: sesion.usuario.rol },
       process.env.JWT_SECRET!,
-      { expiresIn: '15m' }
+      { expiresIn: '1h' }
     );
 
     res.json({ accessToken: newAccessToken });

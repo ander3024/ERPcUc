@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { imprimirDocumento } from './printUtils';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '—';
 
@@ -36,11 +36,11 @@ export default function AlbaranDetalle({ id, onClose, onRefresh }: Props) {
   const cargar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/ventas/albaranes/${id}`, { headers });
+      const r = await apiFetch(`${API}/ventas/albaranes/${id}`, { headers });
       const d = await r.json();
       setAlbaran(d);
       setObs(d.observaciones || '');
-      fetch(`${API}/ventas/workflow/cadena/albaran/${id}`, { headers })
+      apiFetch(`${API}/ventas/workflow/cadena/albaran/${id}`, { headers })
         .then(r => r.json()).then(d => setCadena(d.cadena || [])).catch(() => {});
     } catch { showToast('Error al cargar'); }
     finally { setLoading(false); }
@@ -58,7 +58,7 @@ export default function AlbaranDetalle({ id, onClose, onRefresh }: Props) {
   const cambiarEstado = async (estado: string) => {
     setWorking(estado);
     try {
-      const r = await fetch(`${API}/ventas/albaranes/${id}`, {
+      const r = await apiFetch(`${API}/ventas/albaranes/${id}`, {
         method: 'PUT', headers, body: JSON.stringify({ estado }),
       });
       if (r.ok) { showToast(`Estado → ${ESTADOS[estado]?.label}`); cargar(); onRefresh(); }
@@ -70,7 +70,7 @@ export default function AlbaranDetalle({ id, onClose, onRefresh }: Props) {
   const guardarObs = async () => {
     setWorking('obs');
     try {
-      const r = await fetch(`${API}/ventas/albaranes/${id}`, {
+      const r = await apiFetch(`${API}/ventas/albaranes/${id}`, {
         method: 'PUT', headers, body: JSON.stringify({ observaciones: obs }),
       });
       if (r.ok) { showToast('Guardado'); setEditMode(false); cargar(); onRefresh(); }
@@ -82,7 +82,7 @@ export default function AlbaranDetalle({ id, onClose, onRefresh }: Props) {
   const convertirFactura = async () => {
     setWorking('factura');
     try {
-      const r = await fetch(`${API}/ventas/albaranes/${id}/convertir-factura`, {
+      const r = await apiFetch(`${API}/ventas/albaranes/${id}/convertir-factura`, {
         method: 'POST', headers, body: JSON.stringify({}),
       });
       const d = await r.json();
@@ -95,7 +95,7 @@ export default function AlbaranDetalle({ id, onClose, onRefresh }: Props) {
   const eliminar = async () => {
     setWorking('del');
     try {
-      const r = await fetch(`${API}/ventas/albaranes/${id}`, { method: 'DELETE', headers });
+      const r = await apiFetch(`${API}/ventas/albaranes/${id}`, { method: 'DELETE', headers });
       if (r.ok) { onRefresh(); onClose(); }
       else { const d = await r.json(); showToast(d.error || 'No se puede eliminar'); }
     } catch { showToast('Error de conexión'); }
@@ -279,7 +279,7 @@ export default function AlbaranDetalle({ id, onClose, onRefresh }: Props) {
             <div className="flex gap-2">
               <button onClick={() => {
                   const token = localStorage.getItem('accessToken');
-                  fetch(`/api/ventas/albaranes/${id}/pdf`, { headers: { Authorization: `Bearer ${token}` } })
+                  apiFetch(`/api/ventas/albaranes/${id}/pdf`, { headers: { Authorization: `Bearer ${token}` } })
                     .then(r => r.blob())
                     .then(blob => { const url = URL.createObjectURL(blob); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 5000); })
                     .catch(() => showToast('Error al generar PDF'));

@@ -1,9 +1,8 @@
 import { useState, useRef } from 'react';
 import { Camera, Upload, Loader2, Sparkles, RotateCcw, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
 
 type Estado = 'captura' | 'procesando' | 'revision';
 
@@ -39,7 +38,7 @@ export default function CapturaGastoPage() {
     try {
       const formData = new FormData();
       formData.append('imagen', file);
-      const r = await fetch(API + '/ocr/ticket', {
+      const r = await apiFetch(API + '/ocr/ticket', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token() },
         body: formData,

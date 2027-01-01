@@ -5,10 +5,8 @@ import {
   ClipboardList, BarChart3,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
 
 type OrdenEstado = 'PLANIFICADA' | 'EN_PROCESO' | 'COMPLETADA' | 'CANCELADA';
@@ -52,7 +50,7 @@ export default function FabricacionPage() {
   const [articulos, setArticulos] = useState<any[]>([]);
 
   useEffect(() => {
-    fetch(API + '/articulos', { headers: hdrs() })
+    apiFetch(API + '/articulos', { headers: authHeaders() })
       .then(r => r.json())
       .then(data => setArticulos(Array.isArray(data) ? data : data.data || []))
       .catch(() => {});
@@ -102,7 +100,7 @@ function TabOrdenes({ articulos }: { articulos: any[] }) {
   const cargar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/fabricacion/ordenes', { headers: hdrs() });
+      const r = await apiFetch(API + '/fabricacion/ordenes', { headers: authHeaders() });
       const data = await r.json();
       setOrdenes(Array.isArray(data) ? data : data.data || []);
     } catch { toast.error('Error al cargar ordenes'); }
@@ -126,7 +124,7 @@ function TabOrdenes({ articulos }: { articulos: any[] }) {
         cantidad: parseFloat(form.cantidad),
         notas: form.notas || undefined,
       };
-      const r = await fetch(API + '/fabricacion/ordenes', { method: 'POST', headers: hdrs(), body: JSON.stringify(body) });
+      const r = await apiFetch(API + '/fabricacion/ordenes', { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
       if (!r.ok) throw new Error('Error ' + r.status);
       toast.success('Orden de fabricacion creada');
       setShowModal(false);
@@ -137,7 +135,7 @@ function TabOrdenes({ articulos }: { articulos: any[] }) {
 
   const iniciar = async (id: string) => {
     try {
-      const r = await fetch(API + '/fabricacion/ordenes/' + id + '/iniciar', { method: 'POST', headers: hdrs() });
+      const r = await apiFetch(API + '/fabricacion/ordenes/' + id + '/iniciar', { method: 'POST', headers: authHeaders() });
       if (!r.ok) throw new Error('Error ' + r.status);
       toast.success('Orden iniciada');
       cargar();
@@ -146,7 +144,7 @@ function TabOrdenes({ articulos }: { articulos: any[] }) {
 
   const completar = async (id: string) => {
     try {
-      const r = await fetch(API + '/fabricacion/ordenes/' + id + '/completar', { method: 'POST', headers: hdrs() });
+      const r = await apiFetch(API + '/fabricacion/ordenes/' + id + '/completar', { method: 'POST', headers: authHeaders() });
       if (!r.ok) throw new Error('Error ' + r.status);
       toast.success('Orden completada');
       cargar();
@@ -156,7 +154,7 @@ function TabOrdenes({ articulos }: { articulos: any[] }) {
   const eliminar = async (id: string) => {
     if (!confirm('Eliminar orden?')) return;
     try {
-      await fetch(API + '/fabricacion/ordenes/' + id, { method: 'DELETE', headers: hdrs() });
+      await apiFetch(API + '/fabricacion/ordenes/' + id, { method: 'DELETE', headers: authHeaders() });
       toast.success('Orden eliminada');
       cargar();
     } catch { toast.error('Error al eliminar'); }
@@ -298,7 +296,7 @@ function TabBOM({ articulos }: { articulos: any[] }) {
     if (!artId) { setComponentes([]); return; }
     setLoading(true);
     try {
-      const r = await fetch(API + '/fabricacion/bom/' + artId, { headers: hdrs() });
+      const r = await apiFetch(API + '/fabricacion/bom/' + artId, { headers: authHeaders() });
       const data = await r.json();
       setComponentes(Array.isArray(data) ? data : data.componentes || data.data || []);
     } catch { setComponentes([]); }
@@ -335,7 +333,7 @@ function TabBOM({ articulos }: { articulos: any[] }) {
           unidad: c.unidad || 'UND',
         })),
       };
-      const r = await fetch(API + '/fabricacion/bom', { method: 'POST', headers: hdrs(), body: JSON.stringify(body) });
+      const r = await apiFetch(API + '/fabricacion/bom', { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
       if (!r.ok) throw new Error('Error ' + r.status);
       toast.success('Lista de materiales guardada');
       setEditMode(false);
@@ -487,7 +485,7 @@ function TabNecesidades() {
     const cargar = async () => {
       setLoading(true);
       try {
-        const r = await fetch(API + '/fabricacion/necesidades', { headers: hdrs() });
+        const r = await apiFetch(API + '/fabricacion/necesidades', { headers: authHeaders() });
         const data = await r.json();
         setNecesidades(Array.isArray(data) ? data : data.data || []);
       } catch { toast.error('Error al cargar necesidades'); }

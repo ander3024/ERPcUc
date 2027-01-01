@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/ventas';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '—';
 
@@ -19,7 +19,7 @@ export default function FacturaDesdeAlbaranesPage() {
   const cargar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/albaranes`, { headers });
+      const r = await apiFetch(`${API}/albaranes`, { headers });
       const data = await r.json();
       const items = Array.isArray(data) ? data : data.data || [];
       setAlbaranes(items.filter((a: any) => a.estado === 'PENDIENTE' && !a.facturado));
@@ -70,7 +70,7 @@ export default function FacturaDesdeAlbaranesPage() {
     if (selected.size === 0) { showToast('Selecciona al menos un albarán'); return; }
     setWorking(true);
     try {
-      const res = await fetch(`${API}/workflow/albaranes-a-factura`, {
+      const res = await apiFetch(`${API}/workflow/albaranes-a-factura`, {
         method: 'POST', headers,
         body: JSON.stringify({ albaranIds: Array.from(selected) }),
       });

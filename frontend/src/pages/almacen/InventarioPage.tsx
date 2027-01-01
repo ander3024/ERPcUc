@@ -1,10 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { ClipboardList, Search, Save, RotateCcw, CheckCircle, AlertTriangle } from 'lucide-react';
 import clsx from 'clsx';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 interface ArticuloInv {
   id: string;
@@ -43,7 +41,7 @@ export default function InventarioPage() {
     if (q.length < 2) { setArtResults([]); return; }
     timerRef.current = setTimeout(async () => {
       try {
-        const res = await fetch(`${API}/almacen/articulos?search=${encodeURIComponent(q)}&limit=15&activo=true`, { headers: headers() });
+        const res = await apiFetch(`${API}/almacen/articulos?search=${encodeURIComponent(q)}&limit=15&activo=true`, { headers: authHeaders() });
         const d = await res.json();
         setArtResults(d.data || []);
       } catch { /* */ }
@@ -79,8 +77,8 @@ export default function InventarioPage() {
     setGuardando(true);
     setResultado(null);
     try {
-      const res = await fetch(`${API}/almacen/inventario`, {
-        method: 'POST', headers: headers(),
+      const res = await apiFetch(`${API}/almacen/inventario`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({
           items: lineas.map(l => ({ articuloId: l.articuloId, cantidadReal: l.cantidadReal })),
           observaciones,

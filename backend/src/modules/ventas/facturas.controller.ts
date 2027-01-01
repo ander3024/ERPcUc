@@ -1,10 +1,9 @@
+import { prisma } from '../../config/database';
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { asientoFacturaVenta } from '../../services/contabilidad.service';
 import { generarVencimientos, calcularEstadoVencimiento } from '../../services/vencimientos.service';
 import { fiskalyService } from '../fiskaly/fiskaly.service';
 
-const prisma = new PrismaClient();
 
 export const getFacturas = async (req: Request, res: Response) => {
   try {

@@ -2,10 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, Loader2, Clock, CheckCircle2, Circle, AlertCircle, GripVertical, Trash2, Timer, BarChart3, Users, Calendar, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 
 interface Tarea {
@@ -78,8 +76,8 @@ export default function ProyectoDetallePage() {
     setLoading(true);
     try {
       const [rp, rr] = await Promise.all([
-        fetch(`${API}/proyectos/${id}`, { headers: hdrs() }),
-        fetch(`${API}/proyectos/${id}/resumen`, { headers: hdrs() }),
+        apiFetch(`${API}/proyectos/${id}`, { headers: authHeaders() }),
+        apiFetch(`${API}/proyectos/${id}/resumen`, { headers: authHeaders() }),
       ]);
       if (!rp.ok) throw new Error('Proyecto no encontrado');
       setProy(await rp.json());
@@ -96,8 +94,8 @@ export default function ProyectoDetallePage() {
     if (!newTarea.titulo.trim()) return toast.error('Título requerido');
     setSaving(true);
     try {
-      const r = await fetch(`${API}/proyectos/${id}/tareas`, {
-        method: 'POST', headers: hdrs(), body: JSON.stringify(newTarea),
+      const r = await apiFetch(`${API}/proyectos/${id}/tareas`, {
+        method: 'POST', headers: authHeaders(), body: JSON.stringify(newTarea),
       });
       if (!r.ok) throw new Error();
       toast.success('Tarea creada');
@@ -110,8 +108,8 @@ export default function ProyectoDetallePage() {
 
   const moverTarea = async (tareaId: string, nuevoEstado: string) => {
     try {
-      await fetch(`${API}/proyectos/tareas/${tareaId}/estado`, {
-        method: 'PUT', headers: hdrs(), body: JSON.stringify({ estado: nuevoEstado }),
+      await apiFetch(`${API}/proyectos/tareas/${tareaId}/estado`, {
+        method: 'PUT', headers: authHeaders(), body: JSON.stringify({ estado: nuevoEstado }),
       });
       setProy(prev => {
         if (!prev) return prev;
@@ -122,7 +120,7 @@ export default function ProyectoDetallePage() {
 
   const eliminarTarea = async (tareaId: string) => {
     try {
-      await fetch(`${API}/proyectos/tareas/${tareaId}`, { method: 'DELETE', headers: hdrs() });
+      await apiFetch(`${API}/proyectos/tareas/${tareaId}`, { method: 'DELETE', headers: authHeaders() });
       setProy(prev => prev ? { ...prev, tareas: prev.tareas.filter(t => t.id !== tareaId) } : prev);
     } catch { toast.error('Error al eliminar'); }
   };
@@ -132,8 +130,8 @@ export default function ProyectoDetallePage() {
     if (!h || h <= 0) return toast.error('Horas inválidas');
     setSaving(true);
     try {
-      const r = await fetch(`${API}/proyectos/${id}/horas`, {
-        method: 'POST', headers: hdrs(),
+      const r = await apiFetch(`${API}/proyectos/${id}/horas`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ horas: h, descripcion: newHora.descripcion, facturable: newHora.facturable, fecha: new Date(newHora.fecha) }),
       });
       if (!r.ok) throw new Error();
@@ -147,7 +145,7 @@ export default function ProyectoDetallePage() {
 
   const eliminarHora = async (horaId: string) => {
     try {
-      await fetch(`${API}/proyectos/horas/${horaId}`, { method: 'DELETE', headers: hdrs() });
+      await apiFetch(`${API}/proyectos/horas/${horaId}`, { method: 'DELETE', headers: authHeaders() });
       cargar();
     } catch { toast.error('Error al eliminar'); }
   };

@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
 import { Avatar } from '../../components/ui/Avatar';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 const fmt = (n: number) =>
@@ -140,7 +141,7 @@ function PagoForm({
 
     setLoading(true);
     try {
-      const res = await fetch('/api/compras/pagos', {
+      const res = await apiFetch('/api/compras/pagos', {
         method: 'POST',
         headers: authHeader(),
         body: JSON.stringify({
@@ -297,8 +298,8 @@ export default function PagosCompraPage() {
     setError(null);
     try {
       const [facturasRes, statsRes] = await Promise.all([
-        fetch('/api/compras/pagos/pendientes', { headers: authHeader() }),
-        fetch('/api/compras/facturas/stats', { headers: authHeader() }),
+        apiFetch('/api/compras/pagos/pendientes', { headers: authHeader() }),
+        apiFetch('/api/compras/facturas/stats', { headers: authHeader() }),
       ]);
 
       if (!facturasRes.ok) throw new Error(`Error cargando facturas (${facturasRes.status})`);

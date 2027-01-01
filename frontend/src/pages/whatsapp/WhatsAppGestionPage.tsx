@@ -1,9 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const CATEGORIAS = ['GENERAL', 'COBRO', 'FACTURA', 'RECORDATORIO', 'BIENVENIDA'];
 
@@ -27,14 +25,14 @@ export default function WhatsAppGestionPage() {
 
   const cargarConversaciones = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/whatsapp-gestion/conversaciones${search ? `?search=${encodeURIComponent(search)}` : ''}`, { headers: headers() });
+      const r = await apiFetch(`${API}/whatsapp-gestion/conversaciones${search ? `?search=${encodeURIComponent(search)}` : ''}`, { headers: authHeaders() });
       if (r.ok) setConversaciones(await r.json());
     } catch (err) { console.error(err); }
   }, [search]);
 
   const cargarMensajes = useCallback(async (convId: string) => {
     try {
-      const r = await fetch(`${API}/whatsapp-gestion/conversaciones/${convId}/mensajes`, { headers: headers() });
+      const r = await apiFetch(`${API}/whatsapp-gestion/conversaciones/${convId}/mensajes`, { headers: authHeaders() });
       if (r.ok) {
         setMensajes(await r.json());
         setTimeout(() => msgsEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
@@ -44,14 +42,14 @@ export default function WhatsAppGestionPage() {
 
   const cargarPlantillas = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/whatsapp-gestion/plantillas`, { headers: headers() });
+      const r = await apiFetch(`${API}/whatsapp-gestion/plantillas`, { headers: authHeaders() });
       if (r.ok) setPlantillas(await r.json());
     } catch (err) { console.error(err); }
   }, []);
 
   const cargarStats = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/whatsapp-gestion/estadisticas`, { headers: headers() });
+      const r = await apiFetch(`${API}/whatsapp-gestion/estadisticas`, { headers: authHeaders() });
       if (r.ok) setStats(await r.json());
     } catch (err) { console.error(err); }
   }, []);
@@ -72,8 +70,8 @@ export default function WhatsAppGestionPage() {
     if ((!nuevoMsg.trim() && !plantillaId) || !convActiva || sending) return;
     setSending(true);
     try {
-      await fetch(`${API}/whatsapp-gestion/conversaciones/${convActiva}/enviar`, {
-        method: 'POST', headers: headers(),
+      await apiFetch(`${API}/whatsapp-gestion/conversaciones/${convActiva}/enviar`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ contenido: nuevoMsg || undefined, plantillaId })
       });
       setNuevoMsg('');
@@ -89,8 +87,8 @@ export default function WhatsAppGestionPage() {
     try {
       const url = editPlantilla ? `${API}/whatsapp-gestion/plantillas/${editPlantilla.id}` : `${API}/whatsapp-gestion/plantillas`;
       const vars = formPlantilla.variables.split(',').map(v => v.trim()).filter(Boolean);
-      await fetch(url, {
-        method: editPlantilla ? 'PUT' : 'POST', headers: headers(),
+      await apiFetch(url, {
+        method: editPlantilla ? 'PUT' : 'POST', headers: authHeaders(),
         body: JSON.stringify({ ...formPlantilla, variables: vars.length ? vars : null })
       });
       setModalPlantilla(false);
@@ -102,7 +100,7 @@ export default function WhatsAppGestionPage() {
 
   const eliminarPlantilla = async (id: string) => {
     try {
-      await fetch(`${API}/whatsapp-gestion/plantillas/${id}`, { method: 'DELETE', headers: headers() });
+      await apiFetch(`${API}/whatsapp-gestion/plantillas/${id}`, { method: 'DELETE', headers: authHeaders() });
       cargarPlantillas();
     } catch (err) { console.error(err); }
   };
@@ -110,8 +108,8 @@ export default function WhatsAppGestionPage() {
   const crearConversacion = async () => {
     if (!formConv.telefono.trim()) return;
     try {
-      const r = await fetch(`${API}/whatsapp-gestion/conversaciones`, {
-        method: 'POST', headers: headers(),
+      const r = await apiFetch(`${API}/whatsapp-gestion/conversaciones`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify(formConv)
       });
       const conv = await r.json();
@@ -124,7 +122,7 @@ export default function WhatsAppGestionPage() {
 
   const cerrarConv = async (id: string) => {
     try {
-      await fetch(`${API}/whatsapp-gestion/conversaciones/${id}/cerrar`, { method: 'PUT', headers: headers() });
+      await apiFetch(`${API}/whatsapp-gestion/conversaciones/${id}/cerrar`, { method: 'PUT', headers: authHeaders() });
       cargarConversaciones();
     } catch (err) { console.error(err); }
   };

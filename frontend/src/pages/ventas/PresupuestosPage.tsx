@@ -11,12 +11,10 @@ import { printDoc, getEmailDefaults } from '../../utils/printUtils';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { ESTADO_TOOLTIPS } from '../../utils/estadoTooltips';
 import { addRecentItem } from '../../hooks/useRecentlyVisited';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const ESTADO: Record<string, { label: string; color: string }> = {
   BORRADOR:  { label: 'Borrador',  color: 'bg-slate-500/20 text-slate-300 border-slate-500/30' },
@@ -42,7 +40,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const cargar = async () => {
     setLoading(true);
     try {
-      const d = await fetch(API + '/ventas/presupuestos/' + id, { headers: headers() }).then(r => r.json());
+      const d = await apiFetch(API + '/ventas/presupuestos/' + id, { headers: authHeaders() }).then(r => r.json());
       setDoc(d);
       addRecentItem({ id: d.id, tipo: 'presupuesto', titulo: d.numeroCompleto || d.numero, subtitulo: d.cliente?.nombre || d.nombreCliente || '', estado: d.estado, link: '/ventas/presupuestos' });
       setEnviarEmail(d.cliente?.email || '');
@@ -55,8 +53,8 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const cambiarEstado = async (nuevoEstado: string) => {
     setSaving(true);
     try {
-      const r = await fetch(API + '/ventas/presupuestos/' + id, {
-        method: 'PUT', headers: headers(),
+      const r = await apiFetch(API + '/ventas/presupuestos/' + id, {
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ estado: nuevoEstado })
       });
       if (!r.ok) throw new Error(await r.text());
@@ -71,7 +69,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const eliminar = async () => {
     setSaving(true);
     try {
-      const r = await fetch(API + '/ventas/presupuestos/' + id, { method: 'DELETE', headers: headers() });
+      const r = await apiFetch(API + '/ventas/presupuestos/' + id, { method: 'DELETE', headers: authHeaders() });
       if (!r.ok) throw new Error(await r.text());
       toast.success('Presupuesto eliminado');
       onRefresh(); onClose();
@@ -90,8 +88,8 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     if (!enviarEmail) { setMsg({ type: 'error', text: 'Escribe un email destino' }); return; }
     setEnviando(true); setMsg(null);
     try {
-      const r = await fetch(API + '/email/enviar-documento', {
-        method: 'POST', headers: headers(),
+      const r = await apiFetch(API + '/email/enviar-documento', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ tipo: 'presupuesto', documentoId: id, para: enviarEmail, asuntoCustom: enviarAsunto || undefined, cuerpoCustom: enviarMensaje || undefined }),
       });
       const d = await r.json();
@@ -107,7 +105,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const convertirPedido = async () => {
     setSaving(true);
     try {
-      const r = await fetch(API + '/ventas/presupuestos/' + id + '/convertir-pedido', { method: 'POST', headers: headers() });
+      const r = await apiFetch(API + '/ventas/presupuestos/' + id + '/convertir-pedido', { method: 'POST', headers: authHeaders() });
       if (!r.ok) throw new Error(await r.text());
       const nuevo = await r.json();
       setMsg({type:'ok', text:'Convertido a pedido ' + (nuevo.numeroCompleto || '')});
@@ -246,7 +244,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
         <button onClick={async () => {
           setSaving(true);
           try {
-            const r = await fetch(API + '/ventas/presupuestos/' + id + '/duplicar', { method: 'POST', headers: headers() });
+            const r = await apiFetch(API + '/ventas/presupuestos/' + id + '/duplicar', { method: 'POST', headers: authHeaders() });
             if (!r.ok) throw new Error(await r.text());
             const nuevo = await r.json();
             toast.success('Presupuesto duplicado: ' + (nuevo.numero || ''));
@@ -350,8 +348,8 @@ export default function PresupuestosPage() {
       const params = new URLSearchParams({ page: String(page), limit: '20', search });
       if (estadoFilter) params.set('estado', estadoFilter);
       const [dr, sr] = await Promise.all([
-        fetch(API + '/ventas/presupuestos?' + params, { headers: headers() }).then(r => r.json()),
-        fetch(API + '/ventas/presupuestos/stats', { headers: headers() }).then(r => r.json()).catch(() => ({})),
+        apiFetch(API + '/ventas/presupuestos?' + params, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(API + '/ventas/presupuestos/stats', { headers: authHeaders() }).then(r => r.json()).catch(() => ({})),
       ]);
       setData(Array.isArray(dr.data) ? dr.data : []);
       setPagination(dr.pagination || { page: 1, total: 0, pages: 0 });

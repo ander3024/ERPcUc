@@ -1,9 +1,8 @@
+import { prisma } from '../../config/database';
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import os from 'os';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 router.get('/health', async (_req: Request, res: Response) => {
   const checks: Record<string, { ok: boolean; ms?: number; error?: string }> = {};

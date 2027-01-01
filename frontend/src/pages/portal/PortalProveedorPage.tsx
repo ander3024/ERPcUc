@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
 
 export default function PortalProveedorPage() {
   const [token, setToken] = useState(() => localStorage.getItem('portal_prov_token') || '');
@@ -21,7 +21,7 @@ function LoginProveedor({ onLogin }: { onLogin: (token: string, nombre: string) 
     e.preventDefault();
     setLoading(true); setError('');
     try {
-      const r = await fetch(`${API}/portal-proveedor/login`, {
+      const r = await apiFetch(`${API}/portal-proveedor/login`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
@@ -91,10 +91,10 @@ function DashboardProveedor({ token, nombre, onLogout }: { token: string; nombre
     setLoading(true);
     try {
       const [d, p, f, pg] = await Promise.all([
-        fetch(`${API}/portal-proveedor/dashboard`, { headers: headers() }).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/portal-proveedor/pedidos`, { headers: headers() }).then(r => r.ok ? r.json() : []),
-        fetch(`${API}/portal-proveedor/facturas`, { headers: headers() }).then(r => r.ok ? r.json() : []),
-        fetch(`${API}/portal-proveedor/pagos`, { headers: headers() }).then(r => r.ok ? r.json() : []),
+        apiFetch(`${API}/portal-proveedor/dashboard`, { headers: authHeaders() }).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/portal-proveedor/pedidos`, { headers: authHeaders() }).then(r => r.ok ? r.json() : []),
+        apiFetch(`${API}/portal-proveedor/facturas`, { headers: authHeaders() }).then(r => r.ok ? r.json() : []),
+        apiFetch(`${API}/portal-proveedor/pagos`, { headers: authHeaders() }).then(r => r.ok ? r.json() : []),
       ]);
       setDashboard(d);
       setPedidos(Array.isArray(p) ? p : []);

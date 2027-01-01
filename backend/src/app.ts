@@ -137,8 +137,26 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 500, standardHeaders: true, legacyHeaders: false });
-app.use(limiter);
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Demasiados intentos de login. Inténtalo en unos minutos.' },
+});
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: any) => {
+    return req.user?.id || req.ip || 'unknown';
+  },
+  message: { error: 'Demasiadas peticiones. Inténtalo en unos minutos.' },
+});
+app.use('/auth/login', loginLimiter);
+app.use(apiLimiter);
 app.use('/uploads', express.static('uploads'));
 
 // RUTAS PUBLICAS

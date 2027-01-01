@@ -1,9 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const FLAGS: Record<string, string> = {
   EUR: '🇪🇺', USD: '🇺🇸', GBP: '🇬🇧', CHF: '🇨🇭', JPY: '🇯🇵',
@@ -36,7 +34,7 @@ export default function MonedasPage() {
 
   const cargar = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/monedas`, { headers: headers() });
+      const r = await apiFetch(`${API}/monedas`, { headers: authHeaders() });
       const data = await r.json();
       setMonedas(data);
       if (!histMoneda && data.length > 1) setHistMoneda(data.find((m: any) => !m.esPrincipal)?.id || '');
@@ -49,7 +47,7 @@ export default function MonedasPage() {
   const convertir = async () => {
     if (!amount || !fromCode || !toCode) return;
     try {
-      const r = await fetch(`${API}/monedas/convertir?from=${fromCode}&to=${toCode}&amount=${amount}`, { headers: headers() });
+      const r = await apiFetch(`${API}/monedas/convertir?from=${fromCode}&to=${toCode}&amount=${amount}`, { headers: authHeaders() });
       setResultado(await r.json());
     } catch (err) { console.error(err); }
   };
@@ -61,7 +59,7 @@ export default function MonedasPage() {
   const cargarHistorico = useCallback(async () => {
     if (!histMoneda) return;
     try {
-      const r = await fetch(`${API}/monedas/historico/${histMoneda}?dias=${histDias}`, { headers: headers() });
+      const r = await apiFetch(`${API}/monedas/historico/${histMoneda}?dias=${histDias}`, { headers: authHeaders() });
       const data = await r.json();
       setHistData(data.map((d: any) => ({ ...d, tasa: Number(d.tasa), fecha: new Date(d.fecha).toLocaleDateString('es-ES') })));
     } catch (err) { console.error(err); }
@@ -72,7 +70,7 @@ export default function MonedasPage() {
   const actualizarTasas = async () => {
     setActualizando(true);
     try {
-      const r = await fetch(`${API}/monedas/actualizar-tasas`, { method: 'POST', headers: headers() });
+      const r = await apiFetch(`${API}/monedas/actualizar-tasas`, { method: 'POST', headers: authHeaders() });
       const data = await r.json();
       alert(`Tasas actualizadas: ${data.actualizadas} monedas desde el BCE`);
       cargar();
@@ -81,30 +79,30 @@ export default function MonedasPage() {
   };
 
   const toggleActiva = async (id: string, activa: boolean) => {
-    await fetch(`${API}/monedas/${id}`, { method: 'PUT', headers: headers(), body: JSON.stringify({ activa: !activa }) });
+    await apiFetch(`${API}/monedas/${id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ activa: !activa }) });
     cargar();
   };
 
   const setPrincipal = async (id: string) => {
-    await fetch(`${API}/monedas/${id}`, { method: 'PUT', headers: headers(), body: JSON.stringify({ esPrincipal: true }) });
+    await apiFetch(`${API}/monedas/${id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ esPrincipal: true }) });
     cargar();
   };
 
   const guardarTasa = async (monedaId: string, tasa: string) => {
     if (!tasa) return;
-    await fetch(`${API}/monedas/tasas`, { method: 'POST', headers: headers(), body: JSON.stringify({ monedaId, tasa: Number(tasa), fuente: 'MANUAL' }) });
+    await apiFetch(`${API}/monedas/tasas`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ monedaId, tasa: Number(tasa), fuente: 'MANUAL' }) });
     cargar();
   };
 
   const eliminarMoneda = async (id: string) => {
     if (!confirm('¿Eliminar esta moneda y su historial de tasas?')) return;
-    await fetch(`${API}/monedas/${id}`, { method: 'DELETE', headers: headers() });
+    await apiFetch(`${API}/monedas/${id}`, { method: 'DELETE', headers: authHeaders() });
     cargar();
   };
 
   const crearMoneda = async () => {
     if (!formMoneda.codigo || !formMoneda.nombre || !formMoneda.simbolo) return;
-    await fetch(`${API}/monedas`, { method: 'POST', headers: headers(), body: JSON.stringify(formMoneda) });
+    await apiFetch(`${API}/monedas`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(formMoneda) });
     setFormMoneda({ codigo: '', nombre: '', simbolo: '', decimales: 2 });
     setEditando(null);
     cargar();

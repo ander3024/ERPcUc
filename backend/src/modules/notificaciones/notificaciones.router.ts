@@ -1,8 +1,7 @@
+import { prisma } from '../../config/database';
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { generarDigest, enviarDigest } from './digest.service';
 
-const prisma = new PrismaClient();
 const router = Router();
 
 // ============================================

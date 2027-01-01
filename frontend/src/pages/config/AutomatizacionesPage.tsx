@@ -1,10 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Zap, Plus, Pencil, Trash2, X, Save, ToggleLeft, ToggleRight, Clock, AlertTriangle, Mail, Bell } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Nunca';
 
 const EVENTOS = [
@@ -43,7 +41,7 @@ export default function AutomatizacionesPage() {
   const cargar = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/config/automatizaciones`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/config/automatizaciones`, { headers: authHeaders() });
       const json = await r.json();
       setReglas(Array.isArray(json) ? json : json.data || []);
     } catch {
@@ -90,10 +88,10 @@ export default function AutomatizacionesPage() {
     };
     try {
       if (editId) {
-        await fetch(`${API}/config/automatizaciones/${editId}`, { method: 'PUT', headers: hdrs(), body: JSON.stringify(body) });
+        await apiFetch(`${API}/config/automatizaciones/${editId}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(body) });
         toast.success('Regla actualizada');
       } else {
-        await fetch(`${API}/config/automatizaciones`, { method: 'POST', headers: hdrs(), body: JSON.stringify(body) });
+        await apiFetch(`${API}/config/automatizaciones`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
         toast.success('Regla creada');
       }
       setShowForm(false);
@@ -108,7 +106,7 @@ export default function AutomatizacionesPage() {
   const eliminar = async (id: string) => {
     if (!confirm('Eliminar esta regla de automatizacion?')) return;
     try {
-      await fetch(`${API}/config/automatizaciones/${id}`, { method: 'DELETE', headers: hdrs() });
+      await apiFetch(`${API}/config/automatizaciones/${id}`, { method: 'DELETE', headers: authHeaders() });
       toast.success('Regla eliminada');
       cargar();
     } catch {
@@ -118,8 +116,8 @@ export default function AutomatizacionesPage() {
 
   const toggleActiva = async (regla: Regla) => {
     try {
-      await fetch(`${API}/config/automatizaciones/${regla.id}`, {
-        method: 'PUT', headers: hdrs(),
+      await apiFetch(`${API}/config/automatizaciones/${regla.id}`, {
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ ...regla, activa: !regla.activa })
       });
       cargar();

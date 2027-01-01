@@ -1,9 +1,8 @@
+import { prisma } from '../../config/database';
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import nodemailer from 'nodemailer';
 import { generarFacturaPDF } from '../facturas/pdf.generator';
 
-const prisma = new PrismaClient();
 
 // @ts-ignore - Redis import
 import { redis } from '../../config/redis';

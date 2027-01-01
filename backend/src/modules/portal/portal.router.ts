@@ -1,8 +1,7 @@
+import { prisma } from '../../config/database';
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
 
-const prisma = new PrismaClient();
 const router = Router();
 
 // POST /portal/login — login con NIF + PIN

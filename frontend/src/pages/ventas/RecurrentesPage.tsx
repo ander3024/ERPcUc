@@ -1,12 +1,10 @@
 import { useNavigate } from 'react-router-dom'
 import { useState, useEffect, useCallback } from 'react';
 import { Search, RefreshCw, Plus, ChevronRight, X, Edit2, Trash2, AlertTriangle, Play, Pause, Zap, FileText, CalendarClock, CheckCircle, Clock, Loader2 } from 'lucide-react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const PERIODICIDAD: Record<string, string> = {
   SEMANAL: 'Semanal',
@@ -35,7 +33,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const cargar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/ventas/recurrentes/' + id, { headers: headers() });
+      const r = await apiFetch(API + '/ventas/recurrentes/' + id, { headers: authHeaders() });
       if (!r.ok) throw new Error('Error ' + r.status);
       const d = await r.json();
       if (d.error) throw new Error(d.error);
@@ -50,7 +48,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const emitirAhora = async () => {
     setSaving(true);
     try {
-      const r = await fetch(API + '/ventas/recurrentes/' + id + '/emitir', { method: 'POST', headers: headers() });
+      const r = await apiFetch(API + '/ventas/recurrentes/' + id + '/emitir', { method: 'POST', headers: authHeaders() });
       if (!r.ok) throw new Error(await r.text());
       setMsg({ type: 'ok', text: 'Factura emitida correctamente' });
       cargar(); onRefresh();
@@ -63,8 +61,8 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     setSaving(true);
     const nuevoEstado = doc.estado === 'ACTIVA' ? 'PAUSADA' : 'ACTIVA';
     try {
-      const r = await fetch(API + '/ventas/recurrentes/' + id, {
-        method: 'PUT', headers: headers(),
+      const r = await apiFetch(API + '/ventas/recurrentes/' + id, {
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ estado: nuevoEstado })
       });
       if (!r.ok) throw new Error(await r.text());
@@ -78,7 +76,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const eliminar = async () => {
     setSaving(true);
     try {
-      await fetch(API + '/ventas/recurrentes/' + id, { method: 'DELETE', headers: headers() });
+      await apiFetch(API + '/ventas/recurrentes/' + id, { method: 'DELETE', headers: authHeaders() });
       onRefresh(); onClose();
     } catch (e: any) { setMsg({ type: 'error', text: String(e.message) }); setSaving(false); }
   };
@@ -243,7 +241,7 @@ export default function RecurrentesPage() {
     try {
       const params = new URLSearchParams({ page: String(page), limit: String(limit) });
       if (search) params.set('search', search);
-      const r = await fetch(API + '/ventas/recurrentes?' + params.toString(), { headers: headers() });
+      const r = await apiFetch(API + '/ventas/recurrentes?' + params.toString(), { headers: authHeaders() });
       if (!r.ok) throw new Error('Error ' + r.status);
       const d = await r.json();
       setItems(d.data || d.items || d);

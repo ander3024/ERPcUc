@@ -1,7 +1,6 @@
+import { prisma } from '../../config/database';
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient();
 
 // Helper: siguiente número de documento
 const nextNumero = async (serie: string) => {

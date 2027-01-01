@@ -10,12 +10,10 @@ import { Avatar } from '../../components/ui/Avatar';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { ESTADO_TOOLTIPS } from '../../utils/estadoTooltips';
 import { addRecentItem } from '../../hooks/useRecentlyVisited';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const ESTADO: Record<string, { label: string; color: string }> = {
   PENDIENTE:  { label: 'Pendiente',  color: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30' },
@@ -39,7 +37,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const cargar = async () => {
     setLoading(true);
     try {
-      const d = await fetch(API + '/ventas/albaranes/' + id, { headers: headers() }).then(r => r.json());
+      const d = await apiFetch(API + '/ventas/albaranes/' + id, { headers: authHeaders() }).then(r => r.json());
       setDoc(d);
       addRecentItem({ id: d.id, tipo: 'albaran', titulo: d.numeroCompleto || d.numero, subtitulo: d.cliente?.nombre || d.nombreCliente || '', estado: d.estado, link: '/ventas/albaranes' });
     } catch {} finally { setLoading(false); }
@@ -50,7 +48,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const convertirFactura = async () => {
     setSaving(true);
     try {
-      const r = await fetch(API + '/ventas/albaranes/' + id + '/convertir-factura', { method: 'POST', headers: headers() });
+      const r = await apiFetch(API + '/ventas/albaranes/' + id + '/convertir-factura', { method: 'POST', headers: authHeaders() });
       if (!r.ok) throw new Error(await r.text());
       const nuevo = await r.json();
       toast.success('Factura creada: ' + (nuevo.numeroCompleto || ''));
@@ -63,7 +61,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const eliminar = async () => {
     setSaving(true);
     try {
-      await fetch(API + '/ventas/albaranes/' + id, { method: 'DELETE', headers: headers() });
+      await apiFetch(API + '/ventas/albaranes/' + id, { method: 'DELETE', headers: authHeaders() });
       toast.success('Albaran eliminado');
       onRefresh(); onClose();
     } catch (e: any) { toast.error('Error al eliminar'); setMsg({type:'error', text: String(e.message)}); setSaving(false); }
@@ -81,8 +79,8 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     if (!enviarEmail) return;
     setEnviando(true);
     try {
-      const r = await fetch(API + '/email/enviar-documento', {
-        method: 'POST', headers: headers(),
+      const r = await apiFetch(API + '/email/enviar-documento', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ tipo: 'albaran', documentoId: id, para: enviarEmail, asuntoCustom: enviarAsunto || undefined, cuerpoCustom: enviarMensaje || undefined }),
       });
       const d = await r.json();
@@ -272,7 +270,7 @@ export default function AlbaranesPage() {
       if (estadoFilter) params.set('estado', estadoFilter);
       if (desde) params.set('desde', desde);
       if (hasta) params.set('hasta', hasta);
-      const dr = await fetch(API + '/ventas/albaranes?' + params, { headers: headers() }).then(r => r.json());
+      const dr = await apiFetch(API + '/ventas/albaranes?' + params, { headers: authHeaders() }).then(r => r.json());
       setData(Array.isArray(dr.data) ? dr.data : []);
       setPagination(dr.pagination || { page: 1, total: 0, pages: 0 });
     } catch { setData([]); } finally { setLoading(false); }

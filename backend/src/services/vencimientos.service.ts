@@ -1,6 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../config/database';
 
-const prisma = new PrismaClient();
 
 export async function generarVencimientos(facturaId: string) {
   const factura = await prisma.factura.findUnique({

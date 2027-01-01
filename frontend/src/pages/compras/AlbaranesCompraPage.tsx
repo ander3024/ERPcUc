@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { SkeletonTable, SkeletonPanel } from '../../components/ui/Skeleton';
 import { Avatar } from '../../components/ui/Avatar';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -259,7 +260,7 @@ function DetailPanel({
   const handleConvertir = async (numeroFacturaProveedor: string) => {
     setConvertirLoading(true);
     try {
-      const res = await fetch(`/api/compras/albaranes/${albaran.id}/convertir-factura`, {
+      const res = await apiFetch(`/api/compras/albaranes/${albaran.id}/convertir-factura`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeader() },
         body: JSON.stringify({ numeroFacturaProveedor }),
@@ -537,7 +538,7 @@ export default function AlbaranesCompraPage() {
 
   const fetchStats = useCallback(async () => {
     try {
-      const res = await fetch('/api/compras/albaranes/stats', { headers: authHeader() });
+      const res = await apiFetch('/api/compras/albaranes/stats', { headers: authHeader() });
       if (!res.ok) return;
       const data = await res.json();
       setStats(data);
@@ -558,7 +559,7 @@ export default function AlbaranesCompraPage() {
           search,
           estado: estadoFilter,
         });
-        const res = await fetch(`/api/compras/albaranes?${params}`, { headers: authHeader() });
+        const res = await apiFetch(`/api/compras/albaranes?${params}`, { headers: authHeader() });
         if (!res.ok) throw new Error('Error al cargar albaranes');
         const json = await res.json();
         setAlbaranes(json.data ?? []);
@@ -578,7 +579,7 @@ export default function AlbaranesCompraPage() {
     async (id: number) => {
       setDetailLoading(true);
       try {
-        const res = await fetch(`/api/compras/albaranes/${id}`, { headers: authHeader() });
+        const res = await apiFetch(`/api/compras/albaranes/${id}`, { headers: authHeader() });
         if (!res.ok) throw new Error('Error al cargar el albarán');
         const data = await res.json();
         setSelectedAlbaran(data);

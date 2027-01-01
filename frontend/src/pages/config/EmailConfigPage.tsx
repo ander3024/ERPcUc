@@ -1,9 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Mail, Send, CheckCircle, AlertCircle, Eye, EyeOff, Server, Shield, Save, Loader2 } from 'lucide-react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const PROVIDERS = [
   { id: 'gmail', label: 'Gmail', host: 'smtp.gmail.com', port: 587, secure: false, help: 'Usa una App Password de Google: Cuenta > Seguridad > Verificacion en 2 pasos > Contrasenas de aplicaciones' },
@@ -23,7 +21,7 @@ export default function EmailConfigPage() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    fetch(API + '/config/email', { headers: headers() })
+    apiFetch(API + '/config/email', { headers: authHeaders() })
       .then(r => r.json())
       .then(d => {
         setForm({ host: d.host || '', port: d.port || 587, secure: !!d.secure, user: d.user || '', password: d.password || '', fromName: d.fromName || '', fromEmail: d.fromEmail || '' });
@@ -49,7 +47,7 @@ export default function EmailConfigPage() {
     setSaving(true);
     setMsg(null);
     try {
-      const r = await fetch(API + '/config/email', { method: 'PUT', headers: headers(), body: JSON.stringify(form) });
+      const r = await apiFetch(API + '/config/email', { method: 'PUT', headers: authHeaders(), body: JSON.stringify(form) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Error');
       setMsg({ type: 'ok', text: 'Configuracion SMTP guardada correctamente' });
@@ -63,7 +61,7 @@ export default function EmailConfigPage() {
     setTesting(true);
     setMsg(null);
     try {
-      const r = await fetch(API + '/config/email/test', { method: 'POST', headers: headers(), body: JSON.stringify({ to: testEmail }) });
+      const r = await apiFetch(API + '/config/email/test', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ to: testEmail }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Error');
       setMsg({ type: 'ok', text: d.message || 'Email enviado' });

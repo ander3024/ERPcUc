@@ -1,6 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../config/database';
 
-const prisma = new PrismaClient();
 
 async function getOrCreateCuenta(codigo: string, nombre: string, tipo: 'ACTIVO' | 'PASIVO' | 'PATRIMONIO' | 'INGRESO' | 'GASTO') {
   let cuenta = await prisma.cuentaContable.findUnique({ where: { codigo } });

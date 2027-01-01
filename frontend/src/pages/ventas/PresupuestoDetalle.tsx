@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { imprimirDocumento } from './printUtils';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/ventas';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => (d ? new Date(d).toLocaleDateString('es-ES') : '—');
 
@@ -35,8 +35,8 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
     if (!presupuestoId) return;
     setLoading(true);
     try {
-      setDoc(await fetch(`${API}/presupuestos/${presupuestoId}`, { headers }).then(r => r.json()));
-      fetch(`${API}/workflow/cadena/presupuesto/${presupuestoId}`, { headers })
+      setDoc(await apiFetch(`${API}/presupuestos/${presupuestoId}`, { headers }).then(r => r.json()));
+      apiFetch(`${API}/workflow/cadena/presupuesto/${presupuestoId}`, { headers })
         .then(r => r.json()).then(d => setCadena(d.cadena || [])).catch(() => {});
     }
     catch { showToast('Error al cargar'); } finally { setLoading(false); }
@@ -46,7 +46,7 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
 
   const cambiarEstado = async (s: string) => {
     setWorking('e');
-    const res = await fetch(`${API}/presupuestos/${presupuestoId}`, { method: 'PUT', headers, body: JSON.stringify({ estado: s }) });
+    const res = await apiFetch(`${API}/presupuestos/${presupuestoId}`, { method: 'PUT', headers, body: JSON.stringify({ estado: s }) });
     if (res.ok) { showToast(`✅ ${ESTADOS[s]?.label}`); await cargar(); onUpdated(); }
     else { const d = await res.json(); showToast(d.error || 'Error'); }
     setWorking('');
@@ -54,7 +54,7 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
 
   const convertirPedido = async () => {
     setWorking('conv');
-    const res = await fetch(`${API}/presupuestos/${presupuestoId}/convertir-pedido`, { method: 'POST', headers, body: '{}' });
+    const res = await apiFetch(`${API}/presupuestos/${presupuestoId}/convertir-pedido`, { method: 'POST', headers, body: '{}' });
     const d = await res.json();
     if (res.ok) { showToast('✅ Pedido creado'); await cargar(); onUpdated(); }
     else showToast(d.error || 'Error al convertir');
@@ -63,7 +63,7 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
 
   const convertirFactura = async () => {
     setWorking('fact');
-    const res = await fetch(`${API}/workflow/presupuesto-a-factura/${presupuestoId}`, { method: 'POST', headers, body: '{}' });
+    const res = await apiFetch(`${API}/workflow/presupuesto-a-factura/${presupuestoId}`, { method: 'POST', headers, body: '{}' });
     const d = await res.json();
     if (res.ok) { showToast(`✅ ${d.message || 'Factura creada'}`); await cargar(); onUpdated(); }
     else showToast(d.error || 'Error al convertir');
@@ -72,7 +72,7 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
 
   const eliminar = async () => {
     setWorking('del');
-    const res = await fetch(`${API}/presupuestos/${presupuestoId}`, { method: 'DELETE', headers });
+    const res = await apiFetch(`${API}/presupuestos/${presupuestoId}`, { method: 'DELETE', headers });
     if (res.ok) { showToast('✅ Eliminado'); onUpdated(); onClose(); }
     else { const d = await res.json(); showToast(d.error || 'No se puede eliminar'); }
     setWorking(''); setConfirmDel(false);
@@ -218,7 +218,7 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
             <button onClick={async () => {
               setWorking('email');
               try {
-                const res = await fetch(`/api/email/enviar-presupuesto/${presupuestoId}`, { method: 'POST', headers });
+                const res = await apiFetch(`/api/email/enviar-presupuesto/${presupuestoId}`, { method: 'POST', headers });
                 const data = await res.json();
                 showToast(res.ok ? (data.preview ? 'Email registrado (sin SMTP)' : 'Email enviado') : (data.error || 'Error'));
               } catch { showToast('Error de conexión'); }
@@ -229,7 +229,7 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
             </button>
             <button onClick={() => {
               const tk = localStorage.getItem('accessToken');
-              fetch(`/api/ventas/presupuestos/${presupuestoId}/pdf`, { headers: { Authorization: `Bearer ${tk}` } })
+              apiFetch(`/api/ventas/presupuestos/${presupuestoId}/pdf`, { headers: { Authorization: `Bearer ${tk}` } })
                 .then(r => r.blob())
                 .then(blob => { const url = URL.createObjectURL(blob); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 5000); })
                 .catch(() => showToast('Error al generar PDF'));
@@ -237,7 +237,7 @@ export default function PresupuestoDetalle({ presupuestoId, onClose, onUpdated }
             <button onClick={async () => {
               setWorking('dup');
               try {
-                const res = await fetch(`${API}/presupuestos/${presupuestoId}/duplicar`, { method: 'POST', headers });
+                const res = await apiFetch(`${API}/presupuestos/${presupuestoId}/duplicar`, { method: 'POST', headers });
                 showToast(res.ok ? 'Presupuesto duplicado' : 'Error al duplicar');
                 if (res.ok) onUpdated();
               } catch { showToast('Error'); }

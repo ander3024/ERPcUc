@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/config';
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '—';
 
 const ROLES = ['SUPERADMIN', 'ADMIN', 'COMERCIAL', 'ALMACEN', 'CONTABLE', 'RRHH', 'EMPLEADO'];
@@ -53,7 +53,7 @@ export default function UsuariosPage() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API}/usuarios`, { headers });
+      const res = await apiFetch(`${API}/usuarios`, { headers });
       const d = await res.json();
       setData(Array.isArray(d) ? d : []);
     } catch { setData([]); } finally { setLoading(false); }
@@ -82,7 +82,7 @@ export default function UsuariosPage() {
       const url = modal === 'nuevo' ? `${API}/usuarios` : `${API}/usuarios/${editando.id}`;
       const method = modal === 'nuevo' ? 'POST' : 'PUT';
       const body = modal === 'nuevo' ? form : { ...form, ...(form.password ? {} : { password: undefined }) };
-      const res = await fetch(url, { method, headers, body: JSON.stringify(body) });
+      const res = await apiFetch(url, { method, headers, body: JSON.stringify(body) });
       const d = await res.json();
       if (!res.ok) { setError(d.error || 'Error'); return; }
       setModal(null);
@@ -93,7 +93,7 @@ export default function UsuariosPage() {
   const handleToggle = async (id: string, nombre: string, activo: boolean) => {
     if (!confirm(`¿${activo ? 'Desactivar' : 'Activar'} al usuario ${nombre}?`)) return;
     try {
-      const res = await fetch(`${API}/usuarios/${id}/toggle`, { method: 'PATCH', headers });
+      const res = await apiFetch(`${API}/usuarios/${id}/toggle`, { method: 'PATCH', headers });
       if (res.ok) fetchData();
       else { const d = await res.json(); alert(d.error || 'Error'); }
     } catch { alert('Error de conexión'); }

@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Building2, Plus, Users, Loader2, Trash2, X, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 interface Empresa {
   id: string;
@@ -32,7 +30,7 @@ export default function EmpresasPage() {
 
   const fetchEmpresas = async () => {
     try {
-      const r = await fetch(API + '/empresas/mis-empresas', { headers: hdrs() });
+      const r = await apiFetch(API + '/empresas/mis-empresas', { headers: authHeaders() });
       const d = await r.json();
       setEmpresas(Array.isArray(d) ? d : []);
     } catch {} finally { setLoading(false); }
@@ -42,7 +40,7 @@ export default function EmpresasPage() {
     if (!form.nombre || !form.nif) return toast.error('Nombre y NIF requeridos');
     setSaving(true);
     try {
-      const r = await fetch(API + '/empresas', { method: 'POST', headers: hdrs(), body: JSON.stringify(form) });
+      const r = await apiFetch(API + '/empresas', { method: 'POST', headers: authHeaders(), body: JSON.stringify(form) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       toast.success('Empresa creada');
@@ -55,7 +53,7 @@ export default function EmpresasPage() {
 
   const seleccionar = async (id: string) => {
     try {
-      const r = await fetch(API + `/empresas/${id}/seleccionar`, { method: 'PUT', headers: hdrs() });
+      const r = await apiFetch(API + `/empresas/${id}/seleccionar`, { method: 'PUT', headers: authHeaders() });
       if (!r.ok) throw new Error();
       toast.success('Empresa seleccionada');
       window.location.reload();
@@ -65,8 +63,8 @@ export default function EmpresasPage() {
   const anadirMiembro = async () => {
     if (!showMembers || !newEmail) return;
     try {
-      const r = await fetch(API + `/empresas/${showMembers}/usuarios`, {
-        method: 'POST', headers: hdrs(),
+      const r = await apiFetch(API + `/empresas/${showMembers}/usuarios`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ email: newEmail, rol: newRol }),
       });
       const d = await r.json();

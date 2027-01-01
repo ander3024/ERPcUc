@@ -8,9 +8,9 @@ import {
   ChevronDown, ChevronUp, Filter
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
 const token = localStorage.getItem('accessToken');
-const hdrs = () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' });
 
 type TabKey = 'datos' | 'ventas' | 'stock' | 'compras' | 'movimientos';
 
@@ -35,7 +35,7 @@ export default function ArticuloDetallePage() {
 
   const fetchArticulo = useCallback(async () => {
     try {
-      const res = await fetch(`/api/almacen/articulos/${id}`, { headers: hdrs() });
+      const res = await apiFetch(`/api/almacen/articulos/${id}`, { headers: authHeaders() });
       if (!res.ok) throw new Error();
       const data = await res.json();
       setArticulo(data);
@@ -49,7 +49,7 @@ export default function ArticuloDetallePage() {
 
   const fetchAnalytics = useCallback(async () => {
     try {
-      const res = await fetch(`/api/almacen/articulos/${id}/analytics`, { headers: hdrs() });
+      const res = await apiFetch(`/api/almacen/articulos/${id}/analytics`, { headers: authHeaders() });
       if (res.ok) setAnalytics(await res.json());
     } catch { /* silent */ }
   }, [id]);
@@ -58,7 +58,7 @@ export default function ArticuloDetallePage() {
     try {
       const params = new URLSearchParams({ articuloId: id!, page: String(page), limit: '20' });
       if (tipo) params.set('tipo', tipo);
-      const res = await fetch(`/api/almacen/movimientos?${params}`, { headers: hdrs() });
+      const res = await apiFetch(`/api/almacen/movimientos?${params}`, { headers: authHeaders() });
       if (res.ok) {
         const data = await res.json();
         setMovimientos(data.data || []);
@@ -69,7 +69,7 @@ export default function ArticuloDetallePage() {
 
   const fetchCompras = useCallback(async () => {
     try {
-      const res = await fetch(`/api/almacen/movimientos?articuloId=${id}&tipo=ENTRADA_COMPRA&limit=50`, { headers: hdrs() });
+      const res = await apiFetch(`/api/almacen/movimientos?articuloId=${id}&tipo=ENTRADA_COMPRA&limit=50`, { headers: authHeaders() });
       if (res.ok) {
         const data = await res.json();
         setCompras(data.data || []);
@@ -93,8 +93,8 @@ export default function ArticuloDetallePage() {
   const guardar = async () => {
     setSaving(true);
     try {
-      const res = await fetch(`/api/almacen/articulos/${id}`, {
-        method: 'PUT', headers: hdrs(),
+      const res = await apiFetch(`/api/almacen/articulos/${id}`, {
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({
           ...form,
           precioCoste: parseFloat(form.precioCoste) || 0,
@@ -120,8 +120,8 @@ export default function ArticuloDetallePage() {
     if (!movForm.cantidad) return;
     setMovSaving(true);
     try {
-      const res = await fetch('/api/almacen/ajuste-stock', {
-        method: 'POST', headers: hdrs(),
+      const res = await apiFetch('/api/almacen/ajuste-stock', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({
           articuloId: id,
           tipo: movForm.tipo,
@@ -145,8 +145,8 @@ export default function ArticuloDetallePage() {
 
   const imprimirEtiqueta = async () => {
     try {
-      const res = await fetch('/api/articulos/etiquetas', {
-        method: 'POST', headers: hdrs(),
+      const res = await apiFetch('/api/articulos/etiquetas', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({
           articuloIds: [id], formato: 'grande', cantidad: 1,
           mostrarPrecio: true, mostrarReferencia: true, mostrarCodigoBarras: true,

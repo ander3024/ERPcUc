@@ -1,10 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Landmark, Upload, Zap, CheckCircle2, XCircle, ArrowUpRight, ArrowDownRight, Link2, Unlink, Search, RefreshCw, ChevronDown, FileText, Building2, Calendar, Filter, Download, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
 
@@ -37,7 +35,7 @@ export default function ConciliacionPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetch(`${API}/banco/cuentas`, { headers: hdrs() })
+    apiFetch(`${API}/banco/cuentas`, { headers: authHeaders() })
       .then(r => r.json())
       .then(d => { const arr = Array.isArray(d) ? d : d.cuentas || []; setCuentas(arr); if (arr.length) setCuentaId(arr[0].id); })
       .catch(() => {});
@@ -48,8 +46,8 @@ export default function ConciliacionPage() {
     setLoading(true);
     try {
       const [rRes, mRes] = await Promise.all([
-        fetch(`${API}/banco/conciliacion/resumen/${cuentaId}`, { headers: hdrs() }),
-        fetch(`${API}/banco/conciliacion/pendientes/${cuentaId}`, { headers: hdrs() }),
+        apiFetch(`${API}/banco/conciliacion/resumen/${cuentaId}`, { headers: authHeaders() }),
+        apiFetch(`${API}/banco/conciliacion/pendientes/${cuentaId}`, { headers: authHeaders() }),
       ]);
       if (rRes.ok) setResumen(await rRes.json());
       if (mRes.ok) { const d = await mRes.json(); setMovimientos(d.movimientos || []); }
@@ -86,8 +84,8 @@ export default function ConciliacionPage() {
       }).filter(m => m.fecha && !isNaN(m.importe));
 
       try {
-        const r = await fetch(`${API}/banco/conciliacion/importar/${cuentaId}`, {
-          method: 'POST', headers: hdrs(), body: JSON.stringify({ movimientos }),
+        const r = await apiFetch(`${API}/banco/conciliacion/importar/${cuentaId}`, {
+          method: 'POST', headers: authHeaders(), body: JSON.stringify({ movimientos }),
         });
         if (!r.ok) throw new Error((await r.json()).error);
         const d = await r.json();
@@ -97,8 +95,8 @@ export default function ConciliacionPage() {
       } catch (e: any) { toast.error(e.message); }
     } else {
       try {
-        const r = await fetch(`${API}/banco/conciliacion/importar-fichero/${cuentaId}`, {
-          method: 'POST', headers: hdrs(), body: JSON.stringify({ contenido: text, formato }),
+        const r = await apiFetch(`${API}/banco/conciliacion/importar-fichero/${cuentaId}`, {
+          method: 'POST', headers: authHeaders(), body: JSON.stringify({ contenido: text, formato }),
         });
         if (!r.ok) throw new Error((await r.json()).error);
         const d = await r.json();
@@ -112,7 +110,7 @@ export default function ConciliacionPage() {
   const autoConciliar = async () => {
     setAutoLoading(true);
     try {
-      const r = await fetch(`${API}/banco/conciliacion/auto/${cuentaId}`, { method: 'POST', headers: hdrs() });
+      const r = await apiFetch(`${API}/banco/conciliacion/auto/${cuentaId}`, { method: 'POST', headers: authHeaders() });
       if (!r.ok) throw new Error((await r.json()).error);
       const d = await r.json();
       toast.success(`${d.conciliados} movimientos conciliados automáticamente`);
@@ -124,14 +122,14 @@ export default function ConciliacionPage() {
   const verSugerencias = async (movId: string) => {
     if (sugerencias[movId]) { setSugerencias(s => { const n = { ...s }; delete n[movId]; return n; }); return; }
     try {
-      const r = await fetch(`${API}/banco/conciliacion/${movId}/sugerencias`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/banco/conciliacion/${movId}/sugerencias`, { headers: authHeaders() });
       if (r.ok) { const data = await r.json(); setSugerencias(s => ({ ...s, [movId]: data })); }
     } catch {}
   };
 
   const conciliar = async (movId: string, data: any) => {
     try {
-      const r = await fetch(`${API}/banco/conciliacion/${movId}/conciliar`, { method: 'PUT', headers: hdrs(), body: JSON.stringify(data) });
+      const r = await apiFetch(`${API}/banco/conciliacion/${movId}/conciliar`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(data) });
       if (!r.ok) throw new Error((await r.json()).error);
       toast.success('Conciliado');
       setSugerencias(s => { const n = { ...s }; delete n[movId]; return n; });
@@ -141,7 +139,7 @@ export default function ConciliacionPage() {
 
   const desconciliar = async (movId: string) => {
     try {
-      await fetch(`${API}/banco/conciliacion/${movId}/desconciliar`, { method: 'PUT', headers: hdrs() });
+      await apiFetch(`${API}/banco/conciliacion/${movId}/desconciliar`, { method: 'PUT', headers: authHeaders() });
       toast.success('Desconciliado');
       cargar();
     } catch {}
@@ -155,7 +153,7 @@ export default function ConciliacionPage() {
     let ok = 0;
     for (const id of seleccionados) {
       try {
-        const r = await fetch(`${API}/banco/conciliacion/${id}/conciliar`, { method: 'PUT', headers: hdrs(), body: JSON.stringify({}) });
+        const r = await apiFetch(`${API}/banco/conciliacion/${id}/conciliar`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({}) });
         if (r.ok) ok++;
       } catch {}
     }

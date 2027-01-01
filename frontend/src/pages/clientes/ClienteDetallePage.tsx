@@ -7,12 +7,10 @@ import {
   AlertTriangle, CheckCircle, Plus, Send, Activity, BookOpen, Users, StickyNote
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = "/api";
 const fmt = (n: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n || 0);
 const fmtDate = (d: string) => (d ? new Date(d).toLocaleDateString("es-ES") : "—");
-const token = () => localStorage.getItem("accessToken") || "";
-const hdrs = () => ({ "Content-Type": "application/json", Authorization: "Bearer " + token() });
 
 const TABS = [
   { key: "resumen", label: "Resumen", icon: Activity },
@@ -147,7 +145,7 @@ export default function ClienteDetallePage() {
     if (!id) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API}/clientes/${id}`, { headers: hdrs() });
+      const res = await apiFetch(`${API}/clientes/${id}`, { headers: authHeaders() });
       if (!res.ok) throw new Error();
       const c = await res.json();
       setCliente(c);
@@ -162,19 +160,19 @@ export default function ClienteDetallePage() {
     if (!id) return;
     try {
       if (tab === "resumen" && !resumen) {
-        const res = await fetch(`${API}/clientes/${id}/resumen`, { headers: hdrs() });
+        const res = await apiFetch(`${API}/clientes/${id}/resumen`, { headers: authHeaders() });
         if (res.ok) setResumen(await res.json());
       }
       if (tab === "scoring" && !scoring) {
-        const res = await fetch(`${API}/clientes/${id}/scoring`, { headers: hdrs() });
+        const res = await apiFetch(`${API}/clientes/${id}/scoring`, { headers: authHeaders() });
         if (res.ok) setScoring(await res.json());
       }
       if (tab === "documentos") {
         const [f, p, pe, a] = await Promise.all([
-          facturas.length ? null : fetch(`${API}/clientes/${id}/facturas`, { headers: hdrs() }).then(r => r.json()),
-          presupuestos.length ? null : fetch(`${API}/clientes/${id}/presupuestos`, { headers: hdrs() }).then(r => r.json()),
-          pedidos.length ? null : fetch(`${API}/clientes/${id}/pedidos`, { headers: hdrs() }).then(r => r.json()),
-          albaranes.length ? null : fetch(`${API}/clientes/${id}/albaranes`, { headers: hdrs() }).then(r => r.json()),
+          facturas.length ? null : apiFetch(`${API}/clientes/${id}/facturas`, { headers: authHeaders() }).then(r => r.json()),
+          presupuestos.length ? null : apiFetch(`${API}/clientes/${id}/presupuestos`, { headers: authHeaders() }).then(r => r.json()),
+          pedidos.length ? null : apiFetch(`${API}/clientes/${id}/pedidos`, { headers: authHeaders() }).then(r => r.json()),
+          albaranes.length ? null : apiFetch(`${API}/clientes/${id}/albaranes`, { headers: authHeaders() }).then(r => r.json()),
         ]);
         if (f) setFacturas(Array.isArray(f) ? f : f.data || []);
         if (p) setPresupuestos(Array.isArray(p) ? p : []);
@@ -182,19 +180,19 @@ export default function ClienteDetallePage() {
         if (a) setAlbaranes(Array.isArray(a) ? a : []);
       }
       if (tab === "cuentaCorriente" && !cuentaCorriente) {
-        const res = await fetch(`${API}/clientes/${id}/cuenta-corriente`, { headers: hdrs() });
+        const res = await apiFetch(`${API}/clientes/${id}/cuenta-corriente`, { headers: authHeaders() });
         if (res.ok) setCuentaCorriente(await res.json());
       }
       if (tab === "timeline" && eventos.length === 0) {
-        const res = await fetch(`${API}/clientes/${id}/eventos`, { headers: hdrs() });
+        const res = await apiFetch(`${API}/clientes/${id}/eventos`, { headers: authHeaders() });
         if (res.ok) setEventos(await res.json());
       }
       if (tab === "contactos" && contactos.length === 0) {
-        const res = await fetch(`${API}/clientes/${id}`, { headers: hdrs() });
+        const res = await apiFetch(`${API}/clientes/${id}`, { headers: authHeaders() });
         if (res.ok) { const d = await res.json(); if (d.contactos) setContactos(d.contactos); }
       }
       if (tab === "notas" && notas.length === 0) {
-        const res = await fetch(`${API}/clientes/${id}/notas`, { headers: hdrs() });
+        const res = await apiFetch(`${API}/clientes/${id}/notas`, { headers: authHeaders() });
         if (res.ok) { const d = await res.json(); setNotas(Array.isArray(d) ? d : d.data || []); }
       }
     } catch { /* silently fail */ }
@@ -209,10 +207,10 @@ export default function ClienteDetallePage() {
     if (!contactoForm.nombre.trim()) return;
     try {
       if (editingContacto) {
-        const res = await fetch(`${API}/clientes/${id}/contactos/${editingContacto}`, { method: "PUT", headers: hdrs(), body: JSON.stringify(contactoForm) });
+        const res = await apiFetch(`${API}/clientes/${id}/contactos/${editingContacto}`, { method: "PUT", headers: authHeaders(), body: JSON.stringify(contactoForm) });
         if (res.ok) { const u = await res.json(); setContactos(prev => prev.map(c => c.id === editingContacto ? u : c)); toast.success("Contacto actualizado"); }
       } else {
-        const res = await fetch(`${API}/clientes/${id}/contactos`, { method: "POST", headers: hdrs(), body: JSON.stringify(contactoForm) });
+        const res = await apiFetch(`${API}/clientes/${id}/contactos`, { method: "POST", headers: authHeaders(), body: JSON.stringify(contactoForm) });
         if (res.ok) { const n = await res.json(); setContactos(prev => [...prev, n]); toast.success("Contacto añadido"); }
       }
     } catch { toast.error("Error de conexión"); }
@@ -223,7 +221,7 @@ export default function ClienteDetallePage() {
 
   const eliminarContacto = async (cid: string) => {
     try {
-      const res = await fetch(`${API}/clientes/${id}/contactos/${cid}`, { method: "DELETE", headers: hdrs() });
+      const res = await apiFetch(`${API}/clientes/${id}/contactos/${cid}`, { method: "DELETE", headers: authHeaders() });
       if (res.ok) { setContactos(prev => prev.filter(c => c.id !== cid)); toast.success("Eliminado"); }
     } catch { toast.error("Error"); }
   };
@@ -231,7 +229,7 @@ export default function ClienteDetallePage() {
   const añadirNota = async () => {
     if (!nuevaNota.trim()) return;
     try {
-      const res = await fetch(`${API}/clientes/${id}/notas`, { method: "POST", headers: hdrs(), body: JSON.stringify({ texto: nuevaNota }) });
+      const res = await apiFetch(`${API}/clientes/${id}/notas`, { method: "POST", headers: authHeaders(), body: JSON.stringify({ texto: nuevaNota }) });
       if (res.ok) { const n = await res.json(); setNotas(prev => [n, ...prev]); setNuevaNota(""); toast.success("Nota añadida"); }
     } catch { toast.error("Error"); }
   };
@@ -294,7 +292,7 @@ export default function ClienteDetallePage() {
           </button>
           <button onClick={async () => {
             try {
-              const res = await fetch(`${API}/clientes/${id}/portal-token`, { method: 'POST', headers: hdrs() });
+              const res = await apiFetch(`${API}/clientes/${id}/portal-token`, { method: 'POST', headers: authHeaders() });
               const d = await res.json();
               if (res.ok) {
                 const url = `${window.location.origin}/portal/${d.token}`;

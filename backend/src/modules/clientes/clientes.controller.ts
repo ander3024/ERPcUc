@@ -1,7 +1,6 @@
+import { prisma } from '../../config/database';
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient();
 
 // ─── STATS ────────────────────────────────────────────────────────────────────
 export const getStats = async (_req: Request, res: Response) => {
@@ -511,13 +510,23 @@ export const deleteContactoByCid = async (req: any, res: any) => {
 };
 
 // ─── CREAR NOTA ─────────────────────────────────────────────────────────────
+export const getNotas = async (req: any, res: any) => {
+  try {
+    const notas = await prisma.notaCliente.findMany({
+      where: { clienteId: req.params.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(notas);
+  } catch (e: any) { res.status(500).json({ error: 'Error cargando notas' }); }
+};
+
 export const createNota = async (req: any, res: any) => {
   try {
     const nota = await prisma.notaCliente.create({
       data: { clienteId: req.params.id, texto: req.body.texto, tipo: 'MANUAL' }
     });
     res.status(201).json(nota);
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(500).json({ error: 'Error creando nota' }); }
 };
 
 // ─── EXPORT CSV ───────────────────────────────────────────────────────────────

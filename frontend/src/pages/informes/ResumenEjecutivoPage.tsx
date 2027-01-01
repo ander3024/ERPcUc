@@ -1,9 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Printer, RefreshCw, TrendingUp, TrendingDown, DollarSign, Users, FileText, Package, Target, Calendar, BarChart3 } from 'lucide-react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 const fmtEur = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n || 0);
 const fmtN = (n: number) => new Intl.NumberFormat('es-ES').format(n || 0);
 
@@ -15,15 +13,15 @@ export default function ResumenEjecutivoPage() {
 
   const cargar = async () => {
     setLoading(true);
-    const h = { headers: hdrs() };
+    const h = { headers: authHeaders() };
     const year = new Date().getFullYear();
     try {
       const [health, kpis, embudo, aging, proyectos] = await Promise.all([
-        fetch(`${API}/bi/health-check`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/kpis?year=${year}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/embudo-ventas?year=${year}`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/aging-proveedores`, h).then(r => r.ok ? r.json() : null),
-        fetch(`${API}/bi/rentabilidad-proyectos`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/health-check`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/kpis?year=${year}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/embudo-ventas?year=${year}`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/aging-proveedores`, h).then(r => r.ok ? r.json() : null),
+        apiFetch(`${API}/bi/rentabilidad-proyectos`, h).then(r => r.ok ? r.json() : null),
       ]);
       setData({ health, kpis, embudo, aging, proyectos });
     } catch { }

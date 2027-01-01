@@ -5,10 +5,8 @@ import {
   ChevronDown, ExternalLink, Trash2, Clock,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 function tiempoRelativo(fecha: string): string {
   const ahora = Date.now();
@@ -52,7 +50,7 @@ export default function NotificacionesPage() {
       const params = new URLSearchParams({ page: String(pag), limit: String(LIMITE) });
       if (filtro === 'no_leidas') params.set('leida', 'false');
       if (filtro === 'leidas') params.set('leida', 'true');
-      const r = await fetch(API + '/notificaciones/persistentes?' + params.toString(), { headers: hdrs() });
+      const r = await apiFetch(API + '/notificaciones/persistentes?' + params.toString(), { headers: authHeaders() });
       const data = await r.json();
       const items: Notificacion[] = Array.isArray(data) ? data : data.data || [];
       if (append) {
@@ -75,7 +73,7 @@ export default function NotificacionesPage() {
 
   const marcarLeida = async (id: string) => {
     try {
-      await fetch(API + '/notificaciones/' + id + '/leer', { method: 'PUT', headers: hdrs() });
+      await apiFetch(API + '/notificaciones/' + id + '/leer', { method: 'PUT', headers: authHeaders() });
       setNotificaciones(prev => prev.map(n => n.id === id ? { ...n, leida: true } : n));
     } catch {}
   };
@@ -83,7 +81,7 @@ export default function NotificacionesPage() {
   const marcarTodasLeidas = async () => {
     setMarcandoTodas(true);
     try {
-      await fetch(API + '/notificaciones/leer-todas', { method: 'PUT', headers: hdrs() });
+      await apiFetch(API + '/notificaciones/leer-todas', { method: 'PUT', headers: authHeaders() });
       setNotificaciones(prev => prev.map(n => ({ ...n, leida: true })));
       toast.success('Todas las notificaciones marcadas como leidas');
     } catch { toast.error('Error al marcar'); }

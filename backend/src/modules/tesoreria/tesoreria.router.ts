@@ -1,8 +1,7 @@
+import { prisma } from '../../config/database';
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // GET / - Cash flow projection
 router.get('/', async (req: any, res: Response) => {

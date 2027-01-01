@@ -1,12 +1,11 @@
+import { prisma } from '../../config/database';
 import { Router, Response } from 'express';
 
-import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { getEmailConfig, saveEmailConfig, testEmail, enviarFactura, enviarDocumento, getPlantillas, getPlantillaTipo, savePlantillaTipo, getPlantilla, savePlantilla } from './email.controller';
 import { redis } from '../../config/redis';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // ── ONBOARDING ──────────────────────────────────────────────
 

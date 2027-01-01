@@ -9,6 +9,7 @@ import { PrivateRoute } from './components/layout/PrivateRoute';
 import { AppLayout } from './components/layout/AppLayout';
 import { LoadingScreen } from './components/ui/LoadingScreen';
 import { Onboarding } from './components/ui/Onboarding';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 const LoginPage            = lazy(() => import('./pages/auth/LoginPage'));
 const PortalClientePage    = lazy(() => import('./pages/portal/PortalClientePage'));
@@ -147,7 +148,7 @@ export default function App() {
               <Route path="/portal-proveedor" element={<PortalProveedorPage />} />
               <Route path="/firmar/:firmaToken" element={<FirmarPresupuestoPage />} />
               <Route element={<PrivateRoute />}>
-                <Route element={<EjercicioProvider><AppLayout /></EjercicioProvider>}>
+                <Route element={<EjercicioProvider><ErrorBoundary><AppLayout /></ErrorBoundary></EjercicioProvider>}>
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
                   <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/cuadro-mando" element={<CuadroMandoPage />} />

@@ -1,8 +1,7 @@
+import { prisma } from '../../config/database';
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { generarVencimientos } from '../../services/vencimientos.service';
 
-const prisma = new PrismaClient();
 
 const nextNumero = async (prefijo: string, modelo: any) => {
   const year = new Date().getFullYear();

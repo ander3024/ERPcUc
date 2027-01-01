@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const COLORES_PODIO = ['#fbbf24', '#9ca3af', '#cd7f32'];
 const NIVEL_COLORES = ['#6b7280', '#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#ef4444'];
@@ -25,10 +23,10 @@ export default function GamificacionPage() {
     setLoading(true);
     try {
       const [r1, r2, r3, r4] = await Promise.all([
-        fetch(`${API}/gamificacion/leaderboard`, { headers: headers() }),
-        fetch(`${API}/gamificacion/mi-perfil`, { headers: headers() }),
-        fetch(`${API}/gamificacion/logros`, { headers: headers() }),
-        fetch(`${API}/gamificacion/estadisticas-equipo`, { headers: headers() })
+        apiFetch(`${API}/gamificacion/leaderboard`, { headers: authHeaders() }),
+        apiFetch(`${API}/gamificacion/mi-perfil`, { headers: authHeaders() }),
+        apiFetch(`${API}/gamificacion/logros`, { headers: authHeaders() }),
+        apiFetch(`${API}/gamificacion/estadisticas-equipo`, { headers: authHeaders() })
       ]);
       setLeaderboard(await r1.json());
       setPerfil(await r2.json());
@@ -43,7 +41,7 @@ export default function GamificacionPage() {
   const recalcular = async () => {
     setRecalculando(true);
     try {
-      await fetch(`${API}/gamificacion/recalcular`, { method: 'POST', headers: headers() });
+      await apiFetch(`${API}/gamificacion/recalcular`, { method: 'POST', headers: authHeaders() });
       await cargar();
     } catch (err) { console.error(err); }
     setRecalculando(false);

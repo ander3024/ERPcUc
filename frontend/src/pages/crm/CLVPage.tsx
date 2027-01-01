@@ -1,9 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n);
 
 const SEG_COLORS: Record<string, string> = {
@@ -21,9 +19,9 @@ export default function CLVPage() {
     setLoading(true);
     try {
       const [d, s, r] = await Promise.all([
-        fetch(`${API}/clv/dashboard`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/clv/segmentos`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/clv/ranking`, { headers: headers() }).then(r => r.json()),
+        apiFetch(`${API}/clv/dashboard`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/clv/segmentos`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/clv/ranking`, { headers: authHeaders() }).then(r => r.json()),
       ]);
       setDashboard(d);
       setSegmentos(Array.isArray(s) ? s : []);

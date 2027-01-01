@@ -2,10 +2,8 @@ import { useState, useEffect } from 'react';
 import { ShieldCheck, Plus, Trash2, CheckCircle, XCircle, Clock, Edit2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 interface Regla { id: string; nombre: string; tipo: string; umbral: number; aprobadorId: string; activa: boolean; aprobador: { id: string; nombre: string; apellidos: string } }
 interface Solicitud { id: string; tipo: string; referenciaTipo: string; referenciaNumero: string; importe: number; estado: string; comentario: string | null; createdAt: string; fechaRespuesta: string | null; solicitante: { nombre: string; apellidos: string }; aprobador: { nombre: string; apellidos: string } }
@@ -34,16 +32,16 @@ export default function AprobacionesPage() {
   const [form, setForm] = useState({ nombre: '', tipo: 'COMPRA', umbral: '', aprobadorId: '' });
 
   const fetchReglas = async () => {
-    try { const r = await fetch(`${API}/aprobaciones/reglas`, { headers: headers() }); setReglas(await r.json()); } catch {}
+    try { const r = await apiFetch(`${API}/aprobaciones/reglas`, { headers: authHeaders() }); setReglas(await r.json()); } catch {}
   };
   const fetchSolicitudes = async () => {
-    try { const r = await fetch(`${API}/aprobaciones/solicitudes`, { headers: headers() }); setSolicitudes(await r.json()); } catch {}
+    try { const r = await apiFetch(`${API}/aprobaciones/solicitudes`, { headers: authHeaders() }); setSolicitudes(await r.json()); } catch {}
   };
   const fetchPendientes = async () => {
-    try { const r = await fetch(`${API}/aprobaciones/pendientes`, { headers: headers() }); setPendientes(await r.json()); } catch {}
+    try { const r = await apiFetch(`${API}/aprobaciones/pendientes`, { headers: authHeaders() }); setPendientes(await r.json()); } catch {}
   };
   const fetchUsuarios = async () => {
-    try { const r = await fetch(`${API}/usuarios`, { headers: headers() }); const d = await r.json(); setUsuarios(Array.isArray(d) ? d : d.data || []); } catch {}
+    try { const r = await apiFetch(`${API}/usuarios`, { headers: authHeaders() }); const d = await r.json(); setUsuarios(Array.isArray(d) ? d : d.data || []); } catch {}
   };
 
   useEffect(() => { fetchReglas(); fetchSolicitudes(); fetchPendientes(); fetchUsuarios(); }, []);
@@ -52,7 +50,7 @@ export default function AprobacionesPage() {
     if (!form.nombre || !form.aprobadorId || !form.umbral) { toast.error('Completa todos los campos'); return; }
     try {
       const url = editId ? `${API}/aprobaciones/reglas/${editId}` : `${API}/aprobaciones/reglas`;
-      const res = await fetch(url, { method: editId ? 'PUT' : 'POST', headers: headers(), body: JSON.stringify({ ...form, umbral: parseFloat(form.umbral) }) });
+      const res = await apiFetch(url, { method: editId ? 'PUT' : 'POST', headers: authHeaders(), body: JSON.stringify({ ...form, umbral: parseFloat(form.umbral) }) });
       if (!res.ok) throw new Error((await res.json()).error);
       toast.success(editId ? 'Regla actualizada' : 'Regla creada');
       setShowForm(false); setEditId(null); setForm({ nombre: '', tipo: 'COMPRA', umbral: '', aprobadorId: '' });
@@ -62,12 +60,12 @@ export default function AprobacionesPage() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('¿Eliminar esta regla?')) return;
-    try { await fetch(`${API}/aprobaciones/reglas/${id}`, { method: 'DELETE', headers: headers() }); fetchReglas(); toast.success('Eliminada'); } catch { toast.error('Error'); }
+    try { await apiFetch(`${API}/aprobaciones/reglas/${id}`, { method: 'DELETE', headers: authHeaders() }); fetchReglas(); toast.success('Eliminada'); } catch { toast.error('Error'); }
   };
 
   const handleAprobar = async (id: string) => {
     try {
-      const res = await fetch(`${API}/aprobaciones/${id}/aprobar`, { method: 'POST', headers: headers(), body: '{}' });
+      const res = await apiFetch(`${API}/aprobaciones/${id}/aprobar`, { method: 'POST', headers: authHeaders(), body: '{}' });
       if (!res.ok) throw new Error((await res.json()).error);
       toast.success('Aprobada'); fetchPendientes(); fetchSolicitudes();
     } catch (e: any) { toast.error(e.message); }
@@ -76,7 +74,7 @@ export default function AprobacionesPage() {
   const handleRechazar = async (id: string) => {
     const comentario = prompt('Motivo del rechazo (opcional):');
     try {
-      const res = await fetch(`${API}/aprobaciones/${id}/rechazar`, { method: 'POST', headers: headers(), body: JSON.stringify({ comentario }) });
+      const res = await apiFetch(`${API}/aprobaciones/${id}/rechazar`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ comentario }) });
       if (!res.ok) throw new Error((await res.json()).error);
       toast.success('Rechazada'); fetchPendientes(); fetchSolicitudes();
     } catch (e: any) { toast.error(e.message); }

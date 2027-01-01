@@ -4,8 +4,8 @@ import {
   Check, XCircle, RefreshCw, ChevronRight, FileText, TrendingUp, Clock,
   Filter, BarChart3, UserPlus, Trash2, Edit3, LogIn, LogOut, Network,
 } from 'lucide-react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/rrhh';
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '—';
 const fmtNum = (n: number) => new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 const inp = 'w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500';
@@ -37,8 +37,8 @@ function TabPresencia() {
     setLoading(true);
     try {
       const [emps, fichs] = await Promise.all([
-        fetch('/api/rrhh/empleados?limit=100', { headers: { Authorization: 'Bearer ' + (localStorage.getItem('accessToken') || ''), 'Content-Type': 'application/json' } }).then(r => r.json()),
-        fetch('/api/rrhh/fichajes?limit=50', { headers: { Authorization: 'Bearer ' + (localStorage.getItem('accessToken') || ''), 'Content-Type': 'application/json' } }).then(r => r.json()),
+        apiFetch('/api/rrhh/empleados?limit=100', { headers: { Authorization: 'Bearer ' + (localStorage.getItem('accessToken') || ''), 'Content-Type': 'application/json' } }).then(r => r.json()),
+        apiFetch('/api/rrhh/fichajes?limit=50', { headers: { Authorization: 'Bearer ' + (localStorage.getItem('accessToken') || ''), 'Content-Type': 'application/json' } }).then(r => r.json()),
       ]);
       setEmpleados(emps.data || []);
       setFichajes(fichs.data || []);
@@ -49,12 +49,12 @@ function TabPresencia() {
   useEffect(() => { cargar(); }, []);
 
   const ficharEntrada = async (empleadoId: string) => {
-    await fetch('/api/rrhh/fichajes/entrada', { method: 'POST', headers: { Authorization: 'Bearer ' + (localStorage.getItem('accessToken') || ''), 'Content-Type': 'application/json' }, body: JSON.stringify({ empleadoId }) });
+    await apiFetch('/api/rrhh/fichajes/entrada', { method: 'POST', headers: { Authorization: 'Bearer ' + (localStorage.getItem('accessToken') || ''), 'Content-Type': 'application/json' }, body: JSON.stringify({ empleadoId }) });
     cargar();
   };
 
   const ficharSalida = async (empleadoId: string) => {
-    await fetch('/api/rrhh/fichajes/salida', { method: 'POST', headers: { Authorization: 'Bearer ' + (localStorage.getItem('accessToken') || ''), 'Content-Type': 'application/json' }, body: JSON.stringify({ empleadoId }) });
+    await apiFetch('/api/rrhh/fichajes/salida', { method: 'POST', headers: { Authorization: 'Bearer ' + (localStorage.getItem('accessToken') || ''), 'Content-Type': 'application/json' }, body: JSON.stringify({ empleadoId }) });
     cargar();
   };
 
@@ -129,7 +129,7 @@ function TabOrganigrama() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/rrhh/organigrama', { headers: { Authorization: 'Bearer ' + (localStorage.getItem('accessToken') || ''), 'Content-Type': 'application/json' } })
+    apiFetch('/api/rrhh/organigrama', { headers: { Authorization: 'Bearer ' + (localStorage.getItem('accessToken') || ''), 'Content-Type': 'application/json' } })
       .then(r => r.json()).then(setData).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
@@ -222,7 +222,7 @@ function TabGastos({ empleados, token }: { empleados: any[]; token: string | nul
       const params = new URLSearchParams();
       if (filtroEstado) params.set('estado', filtroEstado);
       if (filtroEmpleado) params.set('empleadoId', filtroEmpleado);
-      const res = await fetch(`/api/rrhh/gastos?${params}`, { headers: hdrs });
+      const res = await apiFetch(`/api/rrhh/gastos?${params}`, { headers: hdrs });
       const d = await res.json();
       setGastos(d.data || []);
     } catch {} finally { setLoading(false); }
@@ -230,7 +230,7 @@ function TabGastos({ empleados, token }: { empleados: any[]; token: string | nul
 
   const fetchStats = useCallback(async () => {
     try {
-      const res = await fetch('/api/rrhh/gastos/stats', { headers: hdrs });
+      const res = await apiFetch('/api/rrhh/gastos/stats', { headers: hdrs });
       setStats(await res.json());
     } catch {}
   }, []);
@@ -239,14 +239,14 @@ function TabGastos({ empleados, token }: { empleados: any[]; token: string | nul
 
   const handleCrear = async () => {
     if (!form.empleadoId || !form.concepto || !form.importe) return;
-    await fetch('/api/rrhh/gastos', { method: 'POST', headers: hdrs, body: JSON.stringify(form) });
+    await apiFetch('/api/rrhh/gastos', { method: 'POST', headers: hdrs, body: JSON.stringify(form) });
     setShowModal(false);
     setForm({ empleadoId: '', concepto: '', importe: '', fecha: new Date().toISOString().split('T')[0], categoria: 'OTRO', notas: '' });
     fetchGastos(); fetchStats();
   };
 
   const handleEstado = async (id: string, estado: string) => {
-    await fetch(`/api/rrhh/gastos/${id}/estado`, { method: 'PATCH', headers: hdrs, body: JSON.stringify({ estado }) });
+    await apiFetch(`/api/rrhh/gastos/${id}/estado`, { method: 'PATCH', headers: hdrs, body: JSON.stringify({ estado }) });
     fetchGastos(); fetchStats();
   };
 
@@ -380,13 +380,13 @@ export default function RRHHPage() {
   const [empleadosList, setEmpleadosList] = useState<any[]>([]);
 
   const fetchDepartamentos = useCallback(async () => {
-    try { const r = await fetch(`${API}/departamentos`, { headers }); const d = await r.json(); setDepartamentos(Array.isArray(d) ? d : []); } catch { /* */ }
+    try { const r = await apiFetch(`${API}/departamentos`, { headers }); const d = await r.json(); setDepartamentos(Array.isArray(d) ? d : []); } catch { /* */ }
   }, []);
   const fetchPuestos = useCallback(async () => {
-    try { const r = await fetch(`${API}/puestos`, { headers }); const d = await r.json(); setPuestos(Array.isArray(d) ? d : []); } catch { /* */ }
+    try { const r = await apiFetch(`${API}/puestos`, { headers }); const d = await r.json(); setPuestos(Array.isArray(d) ? d : []); } catch { /* */ }
   }, []);
   const fetchEmpleadosList = useCallback(async () => {
-    try { const r = await fetch(`${API}/empleados?limit=200`, { headers }); const d = await r.json(); setEmpleadosList(d.data || []); } catch { /* */ }
+    try { const r = await apiFetch(`${API}/empleados?limit=200`, { headers }); const d = await r.json(); setEmpleadosList(d.data || []); } catch { /* */ }
   }, []);
 
   // ===== Dashboard =====
@@ -397,9 +397,9 @@ export default function RRHHPage() {
   const fetchDashboard = useCallback(async () => {
     try {
       const [statsR, ausR, nomR] = await Promise.all([
-        fetch(`${API}/empleados/stats`, { headers }).then(r => r.json()).catch(() => ({ total: 0, ausenciasPendientes: 0, departamentos: [] })),
-        fetch(`${API}/ausencias?limit=5`, { headers }).then(r => r.json()).catch(() => ({ data: [] })),
-        fetch(`${API}/nominas?limit=1&estado=BORRADOR`, { headers }).then(r => r.json()).catch(() => ({ total: 0 })),
+        apiFetch(`${API}/empleados/stats`, { headers }).then(r => r.json()).catch(() => ({ total: 0, ausenciasPendientes: 0, departamentos: [] })),
+        apiFetch(`${API}/ausencias?limit=5`, { headers }).then(r => r.json()).catch(() => ({ data: [] })),
+        apiFetch(`${API}/nominas?limit=1&estado=BORRADOR`, { headers }).then(r => r.json()).catch(() => ({ total: 0 })),
       ]);
       setStats(statsR);
       setRecentAusencias(ausR.data || []);
@@ -426,7 +426,7 @@ export default function RRHHPage() {
     setEmpLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page), limit: '20', ...(empSearchDebounced && { search: empSearchDebounced }), ...(empDeptFilter && { departamentoId: empDeptFilter }) });
-      const r = await fetch(`${API}/empleados?${params}`, { headers });
+      const r = await apiFetch(`${API}/empleados?${params}`, { headers });
       const d = await r.json();
       setEmpData(d.data || []);
       setEmpPage({ page: d.page || 1, total: d.total || 0, totalPages: d.totalPages || 0 });
@@ -435,7 +435,7 @@ export default function RRHHPage() {
 
   const fetchEmpleadoDetail = async (id: string) => {
     try {
-      const r = await fetch(`${API}/empleados/${id}`, { headers });
+      const r = await apiFetch(`${API}/empleados/${id}`, { headers });
       const d = await r.json();
       setSelectedEmp(d);
       setEmpEditForm({ ...d });
@@ -449,7 +449,7 @@ export default function RRHHPage() {
     setSaving(true);
     try {
       const body = { ...empNewForm, jornadaHoras: Number(empNewForm.jornadaHoras), salarioBruto: Number(empNewForm.salarioBruto) };
-      const r = await fetch(`${API}/empleados`, { method: 'POST', headers, body: JSON.stringify(body) });
+      const r = await apiFetch(`${API}/empleados`, { method: 'POST', headers, body: JSON.stringify(body) });
       if (r.ok) { showToast('Empleado creado'); setOverlay(null); fetchEmpleados(); fetchEmpleadosList(); resetEmpNew(); }
       else { const e = await r.json(); showToast('Error: ' + (e.error || 'No se pudo crear')); }
     } catch { showToast('Error de conexión'); } finally { setSaving(false); }
@@ -460,7 +460,7 @@ export default function RRHHPage() {
     if (!selectedEmp) return;
     setSaving(true);
     try {
-      const r = await fetch(`${API}/empleados/${selectedEmp.id}`, { method: 'PUT', headers, body: JSON.stringify(empEditForm) });
+      const r = await apiFetch(`${API}/empleados/${selectedEmp.id}`, { method: 'PUT', headers, body: JSON.stringify(empEditForm) });
       if (r.ok) { showToast('Guardado'); setEmpEditMode(false); fetchEmpleados(); }
       else showToast('Error al guardar');
     } catch { showToast('Error de conexión'); } finally { setSaving(false); }
@@ -480,7 +480,7 @@ export default function RRHHPage() {
     setAusLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page), limit: '20', ...(ausEstado && { estado: ausEstado }), ...(ausTipo && { tipo: ausTipo }) });
-      const r = await fetch(`${API}/ausencias?${params}`, { headers });
+      const r = await apiFetch(`${API}/ausencias?${params}`, { headers });
       const d = await r.json();
       setAusData(d.data || []);
       setAusPage({ page: d.page || 1, total: d.total || 0, totalPages: d.totalPages || 0 });
@@ -488,16 +488,16 @@ export default function RRHHPage() {
   }, [ausEstado, ausTipo]);
 
   const aprobarAusencia = async (id: string) => {
-    try { const r = await fetch(`${API}/ausencias/${id}/aprobar`, { method: 'PATCH', headers }); if (r.ok) { showToast('Ausencia aprobada'); fetchAusencias(ausPage.page); } else { const d = await r.json(); showToast(d.error || 'Error'); } } catch { showToast('Error'); }
+    try { const r = await apiFetch(`${API}/ausencias/${id}/aprobar`, { method: 'PATCH', headers }); if (r.ok) { showToast('Ausencia aprobada'); fetchAusencias(ausPage.page); } else { const d = await r.json(); showToast(d.error || 'Error'); } } catch { showToast('Error'); }
   };
   const rechazarAusencia = async (id: string) => {
-    try { const r = await fetch(`${API}/ausencias/${id}/rechazar`, { method: 'PATCH', headers }); if (r.ok) { showToast('Ausencia rechazada'); fetchAusencias(ausPage.page); } else { const d = await r.json(); showToast(d.error || 'Error'); } } catch { showToast('Error'); }
+    try { const r = await apiFetch(`${API}/ausencias/${id}/rechazar`, { method: 'PATCH', headers }); if (r.ok) { showToast('Ausencia rechazada'); fetchAusencias(ausPage.page); } else { const d = await r.json(); showToast(d.error || 'Error'); } } catch { showToast('Error'); }
   };
   const crearAusencia = async () => {
     if (!ausNewForm.empleadoId || !ausNewForm.desde || !ausNewForm.hasta) { showToast('Empleado, desde y hasta son obligatorios'); return; }
     setSaving(true);
     try {
-      const r = await fetch(`${API}/ausencias`, { method: 'POST', headers, body: JSON.stringify(ausNewForm) });
+      const r = await apiFetch(`${API}/ausencias`, { method: 'POST', headers, body: JSON.stringify(ausNewForm) });
       if (r.ok) { showToast('Ausencia creada'); setOverlay(null); fetchAusencias(); setAusNewForm({ empleadoId: '', tipo: 'VACACIONES', desde: '', hasta: '', motivo: '' }); }
       else { const e = await r.json(); showToast('Error: ' + (e.error || 'No se pudo crear')); }
     } catch { showToast('Error de conexión'); } finally { setSaving(false); }
@@ -525,7 +525,7 @@ export default function RRHHPage() {
     setNomLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page), limit: '20', ...(nomPeriodo && { periodo: nomPeriodo }), ...(nomEstado && { estado: nomEstado }) });
-      const r = await fetch(`${API}/nominas?${params}`, { headers });
+      const r = await apiFetch(`${API}/nominas?${params}`, { headers });
       const d = await r.json();
       const items = d.data || [];
       setNomData(items);
@@ -542,17 +542,17 @@ export default function RRHHPage() {
     if (!nomGenPeriodo) { showToast('Seleccione un periodo'); return; }
     setSaving(true);
     try {
-      const r = await fetch(`${API}/nominas/generar`, { method: 'POST', headers, body: JSON.stringify({ periodo: nomGenPeriodo }) });
+      const r = await apiFetch(`${API}/nominas/generar`, { method: 'POST', headers, body: JSON.stringify({ periodo: nomGenPeriodo }) });
       if (r.ok) { const d = await r.json(); showToast(`${d.count || 'Nóminas'} generadas`); setOverlay(null); fetchNominas(); }
       else { const e = await r.json(); showToast('Error: ' + (e.error || 'No se pudo generar')); }
     } catch { showToast('Error de conexión'); } finally { setSaving(false); }
   };
 
   const aprobarNomina = async (id: string) => {
-    try { const r = await fetch(`${API}/nominas/${id}/aprobar`, { method: 'PATCH', headers }); if (r.ok) { showToast('Nómina aprobada'); fetchNominas(nomPage.page); } else showToast('Error'); } catch { showToast('Error'); }
+    try { const r = await apiFetch(`${API}/nominas/${id}/aprobar`, { method: 'PATCH', headers }); if (r.ok) { showToast('Nómina aprobada'); fetchNominas(nomPage.page); } else showToast('Error'); } catch { showToast('Error'); }
   };
   const pagarNomina = async (id: string) => {
-    try { const r = await fetch(`${API}/nominas/${id}/pagar`, { method: 'PATCH', headers }); if (r.ok) { showToast('Nómina marcada como pagada'); fetchNominas(nomPage.page); } else showToast('Error'); } catch { showToast('Error'); }
+    try { const r = await apiFetch(`${API}/nominas/${id}/pagar`, { method: 'PATCH', headers }); if (r.ok) { showToast('Nómina marcada como pagada'); fetchNominas(nomPage.page); } else showToast('Error'); } catch { showToast('Error'); }
   };
 
   // ===== Departamentos & Puestos =====
@@ -565,25 +565,25 @@ export default function RRHHPage() {
 
   const crearDept = async () => {
     if (!deptNewName.trim()) return;
-    try { const r = await fetch(`${API}/departamentos`, { method: 'POST', headers, body: JSON.stringify({ nombre: deptNewName }) }); if (r.ok) { showToast('Departamento creado'); setDeptNewName(''); fetchDepartamentos(); } else showToast('Error'); } catch { showToast('Error'); }
+    try { const r = await apiFetch(`${API}/departamentos`, { method: 'POST', headers, body: JSON.stringify({ nombre: deptNewName }) }); if (r.ok) { showToast('Departamento creado'); setDeptNewName(''); fetchDepartamentos(); } else showToast('Error'); } catch { showToast('Error'); }
   };
   const editarDept = async (id: string) => {
-    try { const r = await fetch(`${API}/departamentos/${id}`, { method: 'PUT', headers, body: JSON.stringify({ nombre: deptEditName }) }); if (r.ok) { showToast('Actualizado'); setDeptEditId(null); fetchDepartamentos(); } else showToast('Error'); } catch { showToast('Error'); }
+    try { const r = await apiFetch(`${API}/departamentos/${id}`, { method: 'PUT', headers, body: JSON.stringify({ nombre: deptEditName }) }); if (r.ok) { showToast('Actualizado'); setDeptEditId(null); fetchDepartamentos(); } else showToast('Error'); } catch { showToast('Error'); }
   };
   const borrarDept = async (id: string) => {
     if (!confirm('¿Eliminar este departamento?')) return;
-    try { const r = await fetch(`${API}/departamentos/${id}`, { method: 'DELETE', headers }); if (r.ok) { showToast('Eliminado'); fetchDepartamentos(); } else showToast('Error'); } catch { showToast('Error'); }
+    try { const r = await apiFetch(`${API}/departamentos/${id}`, { method: 'DELETE', headers }); if (r.ok) { showToast('Eliminado'); fetchDepartamentos(); } else showToast('Error'); } catch { showToast('Error'); }
   };
   const crearPuesto = async () => {
     if (!puestoNewName.trim()) return;
-    try { const r = await fetch(`${API}/puestos`, { method: 'POST', headers, body: JSON.stringify({ nombre: puestoNewName }) }); if (r.ok) { showToast('Puesto creado'); setPuestoNewName(''); fetchPuestos(); } else showToast('Error'); } catch { showToast('Error'); }
+    try { const r = await apiFetch(`${API}/puestos`, { method: 'POST', headers, body: JSON.stringify({ nombre: puestoNewName }) }); if (r.ok) { showToast('Puesto creado'); setPuestoNewName(''); fetchPuestos(); } else showToast('Error'); } catch { showToast('Error'); }
   };
   const editarPuesto = async (id: string) => {
-    try { const r = await fetch(`${API}/puestos/${id}`, { method: 'PUT', headers, body: JSON.stringify({ nombre: puestoEditName }) }); if (r.ok) { showToast('Actualizado'); setPuestoEditId(null); fetchPuestos(); } else showToast('Error'); } catch { showToast('Error'); }
+    try { const r = await apiFetch(`${API}/puestos/${id}`, { method: 'PUT', headers, body: JSON.stringify({ nombre: puestoEditName }) }); if (r.ok) { showToast('Actualizado'); setPuestoEditId(null); fetchPuestos(); } else showToast('Error'); } catch { showToast('Error'); }
   };
   const borrarPuesto = async (id: string) => {
     if (!confirm('¿Eliminar este puesto?')) return;
-    try { const r = await fetch(`${API}/puestos/${id}`, { method: 'DELETE', headers }); if (r.ok) { showToast('Eliminado'); fetchPuestos(); } else showToast('Error'); } catch { showToast('Error'); }
+    try { const r = await apiFetch(`${API}/puestos/${id}`, { method: 'DELETE', headers }); if (r.ok) { showToast('Eliminado'); fetchPuestos(); } else showToast('Error'); } catch { showToast('Error'); }
   };
 
   // ===== Effects =====

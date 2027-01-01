@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Search, Plus, RefreshCw, Users, Phone, Mail, Calendar, ChevronRight, X, Save } from 'lucide-react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
 const inp = 'w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500';
 
@@ -35,7 +35,7 @@ export default function EmpleadosPage() {
     setLoading(true);
     try {
       const params = new URLSearchParams({ search });
-      const r = await fetch(API + '/config/usuarios?' + params, { headers }).then(r => r.json());
+      const r = await apiFetch(API + '/config/usuarios?' + params, { headers }).then(r => r.json());
       setData(Array.isArray(r) ? r : (r.data || []));
     } catch { setData([]); } finally { setLoading(false); }
   }, [search]);
@@ -51,7 +51,7 @@ export default function EmpleadosPage() {
     if (!newForm.nombre || !newForm.email || !newForm.password) { showToast('Nombre, email y password son obligatorios'); return; }
     setSaving(true);
     try {
-      const r = await fetch(API + '/config/usuarios', { method: 'POST', headers, body: JSON.stringify(newForm) });
+      const r = await apiFetch(API + '/config/usuarios', { method: 'POST', headers, body: JSON.stringify(newForm) });
       if (r.ok) { showToast('Usuario creado correctamente'); setShowNew(false); setNewForm({ nombre: '', email: '', password: '', rol: 'EMPLEADO', telefono: '', cargo: '' }); cargar(); }
       else { const e = await r.json(); showToast('Error: ' + (e.error || 'No se pudo crear')); }
     } finally { setSaving(false); }
@@ -60,7 +60,7 @@ export default function EmpleadosPage() {
   const guardarEdicion = async () => {
     setSaving(true);
     try {
-      const r = await fetch(API + '/config/usuarios/' + selected.id, { method: 'PUT', headers, body: JSON.stringify(editForm) });
+      const r = await apiFetch(API + '/config/usuarios/' + selected.id, { method: 'PUT', headers, body: JSON.stringify(editForm) });
       if (r.ok) { showToast('Guardado correctamente'); setEditMode(false); cargar(); }
       else showToast('Error al guardar');
     } finally { setSaving(false); }

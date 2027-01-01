@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -135,7 +136,7 @@ function AbrirCajaScreen({ onOpened }: { onOpened: (caja: Caja) => void }) {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/tpv/caja/abrir', {
+      const res = await apiFetch('/api/tpv/caja/abrir', {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify({ nombre, fondoInicial: parseFloat(fondoInicial) || 0 }),
@@ -345,7 +346,7 @@ function Historial({ cajaId }: { cajaId: number }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `/api/tpv/tickets?desde=${today()}&cajaId=${cajaId}`,
         { headers: authHeaders() }
       );
@@ -465,7 +466,7 @@ function InformeXModal({ caja, onClose, toast }: { caja: Caja; onClose: () => vo
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`/api/tpv/informe-x/${caja.id}`, { method: 'POST', headers: authHeaders() });
+        const res = await apiFetch(`/api/tpv/informe-x/${caja.id}`, { method: 'POST', headers: authHeaders() });
         if (!res.ok) throw new Error(`Error ${res.status}`);
         setData(await res.json());
       } catch (e: any) {
@@ -547,7 +548,7 @@ function CerrarCajaModal({
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`/api/tpv/informe-x/${caja.id}`, { method: 'POST', headers: authHeaders() });
+        const res = await apiFetch(`/api/tpv/informe-x/${caja.id}`, { method: 'POST', headers: authHeaders() });
         if (res.ok) setData(await res.json());
       } catch {} finally { setInfoLoading(false); }
     })();
@@ -559,7 +560,7 @@ function CerrarCajaModal({
       const body: any = {};
       const contado = parseFloat(cierreReal);
       if (!isNaN(contado)) body.efectivoContado = contado;
-      const res = await fetch(`/api/tpv/informe-z/${caja.id}`, {
+      const res = await apiFetch(`/api/tpv/informe-z/${caja.id}`, {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify(body),
@@ -711,7 +712,7 @@ function CierresHistorial({ cajaId }: { cajaId?: string }) {
     setLoading(true);
     try {
       const params = cajaId ? `?cajaId=${cajaId}&limit=20` : '?limit=20';
-      const res = await fetch(`/api/tpv/cierres${params}`, { headers: authHeaders() });
+      const res = await apiFetch(`/api/tpv/cierres${params}`, { headers: authHeaders() });
       if (res.ok) setCierres(await res.json());
     } catch { /* ignore */ } finally { setLoading(false); }
   }, [cajaId]);
@@ -813,7 +814,7 @@ export default function TPVPage() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch('/api/tpv/caja/activa', { headers: authHeaders() });
+        const res = await apiFetch('/api/tpv/caja/activa', { headers: authHeaders() });
         if (res.ok) {
           const data = await res.json();
           setCaja(data || null);
@@ -831,7 +832,7 @@ export default function TPVPage() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch('/api/articulos/familias', { headers: authHeaders() });
+        const res = await apiFetch('/api/articulos/familias', { headers: authHeaders() });
         if (res.ok) {
           const data = await res.json();
           setFamilias(Array.isArray(data) ? data : data.familias || []);
@@ -850,7 +851,7 @@ export default function TPVPage() {
       const params = new URLSearchParams();
       if (q) params.set('search', q);
       if (familiaActiva) params.set('familiaId', String(familiaActiva));
-      const res = await fetch(`/api/tpv/articulos-rapidos?${params}`, { headers: authHeaders() });
+      const res = await apiFetch(`/api/tpv/articulos-rapidos?${params}`, { headers: authHeaders() });
       if (res.ok) {
         const data = await res.json();
         setArticulos(Array.isArray(data) ? data : data.articulos || []);
@@ -961,7 +962,7 @@ export default function TPVPage() {
         efectivo: formaPago === 'EFECTIVO' ? efectivoNum : undefined,
       };
 
-      const res = await fetch('/api/tpv/ticket', {
+      const res = await apiFetch('/api/tpv/ticket', {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify(body),

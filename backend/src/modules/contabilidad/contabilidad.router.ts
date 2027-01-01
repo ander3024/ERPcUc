@@ -1,8 +1,7 @@
+import { prisma } from '../../config/database';
 import { Router, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Resumen contable
 router.get('/resumen', async (req: any, res: Response) => {

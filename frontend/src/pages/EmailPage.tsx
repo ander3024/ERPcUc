@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Mail, Send, Inbox, Loader2, RefreshCw, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 interface Email {
   id: string;
@@ -25,7 +23,7 @@ export default function EmailPage() {
   const [configOk, setConfigOk] = useState<boolean | null>(null);
 
   useEffect(() => {
-    fetch(API + '/email/config', { headers: hdrs() })
+    apiFetch(API + '/email/config', { headers: authHeaders() })
       .then(r => r.json())
       .then(d => setConfigOk(d.configurado))
       .catch(() => setConfigOk(false));
@@ -35,7 +33,7 @@ export default function EmailPage() {
   const fetchEmails = async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/email/bandeja?limite=30', { headers: hdrs() });
+      const r = await apiFetch(API + '/email/bandeja?limite=30', { headers: authHeaders() });
       const d = await r.json();
       setEmails(Array.isArray(d) ? d : []);
     } catch {} finally { setLoading(false); }
@@ -45,8 +43,8 @@ export default function EmailPage() {
     if (!form.para || !form.asunto) return toast.error('Completa los campos obligatorios');
     setSending(true);
     try {
-      const r = await fetch(API + '/email/enviar', {
-        method: 'POST', headers: hdrs(),
+      const r = await apiFetch(API + '/email/enviar', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ para: form.para, asunto: form.asunto, cuerpo_html: form.cuerpo }),
       });
       const d = await r.json();

@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FileText, ShoppingBag, Truck, Receipt, CreditCard, TrendingUp, Euro, AlertCircle, ArrowRight, Plus } from 'lucide-react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 
 export default function VentasPage() {
@@ -16,13 +16,13 @@ export default function VentasPage() {
     (async () => {
       try {
         const [pres, ped, alb, fact, cob] = await Promise.all([
-          fetch(API + '/ventas/presupuestos?limit=1', { headers }).then(r => r.json()),
-          fetch(API + '/ventas/pedidos?limit=1', { headers }).then(r => r.json()),
-          fetch(API + '/ventas/albaranes?limit=1', { headers }).then(r => r.json()),
-          fetch(API + '/ventas/facturas?limit=1', { headers }).then(r => r.json()),
-          fetch(API + '/ventas/cobros?limit=1', { headers }).then(r => r.json()),
+          apiFetch(API + '/ventas/presupuestos?limit=1', { headers }).then(r => r.json()),
+          apiFetch(API + '/ventas/pedidos?limit=1', { headers }).then(r => r.json()),
+          apiFetch(API + '/ventas/albaranes?limit=1', { headers }).then(r => r.json()),
+          apiFetch(API + '/ventas/facturas?limit=1', { headers }).then(r => r.json()),
+          apiFetch(API + '/ventas/cobros?limit=1', { headers }).then(r => r.json()),
         ]);
-        const factStats = await fetch(API + '/ventas/facturas/stats', { headers }).then(r => r.json()).catch(() => ({}));
+        const factStats = await apiFetch(API + '/ventas/facturas/stats', { headers }).then(r => r.json()).catch(() => ({}));
         setStats({
           presupuestos: pres.pagination?.total || 0,
           pedidos: ped.pagination?.total || 0,

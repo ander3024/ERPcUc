@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Activity, Database, Server, HardDrive, Cpu, MemoryStick, RefreshCw, CheckCircle, XCircle, Clock, Package, Users, FileText, Building2 } from 'lucide-react';
 import { api } from '../../services/api';
 import clsx from 'clsx';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
 export default function EstadoSistemaPage() {
   const [tab, setTab] = useState<'health' | 'info' | 'db'>('health');

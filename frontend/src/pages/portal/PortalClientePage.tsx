@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { FileText, Download, Truck, ClipboardList, User, HelpCircle, CheckCircle, Send } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
 
 interface Factura { id: string; numeroCompleto: string; fecha: string; fechaVencimiento: string | null; total: number; estado: string; pendiente: number }
 interface Albaran { id: string; numero: string; fecha: string; total: number; estado: string }
@@ -43,7 +43,7 @@ export default function PortalClientePage() {
     setLoginLoading(true);
     setLoginError('');
     try {
-      const r = await fetch(`${API}/portal/login`, {
+      const r = await apiFetch(`${API}/portal/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(loginForm),
@@ -74,11 +74,11 @@ export default function PortalClientePage() {
     setLoading(true);
     const f = async () => {
       try {
-        if (tab === 'cuenta') { const r = await fetch(api('/cuenta')); if (r.ok) setCuenta(await r.json()); }
-        if (tab === 'facturas') { const r = await fetch(api('/facturas')); if (r.ok) setFacturas(await r.json()); }
-        if (tab === 'albaranes') { const r = await fetch(api('/albaranes')); if (r.ok) setAlbaranes(await r.json()); }
-        if (tab === 'presupuestos') { const r = await fetch(api('/presupuestos')); if (r.ok) setPresupuestos(await r.json()); }
-        if (tab === 'soporte') { const r = await fetch(api('/soporte')); if (r.ok) setTickets(await r.json()); }
+        if (tab === 'cuenta') { const r = await apiFetch(api('/cuenta')); if (r.ok) setCuenta(await r.json()); }
+        if (tab === 'facturas') { const r = await apiFetch(api('/facturas')); if (r.ok) setFacturas(await r.json()); }
+        if (tab === 'albaranes') { const r = await apiFetch(api('/albaranes')); if (r.ok) setAlbaranes(await r.json()); }
+        if (tab === 'presupuestos') { const r = await apiFetch(api('/presupuestos')); if (r.ok) setPresupuestos(await r.json()); }
+        if (tab === 'soporte') { const r = await apiFetch(api('/soporte')); if (r.ok) setTickets(await r.json()); }
       } catch { toast.error('Error cargando datos'); }
       setLoading(false);
     };
@@ -87,21 +87,21 @@ export default function PortalClientePage() {
 
   const aceptarPresupuesto = async (id: string) => {
     try {
-      const r = await fetch(api(`/presupuestos/${id}/aceptar`), { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      const r = await apiFetch(api(`/presupuestos/${id}/aceptar`), { method: 'POST', headers: { 'Content-Type': 'application/json' } });
       if (!r.ok) throw new Error((await r.json()).error);
       toast.success('Presupuesto aceptado');
-      const res = await fetch(api('/presupuestos')); if (res.ok) setPresupuestos(await res.json());
+      const res = await apiFetch(api('/presupuestos')); if (res.ok) setPresupuestos(await res.json());
     } catch (e: any) { toast.error(e.message); }
   };
 
   const crearTicket = async () => {
     if (!ticketForm.asunto) { toast.error('Escribe un asunto'); return; }
     try {
-      const r = await fetch(api('/soporte'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ticketForm) });
+      const r = await apiFetch(api('/soporte'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ticketForm) });
       if (!r.ok) throw new Error((await r.json()).error);
       toast.success('Consulta enviada');
       setShowTicketForm(false); setTicketForm({ asunto: '', descripcion: '', prioridad: 'MEDIA' });
-      const res = await fetch(api('/soporte')); if (res.ok) setTickets(await res.json());
+      const res = await apiFetch(api('/soporte')); if (res.ok) setTickets(await res.json());
     } catch (e: any) { toast.error(e.message); }
   };
 

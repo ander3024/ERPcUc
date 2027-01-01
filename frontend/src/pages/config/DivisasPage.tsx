@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Coins, Plus, RefreshCw, ArrowRightLeft, TrendingUp, X, ToggleLeft, ToggleRight } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 interface Divisa { id: string; codigo: string; nombre: string; simbolo: string; tasaCambio: number; activa: boolean; updatedAt: string; }
 
@@ -21,7 +19,7 @@ export default function DivisasPage() {
   const cargar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/divisas/all`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/divisas/all`, { headers: authHeaders() });
       if (r.ok) setDivisas(await r.json());
     } catch { toast.error('Error al cargar'); }
     setLoading(false);
@@ -31,7 +29,7 @@ export default function DivisasPage() {
 
   const crear = async () => {
     try {
-      const r = await fetch(`${API}/divisas`, { method: 'POST', headers: hdrs(),
+      const r = await apiFetch(`${API}/divisas`, { method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ ...form, tasaCambio: parseFloat(form.tasaCambio) }) });
       if (!r.ok) throw new Error((await r.json()).error);
       toast.success('Divisa creada');
@@ -42,7 +40,7 @@ export default function DivisasPage() {
 
   const actualizarTasa = async (id: string) => {
     try {
-      const r = await fetch(`${API}/divisas/${id}/tasa`, { method: 'PUT', headers: hdrs(),
+      const r = await apiFetch(`${API}/divisas/${id}/tasa`, { method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ tasaCambio: parseFloat(editTasa) }) });
       if (!r.ok) throw new Error((await r.json()).error);
       toast.success('Tasa actualizada');
@@ -53,14 +51,14 @@ export default function DivisasPage() {
 
   const toggle = async (id: string) => {
     try {
-      await fetch(`${API}/divisas/${id}/toggle`, { method: 'PUT', headers: hdrs() });
+      await apiFetch(`${API}/divisas/${id}/toggle`, { method: 'PUT', headers: authHeaders() });
       cargar();
     } catch {}
   };
 
   const convertir = async () => {
     try {
-      const r = await fetch(`${API}/divisas/convertir`, { method: 'POST', headers: hdrs(),
+      const r = await apiFetch(`${API}/divisas/convertir`, { method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ importe: parseFloat(conv.importe), deDivisa: conv.de, aDivisa: conv.a }) });
       if (!r.ok) throw new Error((await r.json()).error);
       const d = await r.json();
@@ -71,7 +69,7 @@ export default function DivisasPage() {
 
   const seed = async () => {
     try {
-      await fetch(`${API}/divisas/seed`, { method: 'POST', headers: hdrs() });
+      await apiFetch(`${API}/divisas/seed`, { method: 'POST', headers: authHeaders() });
       toast.success('Divisas predeterminadas creadas');
       cargar();
     } catch {}

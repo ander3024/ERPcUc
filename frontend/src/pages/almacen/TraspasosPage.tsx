@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { ArrowRightLeft, Plus, Truck, Package, CheckCircle2, Clock, Search, X, ChevronDown, ChevronRight, Send, PackageCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 interface Almacen { id: string; codigo: string; nombre: string; direccion?: string; principal: boolean; }
 interface Linea { id: string; articuloId: string; cantidad: number; cantidadRecibida: number; observaciones?: string; }
@@ -47,8 +45,8 @@ export default function TraspasosPage() {
       if (filtroEstado) qs.set('estado', filtroEstado);
       if (search) qs.set('search', search);
       const [tRes, aRes] = await Promise.all([
-        fetch(`${API}/almacen/traspasos?${qs}`, { headers: hdrs() }),
-        fetch(`${API}/almacen/almacenes`, { headers: hdrs() }),
+        apiFetch(`${API}/almacen/traspasos?${qs}`, { headers: authHeaders() }),
+        apiFetch(`${API}/almacen/almacenes`, { headers: authHeaders() }),
       ]);
       if (tRes.ok) setTraspasos(await tRes.json());
       if (aRes.ok) setAlmacenes(await aRes.json());
@@ -62,7 +60,7 @@ export default function TraspasosPage() {
     setArtSearch(q);
     if (q.length < 2) { setArtResults([]); return; }
     try {
-      const r = await fetch(`${API}/articulos?search=${encodeURIComponent(q)}&limit=10`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/articulos?search=${encodeURIComponent(q)}&limit=10`, { headers: authHeaders() });
       if (r.ok) { const d = await r.json(); setArtResults(d.articulos || d); }
     } catch {}
   };
@@ -78,8 +76,8 @@ export default function TraspasosPage() {
       toast.error('Complete origen, destino y al menos una línea'); return;
     }
     try {
-      const r = await fetch(`${API}/almacen/traspasos`, {
-        method: 'POST', headers: hdrs(),
+      const r = await apiFetch(`${API}/almacen/traspasos`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ almacenOrigenId: form.almacenOrigenId, almacenDestinoId: form.almacenDestinoId, observaciones: form.observaciones, lineas: form.lineas.map(l => ({ articuloId: l.articuloId, cantidad: l.cantidad })) }),
       });
       if (!r.ok) throw new Error((await r.json()).error);
@@ -92,7 +90,7 @@ export default function TraspasosPage() {
 
   const crearAlmacen = async () => {
     try {
-      const r = await fetch(`${API}/almacen/almacenes`, { method: 'POST', headers: hdrs(), body: JSON.stringify(almacenForm) });
+      const r = await apiFetch(`${API}/almacen/almacenes`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(almacenForm) });
       if (!r.ok) throw new Error((await r.json()).error);
       toast.success('Almacén creado');
       setShowAlmacenModal(false);
@@ -103,7 +101,7 @@ export default function TraspasosPage() {
 
   const enviar = async (id: string) => {
     try {
-      const r = await fetch(`${API}/almacen/traspasos/${id}/enviar`, { method: 'PUT', headers: hdrs() });
+      const r = await apiFetch(`${API}/almacen/traspasos/${id}/enviar`, { method: 'PUT', headers: authHeaders() });
       if (!r.ok) throw new Error((await r.json()).error);
       toast.success('Traspaso enviado');
       cargar();
@@ -112,8 +110,8 @@ export default function TraspasosPage() {
 
   const recibir = async (id: string, lineas: Linea[]) => {
     try {
-      const r = await fetch(`${API}/almacen/traspasos/${id}/recibir`, {
-        method: 'PUT', headers: hdrs(),
+      const r = await apiFetch(`${API}/almacen/traspasos/${id}/recibir`, {
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ lineas: lineas.map(l => ({ lineaId: l.id, cantidadRecibida: l.cantidad })) }),
       });
       if (!r.ok) throw new Error((await r.json()).error);

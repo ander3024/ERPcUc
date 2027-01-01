@@ -4,9 +4,8 @@ import {
   Zap, Code2, BookOpen, Shield, RefreshCw, ChevronDown, ChevronRight,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
 const H = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const METHOD_BADGE: Record<string, string> = {
@@ -154,36 +153,36 @@ export default function APIPage() {
     }
   }, [tab]);
 
-  const loadWebhooks = () => fetch(`${API}/webhooks`, { headers: H() }).then(r => r.json()).then(setWebhooks).catch(() => {});
-  const loadEventos = () => fetch(`${API}/webhooks/eventos`, { headers: H() }).then(r => r.json()).then(setEventos).catch(() => {});
+  const loadWebhooks = () => apiFetch(`${API}/webhooks`, { headers: H() }).then(r => r.json()).then(setWebhooks).catch(() => {});
+  const loadEventos = () => apiFetch(`${API}/webhooks/eventos`, { headers: H() }).then(r => r.json()).then(setEventos).catch(() => {});
 
   const createWebhook = async () => {
     if (!form.nombre || !form.url || !form.eventos.length) { toast.error('Completa todos los campos'); return; }
-    const res = await fetch(`${API}/webhooks`, { method: 'POST', headers: H(), body: JSON.stringify(form) });
+    const res = await apiFetch(`${API}/webhooks`, { method: 'POST', headers: H(), body: JSON.stringify(form) });
     if (res.ok) { toast.success('Webhook creado'); setShowModal(false); setForm({ nombre: '', url: '', eventos: [] }); loadWebhooks(); }
     else toast.error('Error creando webhook');
   };
 
   const deleteWebhook = async (id: string) => {
-    await fetch(`${API}/webhooks/${id}`, { method: 'DELETE', headers: H() });
+    await apiFetch(`${API}/webhooks/${id}`, { method: 'DELETE', headers: H() });
     toast.success('Webhook eliminado');
     loadWebhooks();
   };
 
   const testWebhook = async (id: string) => {
-    const res = await fetch(`${API}/webhooks/${id}/test`, { method: 'POST', headers: H() });
+    const res = await apiFetch(`${API}/webhooks/${id}/test`, { method: 'POST', headers: H() });
     if (res.ok) toast.success('Test enviado');
     else toast.error('Error enviando test');
   };
 
   const toggleWebhook = async (id: string, activo: boolean) => {
-    await fetch(`${API}/webhooks/${id}`, { method: 'PUT', headers: H(), body: JSON.stringify({ activo: !activo }) });
+    await apiFetch(`${API}/webhooks/${id}`, { method: 'PUT', headers: H(), body: JSON.stringify({ activo: !activo }) });
     loadWebhooks();
   };
 
   const loadLogs = async (id: string) => {
     setLogWebhookId(id);
-    const res = await fetch(`${API}/webhooks/${id}/logs`, { headers: H() });
+    const res = await apiFetch(`${API}/webhooks/${id}/logs`, { headers: H() });
     setLogs(await res.json());
   };
 
@@ -288,7 +287,7 @@ export default function APIPage() {
               <div>
                 <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-2">JavaScript / Node.js</p>
                 <pre className="bg-slate-950 rounded-lg p-4 text-sm font-mono text-slate-300 overflow-x-auto">
-{`const res = await fetch('${window.location.origin}/api/clientes', {
+{`const res = await apiFetch('${window.location.origin}/api/clientes', {
   headers: { 'Authorization': 'Bearer ' + token }
 });
 const clientes = await res.json();`}

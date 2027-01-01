@@ -1,10 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { TrendingUp, Plus, Pencil, Trash2, X, Save, BarChart3, Users, ChevronDown, ChevronUp } from 'lucide-react';
 import clsx from 'clsx';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 interface Tramo { id?: string; importeDesde: number; importeHasta: number | null; porcentaje: number; }
 interface RappelConfig { id: string; nombre: string; clienteId: string | null; grupoCliente: string | null; periodo: string; activo: boolean; tramos: Tramo[]; cliente?: { id: string; nombre: string; codigo: string } | null; }
@@ -29,13 +27,13 @@ export default function RappelsPage() {
 
   const fetchConfigs = useCallback(async () => {
     setLoading(true);
-    try { const res = await fetch(`${API}/precios/rappels`, { headers: headers() }); setConfigs(await res.json()); } catch { /* */ }
+    try { const res = await apiFetch(`${API}/precios/rappels`, { headers: authHeaders() }); setConfigs(await res.json()); } catch { /* */ }
     setLoading(false);
   }, []);
 
   const fetchResumen = useCallback(async () => {
     setLoading(true);
-    try { const res = await fetch(`${API}/precios/rappels/resumen`, { headers: headers() }); setResumen(await res.json()); } catch { /* */ }
+    try { const res = await apiFetch(`${API}/precios/rappels/resumen`, { headers: authHeaders() }); setResumen(await res.json()); } catch { /* */ }
     setLoading(false);
   }, []);
 
@@ -60,14 +58,14 @@ export default function RappelsPage() {
     if (!data.clienteId) delete data.clienteId;
     if (!data.grupoCliente) delete data.grupoCliente;
     const url = editId ? `${API}/precios/rappels/${editId}` : `${API}/precios/rappels`;
-    await fetch(url, { method: editId ? 'PUT' : 'POST', headers: headers(), body: JSON.stringify(data) });
+    await apiFetch(url, { method: editId ? 'PUT' : 'POST', headers: authHeaders(), body: JSON.stringify(data) });
     setModal(false);
     fetchConfigs();
   };
 
   const del = async (id: string) => {
     if (!confirm('Eliminar configuración de rappel?')) return;
-    await fetch(`${API}/precios/rappels/${id}`, { method: 'DELETE', headers: headers() });
+    await apiFetch(`${API}/precios/rappels/${id}`, { method: 'DELETE', headers: authHeaders() });
     fetchConfigs();
   };
 

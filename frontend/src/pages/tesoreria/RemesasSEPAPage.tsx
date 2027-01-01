@@ -3,12 +3,10 @@ import { Banknote, Plus, Download, Send, FileText, RefreshCw, ChevronRight, X, S
 import toast from 'react-hot-toast';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Tooltip } from '../../components/ui/Tooltip';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const ESTADOS: Record<string, { label: string; color: string }> = {
   BORRADOR:          { label: 'Borrador',          color: 'bg-slate-500/20 text-slate-300 border-slate-500/30' },
@@ -44,7 +42,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const cargar = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/remesas/' + id, { headers: headers() });
+      const r = await apiFetch(API + '/remesas/' + id, { headers: authHeaders() });
       if (r.ok) setRemesa(await r.json());
     } catch {}
     setLoading(false);
@@ -54,7 +52,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
 
   const cargarFacturasDisponibles = async () => {
     try {
-      const r = await fetch(API + '/remesas/facturas-disponibles?search=' + encodeURIComponent(facturasSearch), { headers: headers() });
+      const r = await apiFetch(API + '/remesas/facturas-disponibles?search=' + encodeURIComponent(facturasSearch), { headers: authHeaders() });
       if (r.ok) setFacturasDisponibles(await r.json());
     } catch {}
   };
@@ -67,8 +65,8 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     if (selectedFacturas.size === 0) return;
     setAddLoading(true);
     try {
-      const r = await fetch(API + '/remesas/' + id + '/facturas', {
-        method: 'POST', headers: headers(),
+      const r = await apiFetch(API + '/remesas/' + id + '/facturas', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ facturaIds: Array.from(selectedFacturas) }),
       });
       if (r.ok) {
@@ -88,7 +86,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const generarXML = async () => {
     setActionLoading('generar');
     try {
-      const r = await fetch(API + '/remesas/' + id + '/generar-xml', { method: 'POST', headers: headers() });
+      const r = await apiFetch(API + '/remesas/' + id + '/generar-xml', { method: 'POST', headers: authHeaders() });
       if (r.ok) { toast.success('XML SEPA generado'); cargar(); onRefresh(); }
       else { const d = await r.json().catch(() => ({})); toast.error(d.error || 'Error generando XML'); }
     } catch { toast.error('Error generando XML'); }
@@ -97,7 +95,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
 
   const descargarXML = async () => {
     try {
-      const r = await fetch(API + '/remesas/' + id + '/descargar-xml', { headers: headers() });
+      const r = await apiFetch(API + '/remesas/' + id + '/descargar-xml', { headers: authHeaders() });
       if (!r.ok) { toast.error('Error descargando XML'); return; }
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
@@ -112,7 +110,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const marcarEnviada = async () => {
     setActionLoading('enviar');
     try {
-      const r = await fetch(API + '/remesas/' + id + '/enviar', { method: 'PUT', headers: headers() });
+      const r = await apiFetch(API + '/remesas/' + id + '/enviar', { method: 'PUT', headers: authHeaders() });
       if (r.ok) { toast.success('Remesa marcada como enviada'); cargar(); onRefresh(); }
       else toast.error('Error');
     } catch { toast.error('Error'); }
@@ -123,7 +121,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     if (!confirm('¿Eliminar esta remesa?')) return;
     setActionLoading('delete');
     try {
-      const r = await fetch(API + '/remesas/' + id, { method: 'DELETE', headers: headers() });
+      const r = await apiFetch(API + '/remesas/' + id, { method: 'DELETE', headers: authHeaders() });
       if (r.ok) { toast.success('Remesa eliminada'); onClose(); onRefresh(); }
       else toast.error('Error eliminando');
     } catch { toast.error('Error'); }
@@ -132,7 +130,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
 
   const eliminarRecibo = async (reciboId: string) => {
     try {
-      const r = await fetch(API + '/remesas/' + id + '/recibos/' + reciboId, { method: 'DELETE', headers: headers() });
+      const r = await apiFetch(API + '/remesas/' + id + '/recibos/' + reciboId, { method: 'DELETE', headers: authHeaders() });
       if (r.ok) { cargar(); onRefresh(); }
       else toast.error('Error');
     } catch {}
@@ -141,8 +139,8 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const registrarDevolucion = async (reciboId: string) => {
     const motivo = devMotivo[reciboId] || 'Devolucion bancaria';
     try {
-      const r = await fetch(API + '/remesas/recibos/' + reciboId + '/devolucion', {
-        method: 'PUT', headers: headers(),
+      const r = await apiFetch(API + '/remesas/recibos/' + reciboId + '/devolucion', {
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ motivo }),
       });
       if (r.ok) { toast.success('Devolucion registrada'); cargar(); onRefresh(); }
@@ -310,8 +308,8 @@ export default function RemesasSEPAPage() {
       if (search) params.set('search', search);
       if (estadoFilter) params.set('estado', estadoFilter);
       const [dr, sr] = await Promise.all([
-        fetch(API + '/remesas?' + params, { headers: headers() }).then(r => r.ok ? r.json() : []),
-        fetch(API + '/remesas/stats', { headers: headers() }).then(r => r.ok ? r.json() : {}),
+        apiFetch(API + '/remesas?' + params, { headers: authHeaders() }).then(r => r.ok ? r.json() : []),
+        apiFetch(API + '/remesas/stats', { headers: authHeaders() }).then(r => r.ok ? r.json() : {}),
       ]);
       setData(Array.isArray(dr) ? dr : dr.data || []);
       setStats(sr);
@@ -323,7 +321,7 @@ export default function RemesasSEPAPage() {
 
   const cargarCuentas = async () => {
     try {
-      const r = await fetch(API + '/tesoreria/cuentas-bancarias', { headers: headers() });
+      const r = await apiFetch(API + '/tesoreria/cuentas-bancarias', { headers: authHeaders() });
       if (r.ok) setCuentas(await r.json());
     } catch {}
   };
@@ -332,7 +330,7 @@ export default function RemesasSEPAPage() {
     if (!nuevaForm.cuentaBancariaId) { toast.error('Selecciona una cuenta bancaria'); return; }
     setCreando(true);
     try {
-      const r = await fetch(API + '/remesas', { method: 'POST', headers: headers(), body: JSON.stringify(nuevaForm) });
+      const r = await apiFetch(API + '/remesas', { method: 'POST', headers: authHeaders(), body: JSON.stringify(nuevaForm) });
       if (r.ok) {
         const d = await r.json();
         toast.success('Remesa creada');

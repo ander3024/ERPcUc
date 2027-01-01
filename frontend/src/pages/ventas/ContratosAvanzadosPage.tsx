@@ -3,10 +3,8 @@ import {
   LineChart, Line, PieChart, Pie, Cell, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n);
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
@@ -31,11 +29,11 @@ export default function ContratosAvanzadosPage() {
     setLoading(true);
     try {
       const [d, m, c, p, ch] = await Promise.all([
-        fetch(`${API}/contratos-avanzados/dashboard`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/contratos-avanzados/mrr`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/contratos-avanzados`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/contratos-avanzados/proximas-renovaciones`, { headers: headers() }).then(r => r.json()),
-        fetch(`${API}/contratos-avanzados/churn`, { headers: headers() }).then(r => r.json()),
+        apiFetch(`${API}/contratos-avanzados/dashboard`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/contratos-avanzados/mrr`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/contratos-avanzados`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/contratos-avanzados/proximas-renovaciones`, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(`${API}/contratos-avanzados/churn`, { headers: authHeaders() }).then(r => r.json()),
       ]);
       setDashboard(d);
       setMrr(Array.isArray(m) ? m : []);
@@ -50,15 +48,15 @@ export default function ContratosAvanzadosPage() {
 
   const cargarDetalle = async (id: string) => {
     if (expandedId === id) { setExpandedId(null); setDetalle(null); return; }
-    const r = await fetch(`${API}/contratos-avanzados/${id}`, { headers: headers() });
+    const r = await apiFetch(`${API}/contratos-avanzados/${id}`, { headers: authHeaders() });
     setDetalle(await r.json());
     setExpandedId(id);
   };
 
   const crearSLA = async () => {
     if (!expandedId) return;
-    await fetch(`${API}/contratos-avanzados/${expandedId}/sla`, {
-      method: 'POST', headers: headers(), body: JSON.stringify(slaForm),
+    await apiFetch(`${API}/contratos-avanzados/${expandedId}/sla`, {
+      method: 'POST', headers: authHeaders(), body: JSON.stringify(slaForm),
     });
     setModalSLA(false);
     setSlaForm({ nombre: '', metrica: 'DISPONIBILIDAD', objetivo: 99.9, unidad: 'PORCENTAJE', penalizacion: 0 });
@@ -66,27 +64,27 @@ export default function ContratosAvanzadosPage() {
   };
 
   const eliminarSLA = async (slaId: string) => {
-    await fetch(`${API}/contratos-avanzados/sla/${slaId}`, { method: 'DELETE', headers: headers() });
+    await apiFetch(`${API}/contratos-avanzados/sla/${slaId}`, { method: 'DELETE', headers: authHeaders() });
     if (expandedId) cargarDetalle(expandedId);
   };
 
   const renovar = async () => {
     if (!modalRenovar) return;
-    await fetch(`${API}/contratos-avanzados/${modalRenovar}/renovar`, {
-      method: 'POST', headers: headers(), body: JSON.stringify(renForm),
+    await apiFetch(`${API}/contratos-avanzados/${modalRenovar}/renovar`, {
+      method: 'POST', headers: authHeaders(), body: JSON.stringify(renForm),
     });
     setModalRenovar(null);
     cargar();
   };
 
   const aprobarRenovacion = async (renId: string) => {
-    await fetch(`${API}/contratos-avanzados/renovacion/${renId}/aprobar`, { method: 'POST', headers: headers() });
+    await apiFetch(`${API}/contratos-avanzados/renovacion/${renId}/aprobar`, { method: 'POST', headers: authHeaders() });
     cargar();
     if (expandedId) cargarDetalle(expandedId);
   };
 
   const rechazarRenovacion = async (renId: string) => {
-    await fetch(`${API}/contratos-avanzados/renovacion/${renId}/rechazar`, { method: 'POST', headers: headers() });
+    await apiFetch(`${API}/contratos-avanzados/renovacion/${renId}/rechazar`, { method: 'POST', headers: authHeaders() });
     cargar();
     if (expandedId) cargarDetalle(expandedId);
   };

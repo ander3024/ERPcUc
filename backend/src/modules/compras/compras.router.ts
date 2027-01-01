@@ -1,5 +1,5 @@
+import { prisma } from '../../config/database';
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { asientoFacturaCompra, asientoPago } from '../../services/contabilidad.service';
 import { solicitarAprobacion } from '../aprobaciones/aprobaciones.service';
 import { generarFacturaCompraPDF } from './factura-compra-pdf.generator';
@@ -7,7 +7,6 @@ import { generarPedidoCompraPDF } from './pedido-compra-pdf.generator';
 import { generarAlbaranCompraPDF } from './albaran-compra-pdf.generator';
 import { parseFacturaeXML } from '../facturas/facturae.parser';
 
-const prisma = new PrismaClient();
 const router = Router();
 // authMiddleware ya aplicado en app.ts
 
@@ -119,7 +118,10 @@ router.get('/proveedores/:id/resumen', async (req, res) => {
       articulosHabituales,
       mediaPago,
     });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    console.error('Error resumen proveedor:', e.message);
+    res.status(500).json({ error: 'Error cargando resumen del proveedor' });
+  }
 });
 
 router.get('/proveedores/:id/facturas-compra', async (req, res) => {

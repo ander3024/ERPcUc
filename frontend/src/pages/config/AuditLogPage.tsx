@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Shield, Search, RefreshCw, ChevronLeft, ChevronRight, Filter, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 interface LogEntry {
   id: string; accion: string; entidad: string; entidadId?: string;
@@ -41,8 +39,8 @@ export default function AuditLogPage() {
       if (filtros.accion) qs.set('accion', filtros.accion);
 
       const [logsRes, statsRes] = await Promise.all([
-        fetch(`${API}/audit?${qs}`, { headers: hdrs() }),
-        fetch(`${API}/audit/stats`, { headers: hdrs() }),
+        apiFetch(`${API}/audit?${qs}`, { headers: authHeaders() }),
+        apiFetch(`${API}/audit/stats`, { headers: authHeaders() }),
       ]);
       if (logsRes.ok) { const d = await logsRes.json(); setLogs(d.logs); setTotal(d.total); setPaginas(d.paginas); }
       if (statsRes.ok) setStats(await statsRes.json());

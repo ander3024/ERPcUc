@@ -10,12 +10,10 @@ import { printDoc, getEmailDefaults } from '../../utils/printUtils';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { ESTADO_TOOLTIPS } from '../../utils/estadoTooltips';
 import { addRecentItem } from '../../hooks/useRecentlyVisited';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
 const ESTADO: Record<string, { label: string; color: string }> = {
   PENDIENTE:             { label: 'Pendiente',      color: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30' },
@@ -119,7 +117,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const cargar = async () => {
     setLoading(true);
     try {
-      const d = await fetch(API + '/ventas/pedidos/' + id, { headers: headers() }).then(r => r.json());
+      const d = await apiFetch(API + '/ventas/pedidos/' + id, { headers: authHeaders() }).then(r => r.json());
       setDoc(d);
       addRecentItem({ id: d.id, tipo: 'pedido', titulo: d.numeroCompleto || d.numero, subtitulo: d.cliente?.nombre || d.nombreCliente || '', estado: d.estado, link: '/ventas/pedidos' });
     } catch { } finally { setLoading(false); }
@@ -130,7 +128,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const cambiarEstado = async (s: string) => {
     setSaving(true);
     try {
-      await fetch(API + '/ventas/pedidos/' + id, { method: 'PUT', headers: headers(), body: JSON.stringify({ estado: s }) });
+      await apiFetch(API + '/ventas/pedidos/' + id, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ estado: s }) });
       setMsg({type:'ok', text:'Estado: ' + ESTADO[s]?.label}); toast.success('Estado: ' + ESTADO[s]?.label); cargar(); onRefresh();
       setTimeout(() => setMsg(null), 3000);
     } catch (e: any) { setMsg({type:'error', text: e.message}); }
@@ -140,7 +138,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
   const eliminar = async () => {
     setSaving(true);
     try {
-      await fetch(API + '/ventas/pedidos/' + id, { method: 'DELETE', headers: headers() });
+      await apiFetch(API + '/ventas/pedidos/' + id, { method: 'DELETE', headers: authHeaders() });
       toast.success('Pedido eliminado');
       onRefresh(); onClose();
     } catch (e: any) { setMsg({type:'error', text: e.message}); setSaving(false); }
@@ -158,8 +156,8 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     if (!enviarEmail) { setMsg({ type: 'error', text: 'Escribe un email destino' }); return; }
     setEnviando(true); setMsg(null);
     try {
-      const r = await fetch(API + '/email/enviar-documento', {
-        method: 'POST', headers: headers(),
+      const r = await apiFetch(API + '/email/enviar-documento', {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ tipo: 'pedido', documentoId: id, para: enviarEmail, asuntoCustom: enviarAsunto || undefined, cuerpoCustom: enviarMensaje || undefined }),
       });
       const d = await r.json();
@@ -176,7 +174,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     setSaving(true);
     try {
       const endpoint = tipo === 'albaran' ? 'convertir-albaran' : 'convertir-factura';
-      const r = await fetch(API + '/ventas/pedidos/' + id + '/' + endpoint, { method: 'POST', headers: headers() });
+      const r = await apiFetch(API + '/ventas/pedidos/' + id + '/' + endpoint, { method: 'POST', headers: authHeaders() });
       if (!r.ok) throw new Error(await r.text());
       const nuevo = await r.json();
       setMsg({type:'ok', text:'Convertido: ' + (nuevo.numeroCompleto || nuevo.numero || '')});
@@ -317,7 +315,7 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
         <button onClick={async () => {
           setSaving(true);
           try {
-            const r = await fetch(API + '/ventas/pedidos/' + id + '/duplicar', { method: 'POST', headers: headers() });
+            const r = await apiFetch(API + '/ventas/pedidos/' + id + '/duplicar', { method: 'POST', headers: authHeaders() });
             if (!r.ok) throw new Error(await r.text());
             const nuevo = await r.json();
             toast.success('Pedido duplicado: ' + (nuevo.numero || ''));
@@ -430,8 +428,8 @@ export default function PedidosVentaPage() {
       if (desde) params.set('desde', desde);
       if (hasta) params.set('hasta', hasta);
       const [dr, sr] = await Promise.all([
-        fetch(API + '/ventas/pedidos?' + params, { headers: headers() }).then(r => r.json()),
-        fetch(API + '/ventas/pedidos/stats', { headers: headers() }).then(r => r.json()).catch(() => ({})),
+        apiFetch(API + '/ventas/pedidos?' + params, { headers: authHeaders() }).then(r => r.json()),
+        apiFetch(API + '/ventas/pedidos/stats', { headers: authHeaders() }).then(r => r.json()).catch(() => ({})),
       ]);
       setData(Array.isArray(dr.data) ? dr.data : []);
       setPagination(dr.pagination || { page: 1, total: 0, pages: 0 });
@@ -492,7 +490,7 @@ export default function PedidosVentaPage() {
     if (!bulkEstado || checkedIds.size === 0) return;
     setBulkLoading(true);
     try {
-      await fetch(API + '/ventas/pedidos/bulk/estado', { method: 'PUT', headers: headers(), body: JSON.stringify({ ids: Array.from(checkedIds), estado: bulkEstado }) });
+      await apiFetch(API + '/ventas/pedidos/bulk/estado', { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ ids: Array.from(checkedIds), estado: bulkEstado }) });
       setBulkEstado('');
       cargar(pagination.page);
     } catch {} finally { setBulkLoading(false); }

@@ -6,10 +6,8 @@ import {
   CheckCircle2, Pause, XCircle, PlayCircle, ExternalLink,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
 
@@ -83,7 +81,7 @@ export default function ProyectosPage() {
   const cargar = async () => {
     setLoading(true);
     try {
-      const r = await fetch(API + '/proyectos', { headers: hdrs() });
+      const r = await apiFetch(API + '/proyectos', { headers: authHeaders() });
       const data = await r.json();
       setProyectos(Array.isArray(data) ? data : data.data || []);
     } catch { toast.error('Error al cargar proyectos'); }
@@ -92,7 +90,7 @@ export default function ProyectosPage() {
 
   const cargarClientes = async () => {
     try {
-      const r = await fetch(API + '/clientes', { headers: hdrs() });
+      const r = await apiFetch(API + '/clientes', { headers: authHeaders() });
       const data = await r.json();
       setClientes(Array.isArray(data) ? data : data.data || []);
     } catch {}
@@ -104,7 +102,7 @@ export default function ProyectosPage() {
 
   const cargarDetalle = async (id: string) => {
     try {
-      const r = await fetch(API + '/proyectos/' + id, { headers: hdrs() });
+      const r = await apiFetch(API + '/proyectos/' + id, { headers: authHeaders() });
       const data = await r.json();
       setProyectos(prev => prev.map(p => p.id === id ? { ...p, ...data } : p));
     } catch {}
@@ -140,7 +138,7 @@ export default function ProyectosPage() {
       };
       const url = editId ? API + '/proyectos/' + editId : API + '/proyectos';
       const method = editId ? 'PUT' : 'POST';
-      const r = await fetch(url, { method, headers: hdrs(), body: JSON.stringify(body) });
+      const r = await apiFetch(url, { method, headers: authHeaders(), body: JSON.stringify(body) });
       if (!r.ok) throw new Error('Error ' + r.status);
       toast.success(editId ? 'Proyecto actualizado' : 'Proyecto creado');
       setShowModal(false);
@@ -153,7 +151,7 @@ export default function ProyectosPage() {
   const eliminarProyecto = async (id: string) => {
     if (!confirm('Eliminar proyecto?')) return;
     try {
-      await fetch(API + '/proyectos/' + id, { method: 'DELETE', headers: hdrs() });
+      await apiFetch(API + '/proyectos/' + id, { method: 'DELETE', headers: authHeaders() });
       toast.success('Proyecto eliminado');
       if (selectedId === id) setSelectedId(null);
       cargar();
@@ -193,7 +191,7 @@ export default function ProyectosPage() {
         ? API + '/proyectos/' + selectedId + '/tareas/' + editTareaId
         : API + '/proyectos/' + selectedId + '/tareas';
       const method = editTareaId ? 'PUT' : 'POST';
-      const r = await fetch(url, { method, headers: hdrs(), body: JSON.stringify(body) });
+      const r = await apiFetch(url, { method, headers: authHeaders(), body: JSON.stringify(body) });
       if (!r.ok) throw new Error('Error ' + r.status);
       toast.success(editTareaId ? 'Tarea actualizada' : 'Tarea creada');
       setShowTareaModal(false);
@@ -206,8 +204,8 @@ export default function ProyectosPage() {
   const moverTarea = async (tareaId: string, nuevoEstado: TareaEstado) => {
     if (!selectedId) return;
     try {
-      await fetch(API + '/proyectos/' + selectedId + '/tareas/' + tareaId, {
-        method: 'PUT', headers: hdrs(), body: JSON.stringify({ estado: nuevoEstado }),
+      await apiFetch(API + '/proyectos/' + selectedId + '/tareas/' + tareaId, {
+        method: 'PUT', headers: authHeaders(), body: JSON.stringify({ estado: nuevoEstado }),
       });
       cargarDetalle(selectedId);
     } catch { toast.error('Error al mover tarea'); }
@@ -216,7 +214,7 @@ export default function ProyectosPage() {
   const eliminarTarea = async (tareaId: string) => {
     if (!selectedId) return;
     try {
-      await fetch(API + '/proyectos/' + selectedId + '/tareas/' + tareaId, { method: 'DELETE', headers: hdrs() });
+      await apiFetch(API + '/proyectos/' + selectedId + '/tareas/' + tareaId, { method: 'DELETE', headers: authHeaders() });
       toast.success('Tarea eliminada');
       cargarDetalle(selectedId);
     } catch { toast.error('Error al eliminar tarea'); }
@@ -233,8 +231,8 @@ export default function ProyectosPage() {
         facturable: horaForm.facturable,
         proyectoId: selectedId,
       };
-      const r = await fetch(API + '/proyectos/' + selectedId + '/horas', {
-        method: 'POST', headers: hdrs(), body: JSON.stringify(body),
+      const r = await apiFetch(API + '/proyectos/' + selectedId + '/horas', {
+        method: 'POST', headers: authHeaders(), body: JSON.stringify(body),
       });
       if (!r.ok) throw new Error('Error ' + r.status);
       toast.success('Horas registradas');
@@ -247,7 +245,7 @@ export default function ProyectosPage() {
   const eliminarHora = async (horaId: string) => {
     if (!selectedId) return;
     try {
-      await fetch(API + '/proyectos/' + selectedId + '/horas/' + horaId, { method: 'DELETE', headers: hdrs() });
+      await apiFetch(API + '/proyectos/' + selectedId + '/horas/' + horaId, { method: 'DELETE', headers: authHeaders() });
       toast.success('Hora eliminada');
       cargarDetalle(selectedId);
     } catch { toast.error('Error al eliminar'); }

@@ -2,10 +2,8 @@ import { useState, useEffect } from 'react';
 import { ShoppingCart, AlertTriangle, Package, RefreshCw, Filter, FileText, XCircle, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 interface Sugerencia {
   articuloId: string;
@@ -40,7 +38,7 @@ export default function ReposicionPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API}/almacen/reposicion/sugerencias`, { headers: headers() });
+      const res = await apiFetch(`${API}/almacen/reposicion/sugerencias`, { headers: authHeaders() });
       const data = await res.json();
       setSugerencias(data.sugerencias || []);
       setResumen(data.resumen || { total: 0, sinStock: 0, bajoMinimo: 0, costeEstimado: 0 });
@@ -53,7 +51,7 @@ export default function ReposicionPage() {
 
   const fetchProveedores = async () => {
     try {
-      const res = await fetch(`${API}/compras/proveedores?limit=500`, { headers: headers() });
+      const res = await apiFetch(`${API}/compras/proveedores?limit=500`, { headers: authHeaders() });
       const data = await res.json();
       setProveedores(Array.isArray(data) ? data : data.data || []);
     } catch { /* */ }
@@ -96,8 +94,8 @@ export default function ReposicionPage() {
     setGenerando(true);
     try {
       const items = selItems.map(s => ({ articuloId: s.articuloId, cantidad: cantidades[s.articuloId] || s.cantidadSugerida }));
-      const res = await fetch(`${API}/almacen/reposicion/generar-pedido`, {
-        method: 'POST', headers: headers(),
+      const res = await apiFetch(`${API}/almacen/reposicion/generar-pedido`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ items, proveedorId: prov }),
       });
       const data = await res.json();
@@ -112,7 +110,7 @@ export default function ReposicionPage() {
 
   const handleCheck = async () => {
     try {
-      const res = await fetch(`${API}/almacen/reposicion/check`, { method: 'POST', headers: headers() });
+      const res = await apiFetch(`${API}/almacen/reposicion/check`, { method: 'POST', headers: authHeaders() });
       const data = await res.json();
       toast.success(`Check completado: ${data.alertas} alertas generadas`);
     } catch { toast.error('Error verificando stock'); }

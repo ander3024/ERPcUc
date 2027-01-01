@@ -5,8 +5,8 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { SkeletonTable } from '../../components/ui/Skeleton';
 import { Avatar } from '../../components/ui/Avatar';
 import { Truck, Download, Filter, X, Search, Plus, Building2, Phone, Mail as MailIcon } from 'lucide-react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api';
 const inp = 'w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500 transition-colors';
 
 export default function ProveedoresPage() {
@@ -36,8 +36,8 @@ export default function ProveedoresPage() {
       if (filtroActivo === 'activos') params.set('activo', 'true');
       if (filtroActivo === 'inactivos') params.set('activo', 'false');
       const [r, s] = await Promise.all([
-        fetch(`${API}/compras/proveedores?${params}`, { headers }),
-        fetch(`${API}/compras/proveedores/stats`, { headers }),
+        apiFetch(`${API}/compras/proveedores?${params}`, { headers }),
+        apiFetch(`${API}/compras/proveedores/stats`, { headers }),
       ]);
       const d = await r.json();
       const st = await s.json();
@@ -60,7 +60,7 @@ export default function ProveedoresPage() {
     try {
       const body = { ...newForm };
       Object.keys(body).forEach(k => { if (!body[k]) delete body[k]; });
-      const r = await fetch(`${API}/compras/proveedores`, { method: 'POST', headers, body: JSON.stringify(body) });
+      const r = await apiFetch(`${API}/compras/proveedores`, { method: 'POST', headers, body: JSON.stringify(body) });
       const d = await r.json();
       if (r.ok) {
         hotToast.success('Proveedor creado');

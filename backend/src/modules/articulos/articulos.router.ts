@@ -1,9 +1,8 @@
+import { prisma } from '../../config/database';
 import { Router, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { generarEtiquetasPDF } from '../../services/etiquetas.service';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // GET /almacen/articulos/stats
 router.get('/stats', async (req: any, res: Response) => {

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/almacen';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 
 function Modal({ title, onClose, children }: any) {
@@ -54,8 +54,8 @@ export default function ArticulosPage() {
         ...(soloStockBajo && { stockBajo: 'true' }),
       });
       const [dRes, sRes] = await Promise.all([
-        fetch(`${API}/articulos?${params}`, { headers }),
-        fetch(`${API}/articulos/stats`, { headers }),
+        apiFetch(`${API}/articulos?${params}`, { headers }),
+        apiFetch(`${API}/articulos/stats`, { headers }),
       ]);
       const dData = await dRes.json();
       const sData = await sRes.json();
@@ -79,7 +79,7 @@ export default function ArticulosPage() {
     if (!form.referencia.trim()) { setError('La referencia es obligatoria'); return; }
     setSaving(true); setError('');
     try {
-      const res = await fetch(`${API}/articulos`, {
+      const res = await apiFetch(`${API}/articulos`, {
         method: 'POST', headers,
         body: JSON.stringify({
           ...form,

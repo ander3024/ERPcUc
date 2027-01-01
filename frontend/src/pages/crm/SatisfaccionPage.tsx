@@ -1,9 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const NPS_COLORS = { promotor: '#10b981', pasivo: '#f59e0b', detractor: '#ef4444' };
 
@@ -22,14 +20,14 @@ export default function SatisfaccionPage() {
 
   const cargarDashboard = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/satisfaccion/dashboard`, { headers: headers() });
+      const r = await apiFetch(`${API}/satisfaccion/dashboard`, { headers: authHeaders() });
       setDashboard(await r.json());
     } catch (err) { console.error(err); }
   }, []);
 
   const cargarEncuestas = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/satisfaccion?page=${page}&limit=20`, { headers: headers() });
+      const r = await apiFetch(`${API}/satisfaccion?page=${page}&limit=20`, { headers: authHeaders() });
       const data = await r.json();
       setEncuestas(data.encuestas || []);
       setTotal(data.total || 0);
@@ -38,7 +36,7 @@ export default function SatisfaccionPage() {
 
   const cargarClientes = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/clientes?limit=500`, { headers: headers() });
+      const r = await apiFetch(`${API}/clientes?limit=500`, { headers: authHeaders() });
       const data = await r.json();
       setClientes(data.clientes || data || []);
     } catch (err) { console.error(err); }
@@ -52,8 +50,8 @@ export default function SatisfaccionPage() {
     if (selectedClientes.length === 0) return;
     setEnviando(true);
     try {
-      await fetch(`${API}/satisfaccion/enviar-masivo`, {
-        method: 'POST', headers: headers(),
+      await apiFetch(`${API}/satisfaccion/enviar-masivo`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ clienteIds: selectedClientes, tipo: tipoEncuesta })
       });
       setModalEnvio(false);

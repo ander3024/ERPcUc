@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = '/api/compras';
 const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '—';
 
@@ -59,15 +59,15 @@ export default function ComprasPage() {
     setLoading(true);
     try {
       if (activeTab === 'Pagos pendientes') {
-        const res = await fetch(`${API}/pagos/pendientes`, { headers });
+        const res = await apiFetch(`${API}/pagos/pendientes`, { headers });
         const d = await res.json();
         setData(Array.isArray(d) ? d : []);
         setStats(null);
       } else {
         const params = new URLSearchParams({ page: String(page), limit: '20', search, estado });
         const [dRes, sRes] = await Promise.all([
-          fetch(`${API}/${endpoint}?${params}`, { headers }),
-          fetch(`${API}/${endpoint}/stats`, { headers }),
+          apiFetch(`${API}/${endpoint}?${params}`, { headers }),
+          apiFetch(`${API}/${endpoint}/stats`, { headers }),
         ]);
         const dData = await dRes.json();
         const sData = await sRes.json();
@@ -84,7 +84,7 @@ export default function ComprasPage() {
 
   const handleConvertirAlbaran = async (id: string) => {
     try {
-      const res = await fetch(`${API}/pedidos/${id}/convertir-albaran`, { method: 'POST', headers, body: JSON.stringify({}) });
+      const res = await apiFetch(`${API}/pedidos/${id}/convertir-albaran`, { method: 'POST', headers, body: JSON.stringify({}) });
       const d = await res.json();
       if (res.ok) { alert(d.message || 'Albarán creado'); fetchData(pagination.page); }
       else alert(d.error || 'Error');
@@ -95,7 +95,7 @@ export default function ComprasPage() {
     const numFactura = prompt('Número de factura del proveedor:');
     if (!numFactura) return;
     try {
-      const res = await fetch(`${API}/albaranes/${id}/convertir-factura`, {
+      const res = await apiFetch(`${API}/albaranes/${id}/convertir-factura`, {
         method: 'POST', headers, body: JSON.stringify({ numeroFacturaProveedor: numFactura })
       });
       const d = await res.json();
@@ -110,7 +110,7 @@ export default function ComprasPage() {
     const formaPago = prompt('Forma de pago:', 'Transferencia');
     if (!formaPago) return;
     try {
-      const res = await fetch(`${API}/pagos`, {
+      const res = await apiFetch(`${API}/pagos`, {
         method: 'POST', headers,
         body: JSON.stringify({ facturaId, importe: parseFloat(importe), formaPago, fecha: new Date().toISOString() })
       });

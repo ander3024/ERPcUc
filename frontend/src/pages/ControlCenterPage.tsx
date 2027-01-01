@@ -5,10 +5,8 @@ import {
   Package, FileText, ShoppingCart, RefreshCw, CheckCircle, Clock,
   ArrowRight, Zap
 } from 'lucide-react';
+import { apiFetch, API, authHeaders } from '../services/apiFetch';
 
-const API = '/api';
-const token = () => localStorage.getItem('accessToken') || '';
-const hdrs = () => ({ Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' });
 const fmtEur = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n || 0);
 
 const nivelColor: Record<string, { bg: string; border: string; text: string; icon: string }> = {
@@ -25,7 +23,7 @@ export default function ControlCenterPage() {
 
   const fetch_ = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/bi/health-check`, { headers: hdrs() });
+      const r = await apiFetch(`${API}/bi/health-check`, { headers: authHeaders() });
       if (r.ok) {
         const d = await r.json();
         setData(d);

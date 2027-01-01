@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
 
 interface Acceso {
   id: string;
@@ -27,8 +27,8 @@ export default function PortalProveedoresAdminPage() {
     setLoading(true);
     try {
       const [acc, prov] = await Promise.all([
-        fetch(`${API}/portal-proveedor/accesos`, { headers }).then(r => r.json()),
-        fetch(`${API}/proveedores?limit=500`, { headers }).then(r => r.json()),
+        apiFetch(`${API}/portal-proveedor/accesos`, { headers }).then(r => r.json()),
+        apiFetch(`${API}/compras/proveedores?limit=500`, { headers }).then(r => r.json()),
       ]);
       setAccesos(Array.isArray(acc) ? acc : []);
       const provList = Array.isArray(prov) ? prov : (prov?.data || []);
@@ -42,7 +42,7 @@ export default function PortalProveedoresAdminPage() {
   const crearAcceso = async () => {
     setError('');
     try {
-      const r = await fetch(`${API}/portal-proveedor/crear-acceso`, {
+      const r = await apiFetch(`${API}/portal-proveedor/crear-acceso`, {
         method: 'POST', headers, body: JSON.stringify(form),
       });
       const data = await r.json();
@@ -54,13 +54,13 @@ export default function PortalProveedoresAdminPage() {
   };
 
   const toggleActivo = async (id: string) => {
-    await fetch(`${API}/portal-proveedor/accesos/${id}/toggle`, { method: 'PATCH', headers });
+    await apiFetch(`${API}/portal-proveedor/accesos/${id}/toggle`, { method: 'PATCH', headers });
     cargar();
   };
 
   const eliminar = async (id: string) => {
     if (!confirm('¿Eliminar este acceso al portal?')) return;
-    await fetch(`${API}/portal-proveedor/accesos/${id}`, { method: 'DELETE', headers });
+    await apiFetch(`${API}/portal-proveedor/accesos/${id}`, { method: 'DELETE', headers });
     cargar();
   };
 

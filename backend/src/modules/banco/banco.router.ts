@@ -1,8 +1,14 @@
+import { prisma } from '../../config/database';
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 
 const router = Router();
-const prisma = new PrismaClient();
+
+router.get('/cuentas', async (_req: any, res: Response) => {
+  try {
+    const cuentas = await prisma.cuentaBancaria.findMany({ where: { activa: true }, orderBy: { nombre: 'asc' } });
+    res.json(cuentas);
+  } catch (e: any) { res.status(500).json({ error: 'Error cargando cuentas bancarias' }); }
+});
 
 // POST /importar-n43 - parse and import N43 bank file
 router.post('/importar-n43', async (req: any, res: Response) => {

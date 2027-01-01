@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const COLUMNAS = [
   { id: 'PENDIENTE', label: 'Pendiente', color: 'bg-gray-100 dark:bg-gray-800', dot: 'bg-gray-400' },
@@ -30,8 +28,8 @@ export default function TareasKanbanPage() {
   const cargar = useCallback(async () => {
     try {
       const [r1, r2] = await Promise.all([
-        fetch(`${API}/tareas`, { headers: headers() }),
-        fetch(`${API}/tareas/estadisticas`, { headers: headers() })
+        apiFetch(`${API}/tareas`, { headers: authHeaders() }),
+        apiFetch(`${API}/tareas/estadisticas`, { headers: authHeaders() })
       ]);
       setTareas(await r1.json());
       setStats(await r2.json());
@@ -40,7 +38,7 @@ export default function TareasKanbanPage() {
 
   const cargarUsuarios = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/mensajeria/usuarios`, { headers: headers() });
+      const r = await apiFetch(`${API}/mensajeria/usuarios`, { headers: authHeaders() });
       setUsuarios(await r.json());
     } catch (err) { console.error(err); }
   }, []);
@@ -51,8 +49,8 @@ export default function TareasKanbanPage() {
     if (!form.titulo.trim()) return;
     try {
       const url = editando ? `${API}/tareas/${editando.id}` : `${API}/tareas`;
-      await fetch(url, {
-        method: editando ? 'PUT' : 'POST', headers: headers(),
+      await apiFetch(url, {
+        method: editando ? 'PUT' : 'POST', headers: authHeaders(),
         body: JSON.stringify({ ...form, fechaLimite: form.fechaLimite || null, asignadoAId: form.asignadoAId || undefined })
       });
       setModalNueva(false);
@@ -64,8 +62,8 @@ export default function TareasKanbanPage() {
 
   const mover = async (tareaId: string, nuevoEstado: string) => {
     try {
-      await fetch(`${API}/tareas/${tareaId}/mover`, {
-        method: 'PUT', headers: headers(),
+      await apiFetch(`${API}/tareas/${tareaId}/mover`, {
+        method: 'PUT', headers: authHeaders(),
         body: JSON.stringify({ estado: nuevoEstado, orden: 0 })
       });
       cargar();
@@ -74,7 +72,7 @@ export default function TareasKanbanPage() {
 
   const eliminar = async (id: string) => {
     try {
-      await fetch(`${API}/tareas/${id}`, { method: 'DELETE', headers: headers() });
+      await apiFetch(`${API}/tareas/${id}`, { method: 'DELETE', headers: authHeaders() });
       cargar();
     } catch (err) { console.error(err); }
   };

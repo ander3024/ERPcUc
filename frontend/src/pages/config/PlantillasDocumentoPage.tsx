@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || localStorage.getItem('accessToken') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const TIPOS = [
   { value: 'FACTURA', label: 'Factura' },
@@ -62,7 +60,7 @@ export default function PlantillasDocumentoPage() {
     setLoading(true);
     try {
       const url = filtroTipo ? `${API}/plantillas?tipo=${filtroTipo}` : `${API}/plantillas`;
-      const res = await fetch(url, { headers: headers() });
+      const res = await apiFetch(url, { headers: authHeaders() });
       const data = await res.json();
       setPlantillas(Array.isArray(data) ? data : []);
     } catch (err) { console.error(err); }
@@ -76,9 +74,9 @@ export default function PlantillasDocumentoPage() {
     try {
       const { id, createdAt, updatedAt, ...data } = form;
       if (editando) {
-        await fetch(`${API}/plantillas/${editando.id}`, { method: 'PUT', headers: headers(), body: JSON.stringify(data) });
+        await apiFetch(`${API}/plantillas/${editando.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(data) });
       } else {
-        await fetch(`${API}/plantillas`, { method: 'POST', headers: headers(), body: JSON.stringify(data) });
+        await apiFetch(`${API}/plantillas`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(data) });
       }
       setEditando(null);
       setCreando(false);
@@ -93,10 +91,10 @@ export default function PlantillasDocumentoPage() {
       const { id, createdAt, updatedAt, ...data } = form;
       let saved: Plantilla;
       if (editando) {
-        const res = await fetch(`${API}/plantillas/${editando.id}`, { method: 'PUT', headers: headers(), body: JSON.stringify(data) });
+        const res = await apiFetch(`${API}/plantillas/${editando.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(data) });
         saved = await res.json();
       } else {
-        const res = await fetch(`${API}/plantillas`, { method: 'POST', headers: headers(), body: JSON.stringify(data) });
+        const res = await apiFetch(`${API}/plantillas`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(data) });
         saved = await res.json();
         setCreando(false);
       }
@@ -114,22 +112,22 @@ export default function PlantillasDocumentoPage() {
 
   const eliminar = async (id: string) => {
     if (!confirm('¿Eliminar esta plantilla?')) return;
-    await fetch(`${API}/plantillas/${id}`, { method: 'DELETE', headers: headers() });
+    await apiFetch(`${API}/plantillas/${id}`, { method: 'DELETE', headers: authHeaders() });
     cargar();
   };
 
   const duplicar = async (id: string) => {
-    await fetch(`${API}/plantillas/duplicar/${id}`, { method: 'POST', headers: headers() });
+    await apiFetch(`${API}/plantillas/duplicar/${id}`, { method: 'POST', headers: authHeaders() });
     cargar();
   };
 
   const setPorDefecto = async (id: string) => {
-    await fetch(`${API}/plantillas/${id}/por-defecto`, { method: 'POST', headers: headers() });
+    await apiFetch(`${API}/plantillas/${id}/por-defecto`, { method: 'POST', headers: authHeaders() });
     cargar();
   };
 
   const toggleActiva = async (id: string) => {
-    await fetch(`${API}/plantillas/${id}/activar`, { method: 'POST', headers: headers() });
+    await apiFetch(`${API}/plantillas/${id}/activar`, { method: 'POST', headers: authHeaders() });
     cargar();
   };
 

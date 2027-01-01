@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 export default function WikiPage() {
   const [articulos, setArticulos] = useState<any[]>([]);
@@ -19,8 +17,8 @@ export default function WikiPage() {
       if (busqueda) params.set('buscar', busqueda);
       if (catFiltro) params.set('categoria', catFiltro);
       const [r1, r2] = await Promise.all([
-        fetch(`${API}/wiki?${params}`, { headers: headers() }),
-        fetch(`${API}/wiki/categorias`, { headers: headers() })
+        apiFetch(`${API}/wiki?${params}`, { headers: authHeaders() }),
+        apiFetch(`${API}/wiki/categorias`, { headers: authHeaders() })
       ]);
       setArticulos(await r1.json());
       setCategorias(await r2.json());
@@ -31,7 +29,7 @@ export default function WikiPage() {
 
   const verArticulo = async (id: string) => {
     try {
-      const r = await fetch(`${API}/wiki/${id}`, { headers: headers() });
+      const r = await apiFetch(`${API}/wiki/${id}`, { headers: authHeaders() });
       setSeleccionado(await r.json());
       setEditando(false);
     } catch (err) { console.error(err); }
@@ -41,9 +39,9 @@ export default function WikiPage() {
     if (!form.titulo.trim() || !form.contenido.trim()) return;
     try {
       const url = seleccionado && editando ? `${API}/wiki/${seleccionado.id}` : `${API}/wiki`;
-      await fetch(url, {
+      await apiFetch(url, {
         method: seleccionado && editando ? 'PUT' : 'POST',
-        headers: headers(),
+        headers: authHeaders(),
         body: JSON.stringify(form)
       });
       setEditando(false);
@@ -55,7 +53,7 @@ export default function WikiPage() {
 
   const eliminar = async (id: string) => {
     try {
-      await fetch(`${API}/wiki/${id}`, { method: 'DELETE', headers: headers() });
+      await apiFetch(`${API}/wiki/${id}`, { method: 'DELETE', headers: authHeaders() });
       setSeleccionado(null);
       cargar();
     } catch (err) { console.error(err); }

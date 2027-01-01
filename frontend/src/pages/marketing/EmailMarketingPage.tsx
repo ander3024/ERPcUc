@@ -1,9 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { apiFetch, API, authHeaders } from '../../services/apiFetch';
 
-const API = import.meta.env.VITE_API_URL || '/api';
-const token = () => localStorage.getItem('token') || '';
-const headers = () => ({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' });
 
 const ESTADOS: Record<string, { label: string; color: string }> = {
   BORRADOR: { label: 'Borrador', color: 'bg-gray-100 text-gray-700' },
@@ -37,7 +35,7 @@ export default function EmailMarketingPage() {
 
   const cargarCampanias = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/email-marketing`, { headers: headers() });
+      const r = await apiFetch(`${API}/email-marketing`, { headers: authHeaders() });
       const data = await r.json();
       setCampanias(data.campanias || []);
     } catch (err) { console.error(err); }
@@ -46,14 +44,14 @@ export default function EmailMarketingPage() {
 
   const cargarPlantillas = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/email-marketing/plantillas`, { headers: headers() });
+      const r = await apiFetch(`${API}/email-marketing/plantillas`, { headers: authHeaders() });
       setPlantillas(await r.json());
     } catch (err) { console.error(err); }
   }, []);
 
   const cargarClientes = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/clientes?limit=500`, { headers: headers() });
+      const r = await apiFetch(`${API}/clientes?limit=500`, { headers: authHeaders() });
       const data = await r.json();
       setClientes((data.clientes || data || []).filter((c: any) => c.email));
     } catch (err) { console.error(err); }
@@ -61,14 +59,14 @@ export default function EmailMarketingPage() {
 
   const cargarStatsGlobal = useCallback(async () => {
     try {
-      const r = await fetch(`${API}/email-marketing/dashboard/global`, { headers: headers() });
+      const r = await apiFetch(`${API}/email-marketing/dashboard/global`, { headers: authHeaders() });
       setStatsGlobal(await r.json());
     } catch (err) { console.error(err); }
   }, []);
 
   const cargarStatsCampania = useCallback(async (id: string) => {
     try {
-      const r = await fetch(`${API}/email-marketing/${id}/estadisticas`, { headers: headers() });
+      const r = await apiFetch(`${API}/email-marketing/${id}/estadisticas`, { headers: authHeaders() });
       setStatsCampania(await r.json());
       setStatsId(id);
     } catch (err) { console.error(err); }
@@ -84,8 +82,8 @@ export default function EmailMarketingPage() {
     try {
       const dest = form.segmento === 'seleccion' ? { clienteIds: form.clienteIds } : null;
       const url = editando ? `${API}/email-marketing/${editando.id}` : `${API}/email-marketing`;
-      const r = await fetch(url, {
-        method: editando ? 'PUT' : 'POST', headers: headers(),
+      const r = await apiFetch(url, {
+        method: editando ? 'PUT' : 'POST', headers: authHeaders(),
         body: JSON.stringify({ nombre: form.nombre, asunto: form.asunto, contenidoHtml: form.contenidoHtml, tipo: form.tipo, destinatarios: dest })
       });
       if (r.ok) {
@@ -106,7 +104,7 @@ export default function EmailMarketingPage() {
   const enviar = async (id: string) => {
     if (!confirm('¿Enviar esta campaña a todos los destinatarios?')) return;
     try {
-      const r = await fetch(`${API}/email-marketing/${id}/enviar`, { method: 'POST', headers: headers() });
+      const r = await apiFetch(`${API}/email-marketing/${id}/enviar`, { method: 'POST', headers: authHeaders() });
       const data = await r.json();
       setMsg(data.message || data.error || 'Enviando...');
       setTimeout(() => { cargarCampanias(); setMsg(''); }, 3000);
@@ -116,8 +114,8 @@ export default function EmailMarketingPage() {
   const enviarTest = async (id: string) => {
     if (!testEmail) return;
     try {
-      const r = await fetch(`${API}/email-marketing/${id}/test`, {
-        method: 'POST', headers: headers(),
+      const r = await apiFetch(`${API}/email-marketing/${id}/test`, {
+        method: 'POST', headers: authHeaders(),
         body: JSON.stringify({ email: testEmail })
       });
       const data = await r.json();
@@ -130,7 +128,7 @@ export default function EmailMarketingPage() {
   const eliminar = async (id: string) => {
     if (!confirm('¿Eliminar esta campaña?')) return;
     try {
-      await fetch(`${API}/email-marketing/${id}`, { method: 'DELETE', headers: headers() });
+      await apiFetch(`${API}/email-marketing/${id}`, { method: 'DELETE', headers: authHeaders() });
       cargarCampanias();
     } catch (err) { console.error(err); }
   };
