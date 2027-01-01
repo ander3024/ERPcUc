@@ -1469,4 +1469,105 @@ router.get('/velocidad-ventas', async (req: any, res: Response) => {
   }
 });
 
+// 27. Full comparison — YoY with compras, cobros, clientes, margen
+router.get('/comparativa-completa', async (req: any, res: Response) => {
+  try {
+    const year1 = parseInt(req.query.year1 as string) || new Date().getFullYear() - 1;
+    const year2 = parseInt(req.query.year2 as string) || new Date().getFullYear();
+
+    const sql = `
+      WITH ventas_mes AS (
+        SELECT EXTRACT(YEAR FROM fecha)::int AS yr,
+               EXTRACT(MONTH FROM fecha)::int AS mes,
+               COUNT(*)::int AS num_facturas,
+               COALESCE(SUM(total),0)::float AS total_ventas,
+               COALESCE(AVG(total),0)::float AS ticket_medio
+        FROM facturas
+        WHERE estado NOT IN ('ANULADA')
+          AND EXTRACT(YEAR FROM fecha) IN ($1, $2)
+        GROUP BY yr, mes
+      ),
+      compras_mes AS (
+        SELECT EXTRACT(YEAR FROM fecha)::int AS yr,
+               EXTRACT(MONTH FROM fecha)::int AS mes,
+               COALESCE(SUM(total),0)::float AS total_compras
+        FROM facturas_compra
+        WHERE EXTRACT(YEAR FROM fecha) IN ($1, $2)
+        GROUP BY yr, mes
+      ),
+      cobros_mes AS (
+        SELECT EXTRACT(YEAR FROM fecha)::int AS yr,
+               EXTRACT(MONTH FROM fecha)::int AS mes,
+               COALESCE(SUM(importe),0)::float AS total_cobros
+        FROM cobros
+        WHERE EXTRACT(YEAR FROM fecha) IN ($1, $2)
+        GROUP BY yr, mes
+      ),
+      clientes_mes AS (
+        SELECT EXTRACT(YEAR FROM "createdAt")::int AS yr,
+               EXTRACT(MONTH FROM "createdAt")::int AS mes,
+               COUNT(*)::int AS nuevos_clientes
+        FROM clientes
+        WHERE EXTRACT(YEAR FROM "createdAt") IN ($1, $2)
+        GROUP BY yr, mes
+      )
+      SELECT
+        COALESCE(v.yr, c.yr, co.yr, cl.yr) AS year,
+        COALESCE(v.mes, c.mes, co.mes, cl.mes) AS mes,
+        COALESCE(v.num_facturas, 0) AS facturas,
+        ROUND(COALESCE(v.total_ventas, 0)::numeric, 2) AS ventas,
+        ROUND(COALESCE(v.ticket_medio, 0)::numeric, 2) AS ticket_medio,
+        ROUND(COALESCE(c.total_compras, 0)::numeric, 2) AS compras,
+        ROUND(COALESCE(co.total_cobros, 0)::numeric, 2) AS cobros,
+        COALESCE(cl.nuevos_clientes, 0) AS nuevos_clientes,
+        ROUND((COALESCE(v.total_ventas,0) - COALESCE(c.total_compras,0))::numeric, 2) AS margen
+      FROM ventas_mes v
+      FULL OUTER JOIN compras_mes c ON v.yr = c.yr AND v.mes = c.mes
+      FULL OUTER JOIN cobros_mes co ON COALESCE(v.yr,c.yr) = co.yr AND COALESCE(v.mes,c.mes) = co.mes
+      FULL OUTER JOIN clientes_mes cl ON COALESCE(v.yr,c.yr,co.yr) = cl.yr AND COALESCE(v.mes,c.mes,co.mes) = cl.mes
+      ORDER BY year, mes
+    `;
+
+    const rows: any[] = await prisma.$queryRawUnsafe(sql, year1, year2);
+    const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+    const porMes = meses.map((nombre, i) => {
+      const m = i + 1;
+      const r1 = rows.find(r => Number(r.year) === year1 && Number(r.mes) === m);
+      const r2 = rows.find(r => Number(r.year) === year2 && Number(r.mes) === m);
+      const v1 = Number(r1?.ventas || 0);
+      const v2 = Number(r2?.ventas || 0);
+      const variacion = v1 > 0 ? ((v2 - v1) / v1 * 100) : (v2 > 0 ? 100 : 0);
+      return {
+        mes: m, nombre,
+        [year1]: { ventas: v1, compras: Number(r1?.compras || 0), cobros: Number(r1?.cobros || 0), facturas: Number(r1?.facturas || 0), ticketMedio: Number(r1?.ticket_medio || 0), nuevosClientes: Number(r1?.nuevos_clientes || 0), margen: Number(r1?.margen || 0) },
+        [year2]: { ventas: v2, compras: Number(r2?.compras || 0), cobros: Number(r2?.cobros || 0), facturas: Number(r2?.facturas || 0), ticketMedio: Number(r2?.ticket_medio || 0), nuevosClientes: Number(r2?.nuevos_clientes || 0), margen: Number(r2?.margen || 0) },
+        variacionVentas: Math.round(variacion * 10) / 10,
+      };
+    });
+
+    const totalYear = (y: number) => {
+      const yRows = rows.filter(r => Number(r.year) === y);
+      return {
+        ventas: yRows.reduce((s, r) => s + Number(r.ventas || 0), 0),
+        compras: yRows.reduce((s, r) => s + Number(r.compras || 0), 0),
+        cobros: yRows.reduce((s, r) => s + Number(r.cobros || 0), 0),
+        facturas: yRows.reduce((s, r) => s + Number(r.facturas || 0), 0),
+        nuevosClientes: yRows.reduce((s, r) => s + Number(r.nuevos_clientes || 0), 0),
+      };
+    };
+
+    const t1 = totalYear(year1);
+    const t2 = totalYear(year2);
+    const crecimiento = t1.ventas > 0 ? ((t2.ventas - t1.ventas) / t1.ventas * 100) : 0;
+
+    res.json({
+      year1, year2, meses: porMes,
+      totales: { [year1]: t1, [year2]: t2, crecimientoVentas: Math.round(crecimiento * 10) / 10 },
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 export default router;
