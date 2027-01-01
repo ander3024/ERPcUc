@@ -214,6 +214,8 @@ model Cliente {
   observaciones    String?
   // Portal cliente
   portalToken      String?   @unique
+  portalPin        String?
+  portalActivo     Boolean   @default(false)
   // Estado
   activo           Boolean   @default(true)
   fechaBaja        DateTime?
@@ -2876,4 +2878,41 @@ enum EstadoAprobacion {
   PENDIENTE
   APROBADA
   RECHAZADA
+}
+
+model PresupuestoAnual {
+  id          String   @id @default(cuid())
+  ejercicio   Int      @unique
+  estado      String   @default("borrador")
+  notas       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  partidas    PartidaPresupuestoAnual[]
+
+  @@map("presupuestos_anuales")
+}
+
+model PartidaPresupuestoAnual {
+  id                  String   @id @default(cuid())
+  presupuestoId       String
+  nombre              String
+  categoria           String
+  importeEnero        Float    @default(0)
+  importeFebrero      Float    @default(0)
+  importeMarzo        Float    @default(0)
+  importeAbril        Float    @default(0)
+  importeMayo         Float    @default(0)
+  importeJunio        Float    @default(0)
+  importeJulio        Float    @default(0)
+  importeAgosto       Float    @default(0)
+  importeSeptiembre   Float    @default(0)
+  importeOctubre      Float    @default(0)
+  importeNoviembre    Float    @default(0)
+  importeDiciembre    Float    @default(0)
+  totalAnual          Float    @default(0)
+
+  presupuesto         PresupuestoAnual @relation(fields: [presupuestoId], references: [id], onDelete: Cascade)
+
+  @@map("partidas_presupuesto_anual")
 }

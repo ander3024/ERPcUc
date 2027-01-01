@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { generateModelo303 } from './modelo303.service';
+import { calcularModelo347 } from './modelo347.service';
+import { calcularModelo349 } from './modelo349.service';
 import nodemailer from 'nodemailer';
 // @ts-ignore
 import { redis } from '../../config/redis';
@@ -980,6 +982,29 @@ router.post('/impagados/:facturaId/recordatorio', async (req: any, res: any) => 
     });
 
     res.json({ ok: true, message: `Recordatorio enviado a ${emailTo}` });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
+// MODELO 347 - Operaciones con terceros
+// ============================================
+router.get('/modelo-347', async (req: any, res: any) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const data = await calcularModelo347(year);
+    res.json(data);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
+// MODELO 349 - Operaciones intracomunitarias
+// ============================================
+router.get('/modelo-349', async (req: any, res: any) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const trimestre = req.query.trimestre ? parseInt(req.query.trimestre as string) : undefined;
+    const data = await calcularModelo349(year, trimestre);
+    res.json(data);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

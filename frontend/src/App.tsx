@@ -44,6 +44,7 @@ const NuevoDocumentoCompraPage = lazy(() => import('./pages/compras/NuevoDocumen
 const InformesPage         = lazy(() => import('./pages/informes/InformesPage'));
 const ContabilidadPage     = lazy(() => import('./pages/contabilidad/ContabilidadPage'));
 const ConciliacionPage     = lazy(() => import('./pages/contabilidad/ConciliacionPage'));
+const PresupuestosAnualesPage = lazy(() => import('./pages/contabilidad/PresupuestosAnualesPage'));
 const TPVPage              = lazy(() => import('./pages/tpv/TPVPage'));
 const RRHHPage             = lazy(() => import('./pages/rrhh/RRHHPage'));
 const ConfigPage           = lazy(() => import('./pages/config/ConfigPage'));
@@ -101,6 +102,7 @@ export default function App() {
           <Suspense fallback={<LoadingScreen />}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/portal" element={<PortalClientePage />} />
               <Route path="/portal/:token" element={<PortalClientePage />} />
               <Route path="/firmar/:firmaToken" element={<FirmarPresupuestoPage />} />
               <Route element={<PrivateRoute />}>
@@ -139,6 +141,7 @@ export default function App() {
                   <Route path="/informes" element={<InformesPage />} />
                   <Route path="/contabilidad" element={<ContabilidadPage />} />
                   <Route path="/contabilidad/conciliacion" element={<ConciliacionPage />} />
+                  <Route path="/contabilidad/presupuestos-anuales" element={<PresupuestosAnualesPage />} />
                   <Route path="/tpv" element={<TPVPage />} />
                   <Route path="/crm" element={<CRMPage />} />
                   <Route path="/email" element={<EmailPage />} />

@@ -5,6 +5,37 @@ import crypto from 'crypto';
 const prisma = new PrismaClient();
 const router = Router();
 
+// POST /portal/login — login con NIF + PIN
+router.post('/login', async (req: Request, res: Response) => {
+  try {
+    const { cifNif, pin } = req.body;
+    if (!cifNif || !pin) return res.status(400).json({ error: 'NIF/CIF y PIN requeridos' });
+
+    const cliente = await prisma.cliente.findFirst({
+      where: {
+        cifNif: { equals: cifNif.toUpperCase().trim(), mode: 'insensitive' },
+        portalActivo: true,
+        activo: true,
+      },
+    });
+
+    if (!cliente) return res.status(401).json({ error: 'Credenciales incorrectas' });
+    if (!cliente.portalPin || cliente.portalPin !== pin.trim()) {
+      return res.status(401).json({ error: 'Credenciales incorrectas' });
+    }
+
+    if (!cliente.portalToken) {
+      const token = crypto.randomBytes(32).toString('hex');
+      await prisma.cliente.update({ where: { id: cliente.id }, data: { portalToken: token } });
+      return res.json({ token, nombre: cliente.nombre });
+    }
+
+    res.json({ token: cliente.portalToken, nombre: cliente.nombre });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Middleware: validar token de portal
 async function resolveCliente(req: Request, res: Response, next: any) {
   const { token } = req.params;
@@ -354,9 +385,14 @@ router.post('/firmar/:firmaToken', async (req: Request, res: Response) => {
 export async function generarTokenPortal(req: Request, res: Response) {
   try {
     const { id } = req.params;
+    const { pin } = req.body || {};
     const token = crypto.randomBytes(32).toString('hex');
-    await prisma.cliente.update({ where: { id }, data: { portalToken: token } });
-    res.json({ token, url: `/portal/${token}` });
+    const portalPin = pin || String(Math.floor(1000 + Math.random() * 9000));
+    await prisma.cliente.update({
+      where: { id },
+      data: { portalToken: token, portalPin, portalActivo: true },
+    });
+    res.json({ token, pin: portalPin, url: `/portal/${token}` });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 }
 

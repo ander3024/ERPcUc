@@ -94,6 +94,8 @@ export default function InformesPage() {
         if (vClienteId) url += '&clienteId=' + vClienteId;
       }
       else if (tab === 'cartera') url = API + '/informes/cartera-cobros';
+      else if (tab === 'modelo347') url = API + '/informes/modelo-347?year=' + year;
+      else if (tab === 'modelo349') url = API + '/informes/modelo-349?year=' + year + '&trimestre=' + trimestre;
       else if (tab === 'libros') {
         const [emitidas, recibidas] = await Promise.all([
           fetch(API + '/informes/libro-facturas-emitidas?year=' + year + '&trimestre=' + trimestre, { headers }).then(r => r.ok ? r.json() : null),
@@ -184,6 +186,8 @@ export default function InformesPage() {
     { id: 'vencimientos', label: 'Vencimientos', icon: Clock },
     { id: 'cartera', label: 'Cartera cobros', icon: Wallet },
     { id: 'libros', label: 'Libros oficiales', icon: BookOpen },
+    { id: 'modelo347', label: 'Modelo 347', icon: Users },
+    { id: 'modelo349', label: 'Modelo 349', icon: Euro },
   ];
 
   // ============================================
@@ -220,7 +224,7 @@ export default function InformesPage() {
             {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
-        {(tab === 'iva' || tab === 'modelo303' || tab === 'libros') && (
+        {(tab === 'iva' || tab === 'modelo303' || tab === 'libros' || tab === 'modelo349') && (
           <div className="flex items-center gap-2">
             <label className="text-slate-400 text-sm">Trimestre:</label>
             <select className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white"
@@ -1340,6 +1344,184 @@ export default function InformesPage() {
               </div>
               <div className="p-4">{renderLibro('recibidas', recibidas)}</div>
             </div>
+          </div>
+        );
+      })()}
+
+      {/* ======== MODELO 347 ======== */}
+      {!loading && tab === 'modelo347' && data && (() => {
+        const declarantes = data.declarantes || [];
+        const exportar347CSV = () => {
+          const rows = declarantes.map((d: any) =>
+            `"${d.nif}";"${d.nombre}";"${d.tipo}";"${d.provincia}";${d.importeT1.toFixed(2)};${d.importeT2.toFixed(2)};${d.importeT3.toFixed(2)};${d.importeT4.toFixed(2)};${d.importeAnual.toFixed(2)};${d.numOperaciones}`
+          );
+          const csv = 'NIF;Nombre;Tipo;Provincia;T1;T2;T3;T4;Total;Operaciones\n' + rows.join('\n');
+          downloadCSV(csv, `modelo347_${year}.csv`);
+        };
+        return (
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-white">Modelo 347 — Declaración anual de operaciones con terceros</h2>
+                <p className="text-slate-400 text-sm">Ejercicio {data.ejercicio} · Umbral: {fmt(data.umbral)}</p>
+              </div>
+              <button onClick={exportar347CSV}
+                className="flex items-center gap-2 px-3 py-1.5 bg-slate-800 text-slate-300 rounded-lg text-sm hover:bg-slate-700">
+                <Download size={14} /> Exportar CSV
+              </button>
+            </div>
+            {/* Summary */}
+            <div className="grid grid-cols-3 gap-4">
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <span className="text-sm text-slate-400">Total declarados</span>
+                <p className="text-2xl font-bold text-white mt-1">{data.totalDeclarados}</p>
+              </div>
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <span className="text-sm text-slate-400">Clientes</span>
+                <p className="text-2xl font-bold text-blue-400 mt-1">{declarantes.filter((d: any) => d.tipo === 'cliente').length}</p>
+              </div>
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <span className="text-sm text-slate-400">Volumen total declarado</span>
+                <p className="text-2xl font-bold text-emerald-400 mt-1">{fmt(data.totalImporte)}</p>
+              </div>
+            </div>
+            {/* Table */}
+            {declarantes.length === 0 ? (
+              <div className="text-center py-12 text-slate-500">No hay operaciones que superen el umbral de {fmt(data.umbral)}</div>
+            ) : (
+              <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-800 text-slate-400 text-xs uppercase tracking-wider">
+                        <th className="text-left px-4 py-3 font-medium">NIF</th>
+                        <th className="text-left px-4 py-3 font-medium">Nombre</th>
+                        <th className="text-center px-4 py-3 font-medium">Tipo</th>
+                        <th className="text-left px-3 py-3 font-medium">Provincia</th>
+                        <th className="text-right px-3 py-3 font-medium">T1</th>
+                        <th className="text-right px-3 py-3 font-medium">T2</th>
+                        <th className="text-right px-3 py-3 font-medium">T3</th>
+                        <th className="text-right px-3 py-3 font-medium">T4</th>
+                        <th className="text-right px-4 py-3 font-medium">Total anual</th>
+                        <th className="text-center px-3 py-3 font-medium">Ops</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {declarantes.map((d: any, i: number) => (
+                        <tr key={i} className={'border-b border-slate-800/50 ' + (d.importeAnual >= 10000 ? 'bg-amber-500/5' : 'hover:bg-slate-800/30')}>
+                          <td className="px-4 py-2.5 font-mono text-xs text-blue-400">{d.nif}</td>
+                          <td className="px-4 py-2.5 text-white text-xs">{d.nombre}</td>
+                          <td className="px-4 py-2.5 text-center">
+                            <span className={'px-2 py-0.5 rounded-full text-xs ' + (d.tipo === 'cliente' ? 'bg-blue-500/20 text-blue-300' : 'bg-purple-500/20 text-purple-300')}>
+                              {d.tipo === 'cliente' ? 'Cliente' : 'Proveedor'}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-400 text-xs">{d.provincia || '-'}</td>
+                          <td className="px-3 py-2.5 text-right text-slate-300 text-xs">{fmtNum(d.importeT1)}</td>
+                          <td className="px-3 py-2.5 text-right text-slate-300 text-xs">{fmtNum(d.importeT2)}</td>
+                          <td className="px-3 py-2.5 text-right text-slate-300 text-xs">{fmtNum(d.importeT3)}</td>
+                          <td className="px-3 py-2.5 text-right text-slate-300 text-xs">{fmtNum(d.importeT4)}</td>
+                          <td className="px-4 py-2.5 text-right font-semibold text-white">{fmt(d.importeAnual)}</td>
+                          <td className="px-3 py-2.5 text-center text-slate-400">{d.numOperaciones}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* ======== MODELO 349 ======== */}
+      {!loading && tab === 'modelo349' && data && (() => {
+        const operaciones = data.operaciones || [];
+        const claves = ['E', 'A', 'S', 'I'];
+        const claveLabels: Record<string, string> = {
+          E: 'Entregas intracomunitarias de bienes',
+          A: 'Adquisiciones intracomunitarias de bienes',
+          S: 'Prestaciones intracomunitarias de servicios',
+          I: 'Adquisiciones intracomunitarias de servicios',
+        };
+        const exportar349CSV = () => {
+          const rows = operaciones.map((o: any) =>
+            `"${o.nifOperador}";"${o.nombre}";"${o.pais}";"${o.claveOperacion}";"${o.claveDescripcion}";${o.baseImponible.toFixed(2)};${o.numFacturas}`
+          );
+          const csv = 'NIF Operador;Nombre;País;Clave;Descripción;Base Imponible;Facturas\n' + rows.join('\n');
+          downloadCSV(csv, `modelo349_${year}_T${trimestre}.csv`);
+        };
+        return (
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-white">Modelo 349 — Operaciones intracomunitarias</h2>
+                <p className="text-slate-400 text-sm">Periodo: {data.periodo}</p>
+              </div>
+              <button onClick={exportar349CSV}
+                className="flex items-center gap-2 px-3 py-1.5 bg-slate-800 text-slate-300 rounded-lg text-sm hover:bg-slate-700">
+                <Download size={14} /> Exportar CSV
+              </button>
+            </div>
+            {/* Summary */}
+            <div className="grid grid-cols-3 gap-4">
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <span className="text-sm text-slate-400">Total entregas</span>
+                <p className="text-2xl font-bold text-emerald-400 mt-1">{fmt(data.totalEntregas)}</p>
+              </div>
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <span className="text-sm text-slate-400">Total adquisiciones</span>
+                <p className="text-2xl font-bold text-blue-400 mt-1">{fmt(data.totalAdquisiciones)}</p>
+              </div>
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <span className="text-sm text-slate-400">Operadores UE</span>
+                <p className="text-2xl font-bold text-white mt-1">{data.numOperadores}</p>
+              </div>
+            </div>
+            {/* Grouped by clave */}
+            {operaciones.length === 0 ? (
+              <div className="text-center py-12 text-slate-500">No hay operaciones intracomunitarias en este periodo</div>
+            ) : (
+              <div className="space-y-4">
+                {claves.filter(c => operaciones.some((o: any) => o.claveOperacion === c)).map(clave => (
+                  <div key={clave} className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+                    <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+                      <div>
+                        <span className="text-white font-semibold text-sm">Clave {clave}</span>
+                        <span className="text-slate-400 text-xs ml-2">{claveLabels[clave]}</span>
+                      </div>
+                      <span className="text-emerald-400 font-bold text-sm">
+                        {fmt(operaciones.filter((o: any) => o.claveOperacion === clave).reduce((s: number, o: any) => s + o.baseImponible, 0))}
+                      </span>
+                    </div>
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-800 text-slate-400 text-xs uppercase tracking-wider">
+                          <th className="text-left px-4 py-2 font-medium">NIF Operador</th>
+                          <th className="text-left px-4 py-2 font-medium">Nombre</th>
+                          <th className="text-center px-3 py-2 font-medium">País</th>
+                          <th className="text-right px-4 py-2 font-medium">Base imponible</th>
+                          <th className="text-center px-3 py-2 font-medium">Facturas</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {operaciones.filter((o: any) => o.claveOperacion === clave).map((o: any, i: number) => (
+                          <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/30">
+                            <td className="px-4 py-2 font-mono text-xs text-blue-400">{o.nifOperador}</td>
+                            <td className="px-4 py-2 text-white text-xs">{o.nombre}</td>
+                            <td className="px-3 py-2 text-center"><span className="px-2 py-0.5 bg-slate-800 rounded text-xs text-slate-300">{o.pais}</span></td>
+                            <td className="px-4 py-2 text-right font-semibold text-white">{fmt(o.baseImponible)}</td>
+                            <td className="px-3 py-2 text-center text-slate-400">{o.numFacturas}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         );
       })()}

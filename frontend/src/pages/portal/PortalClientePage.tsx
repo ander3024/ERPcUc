@@ -21,8 +21,10 @@ const COLORS: Record<string, string> = {
 
 export default function PortalClientePage() {
   const { token: urlToken } = useParams<{ token: string }>();
-  const portalToken = urlToken || new URLSearchParams(window.location.search).get('token') || '';
+  const stored = typeof window !== 'undefined' ? localStorage.getItem('portalToken') : null;
+  const initialToken = urlToken || new URLSearchParams(window.location.search).get('token') || stored || '';
 
+  const [portalToken, setPortalToken] = useState(initialToken);
   const [tab, setTab] = useState<'cuenta' | 'facturas' | 'albaranes' | 'presupuestos' | 'soporte'>('cuenta');
   const [cuenta, setCuenta] = useState<Cuenta | null>(null);
   const [facturas, setFacturas] = useState<Factura[]>([]);
@@ -32,6 +34,36 @@ export default function PortalClientePage() {
   const [showTicketForm, setShowTicketForm] = useState(false);
   const [ticketForm, setTicketForm] = useState({ asunto: '', descripcion: '', prioridad: 'MEDIA' });
   const [loading, setLoading] = useState(true);
+  const [loginForm, setLoginForm] = useState({ cifNif: '', pin: '' });
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginLoading(true);
+    setLoginError('');
+    try {
+      const r = await fetch(`${API}/portal/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(loginForm),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'Error de acceso');
+      localStorage.setItem('portalToken', data.token);
+      setPortalToken(data.token);
+      toast.success(`Bienvenido, ${data.nombre}`);
+    } catch (err: any) {
+      setLoginError(err.message || 'Credenciales incorrectas');
+    }
+    setLoginLoading(false);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('portalToken');
+    setPortalToken('');
+    setCuenta(null);
+  };
 
   const api = (path: string) => `${API}/portal/${portalToken}${path}`;
   const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
@@ -76,10 +108,33 @@ export default function PortalClientePage() {
   if (!portalToken) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="bg-white shadow-lg rounded-2xl p-8 max-w-sm text-center">
-          <User size={48} className="mx-auto mb-4 text-gray-400" />
-          <h2 className="text-xl font-bold text-gray-800 mb-2">Portal del Cliente</h2>
-          <p className="text-gray-500 text-sm">Acceso no autorizado. Solicita tu enlace de acceso.</p>
+        <Toaster position="top-right" />
+        <div className="bg-white shadow-lg rounded-2xl p-8 max-w-sm w-full">
+          <div className="text-center mb-6">
+            <div className="w-14 h-14 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold text-2xl mx-auto mb-3">N</div>
+            <h2 className="text-xl font-bold text-gray-800">Portal del Cliente</h2>
+            <p className="text-gray-500 text-sm mt-1">Introduce tu NIF/CIF y PIN de acceso</p>
+          </div>
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">NIF / CIF</label>
+              <input type="text" value={loginForm.cifNif} onChange={e => setLoginForm(f => ({ ...f, cifNif: e.target.value }))}
+                placeholder="B12345678" autoComplete="username"
+                className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">PIN</label>
+              <input type="password" value={loginForm.pin} onChange={e => setLoginForm(f => ({ ...f, pin: e.target.value }))}
+                placeholder="****" autoComplete="current-password"
+                className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" />
+            </div>
+            {loginError && <p className="text-red-600 text-sm text-center">{loginError}</p>}
+            <button type="submit" disabled={loginLoading || !loginForm.cifNif || !loginForm.pin}
+              className="w-full py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-500 disabled:opacity-50 transition-colors">
+              {loginLoading ? 'Accediendo...' : 'Acceder'}
+            </button>
+          </form>
+          <p className="text-xs text-gray-400 text-center mt-4">Solicita tus credenciales a tu gestor comercial</p>
         </div>
       </div>
     );
@@ -97,12 +152,17 @@ export default function PortalClientePage() {
     <div className="min-h-screen bg-gray-50">
       <Toaster position="top-right" />
       <header className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="max-w-6xl mx-auto flex items-center gap-3">
-          <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">N</div>
-          <div>
-            <h1 className="text-lg font-bold text-gray-800">Portal del Cliente</h1>
-            {cuenta && <p className="text-sm text-gray-500">{cuenta.nombre}</p>}
+        <div className="max-w-6xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">N</div>
+            <div>
+              <h1 className="text-lg font-bold text-gray-800">Portal del Cliente</h1>
+              {cuenta && <p className="text-sm text-gray-500">{cuenta.nombre}</p>}
+            </div>
           </div>
+          <button onClick={handleLogout} className="text-sm text-gray-500 hover:text-red-600 transition-colors">
+            Cerrar sesión
+          </button>
         </div>
       </header>
 

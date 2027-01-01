@@ -267,14 +267,15 @@ export default function ClienteDetallePage() {
               const d = await res.json();
               if (res.ok) {
                 const url = `${window.location.origin}/portal/${d.token}`;
-                navigator.clipboard.writeText(url);
-                showToast('Enlace del portal copiado al portapapeles');
+                const info = `Portal activado\nURL: ${url}\nPIN: ${d.pin}\n\nEl cliente puede acceder en ${window.location.origin}/portal con su NIF y PIN ${d.pin}`;
+                navigator.clipboard.writeText(info);
+                showToast(`Portal activado - PIN: ${d.pin} (copiado al portapapeles)`);
               } else { showToast(d.error || 'Error'); }
             } catch { showToast('Error de conexion'); }
           }}
           className="px-4 py-2 text-sm font-medium text-blue-400 border border-blue-500/30 rounded-xl hover:bg-blue-500/10 transition-colors whitespace-nowrap"
         >
-          Generar enlace portal
+          Activar portal cliente
         </button>
       </div>
 

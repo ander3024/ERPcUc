@@ -165,6 +165,7 @@ const NAV_ITEMS: NavItem[] = [
     children: [
       { label: 'Plan contable', path: '/contabilidad' },
       { label: 'Conciliación', path: '/contabilidad/conciliacion' },
+      { label: 'Presupuestos anuales', path: '/contabilidad/presupuestos-anuales' },
       { label: 'Cash Flow', path: '/tesoreria/cashflow' },
       { label: 'Remesas SEPA', path: '/tesoreria/remesas' },
       { label: 'Impagados', path: '/tesoreria/impagados' },

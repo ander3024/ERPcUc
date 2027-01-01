@@ -83,6 +83,7 @@ import plantillasEmailRouter from './modules/email/plantillas.router';
 import incidenciasRouter from './modules/incidencias/incidencias.router';
 import objetivosRouter from './modules/objetivos/objetivos.router';
 import aprobacionesRouter from './modules/aprobaciones/aprobaciones.router';
+import presupuestosAnualesRouter from './routers/presupuestosAnualesRouter';
 
 const app = express();
 const httpServer = createServer(app);
@@ -187,6 +188,7 @@ app.use('/plantillas-email', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), 
 app.use('/incidencias', authMiddleware, incidenciasRouter);
 app.use('/objetivos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), objetivosRouter);
 app.use('/aprobaciones', authMiddleware, aprobacionesRouter);
+app.use('/presupuestos-anuales', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), presupuestosAnualesRouter);
 app.use('/backup/descargar', (req: any, _res: any, next: any) => {
   if (req.query.token && !req.headers.authorization) {
     req.headers.authorization = 'Bearer ' + req.query.token;
