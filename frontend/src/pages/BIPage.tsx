@@ -388,6 +388,8 @@ export default function BIPage() {
   const [embudo, setEmbudo] = useState<any>(null);
   const [rentabilidad, setRentabilidad] = useState<any>(null);
   const [agingProv, setAgingProv] = useState<any>(null);
+  const [rentProyectos, setRentProyectos] = useState<any>(null);
+  const [velocidad, setVelocidad] = useState<any>(null);
 
   const fetchAll = useCallback(async (y: number) => {
     setLoading(true);
@@ -396,7 +398,7 @@ export default function BIPage() {
       const [
         rKpi, rMensual, rClientes, rArticulos, rMargen,
         rCartera, rComp, rAgentes, rAbc, rFamilias, rEmbudo,
-        rRent, rAgingP
+        rRent, rAgingP, rRentProy, rVeloc
       ] = await Promise.all([
         fetch(`${API}/bi/kpis?year=${y}`, h).then(r => r.ok ? r.json() : null),
         fetch(`${API}/bi/ventas-mensual?year=${y}`, h).then(r => r.ok ? r.json() : null),
@@ -411,6 +413,8 @@ export default function BIPage() {
         fetch(`${API}/bi/embudo-ventas?year=${y}`, h).then(r => r.ok ? r.json() : null),
         fetch(`${API}/bi/rentabilidad-clientes?year=${y}&limit=15`, h).then(r => r.ok ? r.json() : null),
         fetch(`${API}/bi/aging-proveedores`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/rentabilidad-proyectos`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/velocidad-ventas?year=${y}`, h).then(r => r.ok ? r.json() : null),
       ]);
       if (rKpi) setKpis(rKpi);
       if (rMensual?.meses) setVentasMensual(rMensual.meses);
@@ -425,6 +429,8 @@ export default function BIPage() {
       if (rEmbudo) setEmbudo(rEmbudo);
       if (rRent) setRentabilidad(rRent);
       if (rAgingP) setAgingProv(rAgingP);
+      if (rRentProy) setRentProyectos(rRentProy);
+      if (rVeloc) setVelocidad(rVeloc);
     } catch (e: any) {
       toast.error('Error cargando datos BI: ' + (e.message || 'Error desconocido'));
     } finally {
@@ -914,6 +920,105 @@ export default function BIPage() {
                 })()}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* ═══ Project Profitability ═══ */}
+      {!loading && rentProyectos?.proyectos?.length > 0 && (
+        <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
+          <div className="p-5 border-b border-slate-700 flex items-center justify-between">
+            <h3 className="text-white font-semibold text-base flex items-center gap-2">
+              <svg className="w-5 h-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+              Rentabilidad de Proyectos
+            </h3>
+            <div className="flex items-center gap-4 text-xs text-slate-400">
+              <span>{rentProyectos.totales.activos} activos</span>
+              <span>{fmtEur(rentProyectos.totales.presupuestoTotal)} presupuestado</span>
+            </div>
+          </div>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-700 bg-slate-700/20">
+                <th className="text-left text-slate-400 text-xs font-medium px-4 py-2.5 uppercase">Proyecto</th>
+                <th className="text-left text-slate-400 text-xs font-medium px-4 py-2.5 uppercase">Cliente</th>
+                <th className="text-right text-slate-400 text-xs font-medium px-4 py-2.5 uppercase">Presupuesto</th>
+                <th className="text-right text-slate-400 text-xs font-medium px-4 py-2.5 uppercase">Coste real</th>
+                <th className="text-right text-slate-400 text-xs font-medium px-4 py-2.5 uppercase">Margen</th>
+                <th className="text-right text-slate-400 text-xs font-medium px-4 py-2.5 uppercase">Horas</th>
+                <th className="text-center text-slate-400 text-xs font-medium px-4 py-2.5 uppercase">Progreso</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rentProyectos.proyectos.map((p: any) => (
+                <tr key={p.id} className="border-b border-slate-700/50 hover:bg-slate-700/20">
+                  <td className="px-4 py-2.5">
+                    <span className="text-white font-medium">{p.nombre}</span>
+                    <span className={`ml-2 text-[10px] px-1.5 py-0.5 rounded-full ${
+                      p.estado === 'ACTIVO' ? 'bg-green-500/10 text-green-400' : 'bg-slate-500/10 text-slate-400'
+                    }`}>{p.estado}</span>
+                  </td>
+                  <td className="px-4 py-2.5 text-slate-400">{p.cliente || '-'}</td>
+                  <td className="px-4 py-2.5 text-right text-white">{fmtEur(p.presupuesto)}</td>
+                  <td className="px-4 py-2.5 text-right text-amber-400">{fmtEur(p.costeReal)}</td>
+                  <td className={`px-4 py-2.5 text-right font-medium ${p.margen >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                    {p.margen.toFixed(1)}%
+                  </td>
+                  <td className="px-4 py-2.5 text-right text-slate-300">{p.horasTotal.toFixed(1)}h</td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-2 justify-center">
+                      <div className="w-16 h-2 bg-slate-700 rounded-full overflow-hidden">
+                        <div className="h-full bg-purple-500 rounded-full" style={{ width: `${Math.min(p.progreso, 100)}%` }} />
+                      </div>
+                      <span className="text-xs text-slate-400 w-8 text-right">{p.progreso}%</span>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* ═══ Sales Velocity ═══ */}
+      {!loading && velocidad?.meses && (
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+          <h3 className="text-white font-semibold text-base mb-4 flex items-center gap-2">
+            <svg className="w-5 h-5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+            Velocidad de Ventas — Días de conversión ({velocidad.year})
+          </h3>
+          <div className="grid grid-cols-12 gap-1">
+            {velocidad.meses.map((m: any) => {
+              const dias = m.diasPresupToFactura;
+              const maxDias = Math.max(...velocidad.meses.filter((x: any) => x.diasPresupToFactura).map((x: any) => x.diasPresupToFactura), 1);
+              const h = dias ? (dias / maxDias) * 100 : 0;
+              return (
+                <div key={m.mes} className="text-center">
+                  <div className="h-24 flex items-end justify-center mb-1">
+                    {dias ? (
+                      <div className="w-6 bg-cyan-500/70 rounded-t transition-all" style={{ height: `${Math.max(h, 8)}%` }}
+                        title={`${dias} días, ${m.facturas} facturas, ${fmtEur(m.volumen)}`} />
+                    ) : (
+                      <div className="w-6 h-1 bg-slate-700 rounded" />
+                    )}
+                  </div>
+                  <div className="text-[10px] text-slate-500">{m.mesNombre}</div>
+                  {dias && <div className="text-xs text-cyan-400 font-medium">{dias}d</div>}
+                  {m.facturas > 0 && <div className="text-[9px] text-slate-600">{m.facturas}f</div>}
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-6 mt-4 text-xs text-slate-500">
+            <span>Promedio: {(() => {
+              const withData = velocidad.meses.filter((m: any) => m.diasPresupToFactura);
+              if (withData.length === 0) return 'N/A';
+              const avg = withData.reduce((s: number, m: any) => s + m.diasPresupToFactura, 0) / withData.length;
+              return `${Math.round(avg)} días`;
+            })()}</span>
+            <span className="flex items-center gap-1">
+              <span className="w-3 h-3 bg-cyan-500/70 rounded" /> Días presupuesto → factura
+            </span>
           </div>
         </div>
       )}
