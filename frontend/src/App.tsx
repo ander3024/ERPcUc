@@ -73,7 +73,6 @@ const SeriesPage           = lazy(() => import('./pages/config/SeriesPage'));
 const CRMPage              = lazy(() => import('./pages/crm/CRMPage'));
 const SatisfaccionPage     = lazy(() => import('./pages/crm/SatisfaccionPage'));
 const PipelineCRMPage      = lazy(() => import('./pages/crm/PipelineCRMPage'));
-const ModelosFiscalesPage  = lazy(() => import('./pages/fiscal/ModelosFiscalesPage'));
 const EmailPage            = lazy(() => import('./pages/EmailPage'));
 const IntegracionesPage    = lazy(() => import('./pages/integraciones/IntegracionesPage'));
 const MagentoPage          = lazy(() => import('./pages/integraciones/MagentoPage'));
@@ -102,6 +101,7 @@ const TareasKanbanPage     = lazy(() => import('./pages/tareas/TareasKanbanPage'
 const GamificacionPage     = lazy(() => import('./pages/gamificacion/GamificacionPage'));
 const FirmaElectronicaPage = lazy(() => import('./pages/firma/FirmaElectronicaPage'));
 const EmailMarketingPage   = lazy(() => import('./pages/marketing/EmailMarketingPage'));
+const PipelinePage         = lazy(() => import('./pages/crm/PipelinePage'));
 const DocumentosPage       = lazy(() => import('./pages/DocumentosPage'));
 const RecordatoriosPage    = lazy(() => import('./pages/RecordatoriosPage'));
 const FichajePage          = lazy(() => import('./pages/FichajePage'));
@@ -236,8 +236,7 @@ export default function App() {
                   <Route path="/documentos" element={<DocumentosPage />} />
                   <Route path="/crm/recordatorios" element={<RecordatoriosPage />} />
                   <Route path="/crm/satisfaccion" element={<SatisfaccionPage />} />
-                  <Route path="/crm/pipeline" element={<PipelineCRMPage />} />
-                  <Route path="/fiscal/modelos" element={<ModelosFiscalesPage />} />
+                  <Route path="/crm/pipeline" element={<PipelinePage />} />
                   <Route path="/rrhh/nominas" element={<NominasPage />} />
                   <Route path="/rrhh/fichaje" element={<FichajePage />} />
                   <Route path="/ventas/contratos" element={<ContratosPage />} />
@@ -255,6 +254,8 @@ export default function App() {
                   <Route path="/config/sistema" element={<EstadoSistemaPage />} />
                   <Route path="/forecasting" element={<ForecastingPage />} />
                   <Route path="/alertas" element={<AlertasPage />} />
+                  <Route path="/informes/custom" element={<InformesCustomPage />} />
+                  <Route path="/config/auditoria-avanzada" element={<AuditoriaAvanzadaPage />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Route>
               </Route>

@@ -168,6 +168,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Analytics', path: '/informes/analytics' },
       { label: 'Situación Financiera', path: '/informes/situacion-financiera' },
       { label: 'Resumen Ejecutivo', path: '/informes/resumen-ejecutivo' },
+      { label: 'Constructor Informes', path: '/informes/custom' },
     ],
   },
   {
@@ -181,7 +182,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Remesas SEPA', path: '/tesoreria/remesas' },
       { label: 'Impagados', path: '/tesoreria/impagados' },
       { label: 'SII (AEAT)', path: '/contabilidad/sii' },
-      { label: 'Modelos fiscales', path: '/fiscal/modelos' },
+      { label: 'Modelos fiscales', path: '/contabilidad/modelos-fiscales' },
       { label: 'Centros de Coste', path: '/contabilidad/centros-coste' },
     ],
   },
@@ -191,7 +192,7 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'],
     children: [
       { label: 'Pipeline', path: '/crm' },
-      { label: 'Pipeline Comercial', path: '/crm/pipeline' },
+      { label: 'Pipeline Ventas', path: '/crm/pipeline' },
       { label: 'Email', path: '/email' },
       { label: 'Recordatorios', path: '/crm/recordatorios' },
       { label: 'Satisfacción NPS', path: '/crm/satisfaccion' },
@@ -234,6 +235,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'NEXO Autopilot', path: '/config/autopilot' },
       { label: 'Seguridad 2FA', path: '/config/2fa' },
       { label: 'Auditoría', path: '/config/audit' },
+      { label: 'Auditoría Avanzada', path: '/config/auditoria-avanzada' },
       { label: 'Registro Actividad', path: '/config/actividad' },
       { label: 'Copias de seguridad', path: '/config/backup' },
       { label: 'Aprobaciones', path: '/config/aprobaciones' },
