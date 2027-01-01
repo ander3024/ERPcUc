@@ -154,6 +154,11 @@ model ConfigEmpresa {
   sepaCreditorName        String?
   sepaCreditorIBAN        String?
   sepaBIC                 String?
+  smtpHost                String?
+  smtpPort                Int?      @default(587)
+  smtpUser                String?
+  smtpPass                String?
+  smtpFrom                String?
   updatedAt       DateTime @updatedAt
 
   @@map("config_empresa")

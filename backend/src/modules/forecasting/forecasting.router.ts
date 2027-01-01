@@ -265,4 +265,160 @@ router.get('/estacionalidad', async (req: any, res: Response) => {
   }
 });
 
+router.get('/cobros', async (req: any, res: Response) => {
+  try {
+    const hoy = new Date();
+    const en90dias = new Date(hoy.getTime() + 90 * 86400000);
+
+    const [vencimientos, facturasTotal, facturasCobradas] = await Promise.all([
+      prisma.vencimiento.findMany({
+        where: {
+          estado: { in: ['PENDIENTE', 'VENCIDO'] },
+          fechaVencimiento: { lte: en90dias },
+        },
+        select: { importe: true, fechaVencimiento: true, estado: true },
+        orderBy: { fechaVencimiento: 'asc' },
+      }),
+      prisma.factura.count({
+        where: { estado: { not: 'ANULADA' }, fecha: { gte: new Date(hoy.getFullYear() - 1, hoy.getMonth(), 1) } },
+      }),
+      prisma.factura.count({
+        where: { estado: 'COBRADA', fecha: { gte: new Date(hoy.getFullYear() - 1, hoy.getMonth(), 1) } },
+      }),
+    ]);
+
+    const tasaCobro = facturasTotal > 0 ? Math.round((facturasCobradas / facturasTotal) * 1000) / 10 : 0;
+
+    const semanas: { semana: string; desde: string; hasta: string; esperado: number; cobrable: number; numVencimientos: number }[] = [];
+    for (let w = 0; w < 13; w++) {
+      const desde = new Date(hoy.getTime() + w * 7 * 86400000);
+      const hasta = new Date(desde.getTime() + 7 * 86400000);
+      const label = `S${w + 1}`;
+      let esperado = 0;
+      let count = 0;
+      for (const v of vencimientos) {
+        const t = v.fechaVencimiento.getTime();
+        if (t >= desde.getTime() && t < hasta.getTime()) {
+          esperado += Number(v.importe);
+          count++;
+        }
+      }
+      const cobrable = Math.round(esperado * (tasaCobro / 100) * 100) / 100;
+      semanas.push({
+        semana: label,
+        desde: desde.toISOString().slice(0, 10),
+        hasta: hasta.toISOString().slice(0, 10),
+        esperado: Math.round(esperado * 100) / 100,
+        cobrable,
+        numVencimientos: count,
+      });
+    }
+
+    const totalEsperado = semanas.reduce((s, w) => s + w.esperado, 0);
+    const totalCobrable = semanas.reduce((s, w) => s + w.cobrable, 0);
+
+    res.json({ semanas, tasaCobro, totalEsperado, totalCobrable });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/clientes-riesgo', async (req: any, res: Response) => {
+  try {
+    const hoy = new Date();
+    const hace3meses = new Date(hoy.getFullYear(), hoy.getMonth() - 3, 1);
+    const hace6meses = new Date(hoy.getFullYear(), hoy.getMonth() - 6, 1);
+
+    const facturas = await prisma.factura.findMany({
+      where: { fecha: { gte: hace6meses }, estado: { not: 'ANULADA' } },
+      select: {
+        clienteId: true,
+        fecha: true,
+        total: true,
+        estado: true,
+        totalPagado: true,
+        fechaVencimiento: true,
+        cliente: { select: { id: true, nombre: true, cifNif: true } },
+      },
+    });
+
+    const clienteMap = new Map<string, {
+      nombre: string;
+      cifNif: string;
+      ventasRecientes: number;
+      ventasAnteriores: number;
+      deudaPendiente: number;
+      ultimaCompra: Date | null;
+      facturasVencidas: number;
+    }>();
+
+    for (const f of facturas) {
+      const cid = f.clienteId;
+      if (!clienteMap.has(cid)) {
+        clienteMap.set(cid, {
+          nombre: f.cliente?.nombre || 'Desconocido',
+          cifNif: f.cliente?.cifNif || '',
+          ventasRecientes: 0,
+          ventasAnteriores: 0,
+          deudaPendiente: 0,
+          ultimaCompra: null,
+          facturasVencidas: 0,
+        });
+      }
+      const c = clienteMap.get(cid)!;
+
+      if (f.fecha >= hace3meses) {
+        c.ventasRecientes += Number(f.total);
+      } else {
+        c.ventasAnteriores += Number(f.total);
+      }
+
+      if (f.estado === 'VENCIDA' || (f.estado === 'EMITIDA' && f.fechaVencimiento && f.fechaVencimiento < hoy)) {
+        c.deudaPendiente += Number(f.total) - Number(f.totalPagado || 0);
+        c.facturasVencidas++;
+      }
+
+      if (!c.ultimaCompra || f.fecha > c.ultimaCompra) {
+        c.ultimaCompra = f.fecha;
+      }
+    }
+
+    const enRiesgo = Array.from(clienteMap.entries())
+      .map(([clienteId, c]) => {
+        const variacion = c.ventasAnteriores > 0
+          ? Math.round(((c.ventasRecientes - c.ventasAnteriores) / c.ventasAnteriores) * 1000) / 10
+          : 0;
+        const diasSinCompra = c.ultimaCompra
+          ? Math.floor((hoy.getTime() - c.ultimaCompra.getTime()) / 86400000)
+          : 999;
+        const enRiesgo = variacion < -50 || c.deudaPendiente > 0 || diasSinCompra > 90;
+        return {
+          clienteId,
+          nombre: c.nombre,
+          cifNif: c.cifNif,
+          ventasRecientes: Math.round(c.ventasRecientes * 100) / 100,
+          ventasAnteriores: Math.round(c.ventasAnteriores * 100) / 100,
+          variacion,
+          deudaPendiente: Math.round(c.deudaPendiente * 100) / 100,
+          facturasVencidas: c.facturasVencidas,
+          ultimaCompra: c.ultimaCompra?.toISOString().slice(0, 10) || null,
+          diasSinCompra,
+          enRiesgo,
+        };
+      })
+      .filter(c => c.enRiesgo)
+      .sort((a, b) => a.variacion - b.variacion);
+
+    const totalDeuda = enRiesgo.reduce((s, c) => s + c.deudaPendiente, 0);
+
+    res.json({
+      enRiesgo,
+      totalClientesRiesgo: enRiesgo.length,
+      totalDeudaRiesgo: Math.round(totalDeuda * 100) / 100,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 export default router;

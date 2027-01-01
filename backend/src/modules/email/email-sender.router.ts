@@ -37,6 +37,33 @@ router.post('/recordatorio-cobro', async (req: AuthRequest, res: Response) => {
   }
 });
 
+router.post('/enviar-factura/:id', async (req: AuthRequest, res: Response) => {
+  try {
+    const result = await enviarFactura(req.params.id);
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Error enviando factura' });
+  }
+});
+
+router.post('/enviar-presupuesto/:id', async (req: AuthRequest, res: Response) => {
+  try {
+    const result = await enviarPresupuesto(req.params.id);
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Error enviando presupuesto' });
+  }
+});
+
+router.post('/recordatorio-cobro/:id', async (req: AuthRequest, res: Response) => {
+  try {
+    const result = await enviarRecordatorioCobro(req.params.id);
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Error enviando recordatorio' });
+  }
+});
+
 router.post('/enviar-masivo', async (req: AuthRequest, res: Response) => {
   try {
     const { tipo, ids } = req.body;

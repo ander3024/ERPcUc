@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { generarDigest, enviarDigest } from './digest.service';
 
 const prisma = new PrismaClient();
 const router = Router();
@@ -411,6 +412,24 @@ router.get('/', async (req: any, res: Response) => {
     console.error('Error obteniendo notificaciones:', error);
     res.status(500).json({ error: 'Error obteniendo notificaciones' });
   }
+});
+
+// GET /notificaciones/digest/preview — Preview daily digest data
+router.get('/digest/preview', async (_req: Request, res: Response) => {
+  try {
+    const data = await generarDigest();
+    res.json(data);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /notificaciones/digest/enviar — Send daily digest email
+router.post('/digest/enviar', async (req: Request, res: Response) => {
+  try {
+    const { destinatarios } = req.body;
+    if (!destinatarios?.length) return res.status(400).json({ error: 'Destinatarios requeridos' });
+    const result = await enviarDigest(destinatarios);
+    res.json(result);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 export default router;

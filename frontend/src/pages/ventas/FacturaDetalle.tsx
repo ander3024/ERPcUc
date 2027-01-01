@@ -27,6 +27,8 @@ export default function FacturaDetalle({ facturaId, onClose, onUpdated }: Props)
   const [toast, setToast]           = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
   const [showCobro, setShowCobro]   = useState(false);
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailResult, setEmailResult] = useState<string | null>(null);
   const [cobro, setCobro] = useState({
     importe: '', fecha: new Date().toISOString().split('T')[0], formaPago: 'CONTADO', texto: '',
   });
@@ -81,6 +83,43 @@ export default function FacturaDetalle({ facturaId, onClose, onUpdated }: Props)
     const res = await fetch(`/api/ventas/cobros/${id}`, { method: 'DELETE', headers });
     if (res.ok) { showToast('✅ Cobro eliminado'); await cargar(); onUpdated(); }
     else showToast('Error');
+    setWorking('');
+  };
+
+  const enviarPorEmail = async () => {
+    setEmailSending(true);
+    setEmailResult(null);
+    try {
+      const res = await fetch(`/api/email/enviar-factura/${facturaId}`, { method: 'POST', headers });
+      const data = await res.json();
+      if (res.ok) {
+        setEmailResult(data.preview ? 'Email registrado (SMTP no configurado)' : 'Email enviado correctamente');
+        showToast('Email enviado');
+      } else {
+        setEmailResult(data.error || 'Error al enviar');
+        showToast(data.error || 'Error al enviar');
+      }
+    } catch { setEmailResult('Error de conexión'); }
+    setEmailSending(false);
+  };
+
+  const descargarPDF = () => {
+    window.open(`/api/documentos/pdf/factura/${facturaId}`, '_blank');
+  };
+
+  const duplicar = async () => {
+    setWorking('dup');
+    try {
+      const res = await fetch(`${API}/facturas/${facturaId}/duplicar`, { method: 'POST', headers });
+      if (res.ok) {
+        const data = await res.json();
+        showToast('Factura duplicada');
+        onUpdated();
+      } else {
+        const data = await res.json();
+        showToast(data.error || 'Error al duplicar');
+      }
+    } catch { showToast('Error al duplicar'); }
     setWorking('');
   };
 
@@ -219,6 +258,12 @@ export default function FacturaDetalle({ facturaId, onClose, onUpdated }: Props)
             {doc.estado === 'EMITIDA'   && <button onClick={() => cambiarEstado('VENCIDA')} disabled={!!working} className="px-3 py-2 text-xs bg-red-500/10 text-red-400 border border-red-500/20 rounded-lg hover:bg-red-500/20 transition-colors">Vencida</button>}
             {!['ANULADA','COBRADA'].includes(doc.estado) && <button onClick={() => cambiarEstado('ANULADA')} disabled={!!working} className="px-3 py-2 text-xs bg-slate-700 text-slate-400 rounded-lg hover:bg-slate-600 transition-colors">Anular</button>}
             <div className="flex-1" />
+            <button onClick={enviarPorEmail} disabled={emailSending || !doc.cliente?.email} title={!doc.cliente?.email ? 'Cliente sin email' : 'Enviar por email'}
+              className="px-3 py-2 text-xs bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 rounded-lg hover:bg-indigo-500/20 transition-colors disabled:opacity-30">
+              {emailSending ? '...' : '✉ Email'}
+            </button>
+            <button onClick={descargarPDF} className="px-3 py-2 text-xs bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 rounded-lg hover:bg-cyan-500/20 transition-colors">📄 PDF</button>
+            <button onClick={duplicar} disabled={!!working} className="px-3 py-2 text-xs bg-slate-800 text-slate-300 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors disabled:opacity-40">⊕ Duplicar</button>
             <button onClick={() => imprimirDocumento(doc, 'FACTURA')} className="px-3 py-2 text-xs bg-slate-800 text-slate-300 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors">🖨 Imprimir</button>
             {!confirmDel ? (
               <button onClick={() => setConfirmDel(true)} className="px-3 py-2 text-xs bg-red-500/10 text-red-400 border border-red-500/20 rounded-lg hover:bg-red-500/20 transition-colors">🗑 Eliminar</button>

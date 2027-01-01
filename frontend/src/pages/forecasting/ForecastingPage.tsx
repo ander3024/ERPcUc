@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   TrendingUp, DollarSign, Package, Calendar, RefreshCw,
-  AlertTriangle, ArrowUpRight, ArrowDownRight,
+  AlertTriangle, ArrowUpRight, ArrowDownRight, Users, Banknote,
 } from 'lucide-react';
 import {
   AreaChart, Area, BarChart, Bar, LineChart, Line,
@@ -16,8 +16,10 @@ const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', c
 const TABS = [
   { id: 'ventas', label: 'Previsión Ventas', icon: TrendingUp },
   { id: 'cashflow', label: 'Flujo de Caja', icon: DollarSign },
+  { id: 'cobros', label: 'Cobros Previstos', icon: Banknote },
   { id: 'demanda', label: 'Demanda Productos', icon: Package },
   { id: 'estacionalidad', label: 'Estacionalidad', icon: Calendar },
+  { id: 'riesgo', label: 'Clientes en Riesgo', icon: Users },
 ];
 
 const tooltipStyle = { contentStyle: { background: '#1e293b', border: '1px solid #334155', borderRadius: 8, color: '#e2e8f0' } };
@@ -58,8 +60,10 @@ export default function ForecastingPage() {
 
       {tab === 'ventas' && <VentasForecast meses={meses} />}
       {tab === 'cashflow' && <CashFlowForecast meses={meses} />}
+      {tab === 'cobros' && <CobrosPrevistos />}
       {tab === 'demanda' && <DemandaForecast meses={meses} />}
       {tab === 'estacionalidad' && <Estacionalidad />}
+      {tab === 'riesgo' && <ClientesRiesgo />}
     </div>
   );
 }
@@ -281,6 +285,201 @@ function Estacionalidad() {
           </AreaChart>
         </ResponsiveContainer>
       </div>
+    </div>
+  );
+}
+
+function CobrosPrevistos() {
+  const { data, isLoading } = useQuery({
+    queryKey: ['forecast-cobros'],
+    queryFn: () => api.get('/forecasting/cobros').then(r => r.data),
+  });
+
+  if (isLoading) return <Loading />;
+  if (!data) return null;
+
+  const maxEsperado = Math.max(...(data.semanas || []).map((s: any) => s.esperado), 1);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <KPICard label="Total esperado" value={fmt(data.totalEsperado)} />
+        <KPICard label="Total cobrable" value={fmt(data.totalCobrable)} subtitle={`Tasa cobro: ${data.tasaCobro}%`} />
+        <KPICard label="Tasa de cobro" value={`${data.tasaCobro}%`} trend={data.tasaCobro >= 70 ? 'up' : 'down'} />
+        <KPICard label="Semanas cubiertas" value={`${data.semanas?.filter((s: any) => s.numVencimientos > 0).length || 0} / 13`} />
+      </div>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h3 className="text-sm font-semibold text-white mb-4">Cobros previstos por semana (90 días)</h3>
+        <ResponsiveContainer width="100%" height={350}>
+          <BarChart data={data.semanas}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+            <XAxis dataKey="semana" stroke="#64748b" fontSize={11} />
+            <YAxis stroke="#64748b" fontSize={11} tickFormatter={(v: number) => `${(v / 1000).toFixed(0)}k`} />
+            <Tooltip {...tooltipStyle} formatter={(v: number) => fmt(v)} />
+            <Legend />
+            <Bar dataKey="esperado" name="Esperado" fill="#6366f1" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="cobrable" name="Cobrable estimado" fill="#22c55e" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h3 className="text-sm font-semibold text-white mb-3">Detalle semanal</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-800">
+                <th className="text-left py-2 px-3 text-slate-500 font-medium">Semana</th>
+                <th className="text-left py-2 px-3 text-slate-500 font-medium">Período</th>
+                <th className="text-right py-2 px-3 text-slate-500 font-medium">Vencimientos</th>
+                <th className="text-right py-2 px-3 text-slate-500 font-medium">Esperado</th>
+                <th className="text-right py-2 px-3 text-slate-500 font-medium">Cobrable</th>
+                <th className="py-2 px-3 text-slate-500 font-medium">Progreso</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(data.semanas || []).map((s: any) => (
+                <tr key={s.semana} className="border-b border-slate-800/50 hover:bg-slate-800/30">
+                  <td className="py-2 px-3 text-slate-300 font-medium">{s.semana}</td>
+                  <td className="py-2 px-3 text-slate-500 text-xs">{s.desde} → {s.hasta}</td>
+                  <td className="py-2 px-3 text-right text-slate-400">{s.numVencimientos}</td>
+                  <td className="py-2 px-3 text-right text-slate-200 font-medium">{fmt(s.esperado)}</td>
+                  <td className="py-2 px-3 text-right text-green-400 font-medium">{fmt(s.cobrable)}</td>
+                  <td className="py-2 px-3 w-32">
+                    <div className="w-full bg-slate-800 rounded-full h-2">
+                      <div className="bg-indigo-500 h-2 rounded-full transition-all" style={{ width: `${maxEsperado > 0 ? (s.esperado / maxEsperado) * 100 : 0}%` }} />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4">
+        <p className="text-xs text-blue-300">
+          La tasa de cobro ({data.tasaCobro}%) se calcula sobre facturas del último año.
+          El importe &quot;cobrable&quot; aplica esa tasa al vencimiento esperado de cada semana.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ClientesRiesgo() {
+  const { data, isLoading } = useQuery({
+    queryKey: ['forecast-clientes-riesgo'],
+    queryFn: () => api.get('/forecasting/clientes-riesgo').then(r => r.data),
+  });
+  const [sortBy, setSortBy] = useState<'variacion' | 'deuda' | 'dias'>('variacion');
+
+  if (isLoading) return <Loading />;
+  if (!data) return null;
+
+  const sorted = [...(data.enRiesgo || [])].sort((a: any, b: any) => {
+    if (sortBy === 'deuda') return b.deudaPendiente - a.deudaPendiente;
+    if (sortBy === 'dias') return b.diasSinCompra - a.diasSinCompra;
+    return a.variacion - b.variacion;
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <KPICard label="Clientes en riesgo" value={String(data.totalClientesRiesgo)} trend={data.totalClientesRiesgo > 0 ? 'down' : 'up'} />
+        <KPICard label="Deuda total en riesgo" value={fmt(data.totalDeudaRiesgo)} trend={data.totalDeudaRiesgo > 0 ? 'down' : 'up'} />
+        <KPICard label="Media deuda/cliente" value={fmt(data.totalClientesRiesgo > 0 ? data.totalDeudaRiesgo / data.totalClientesRiesgo : 0)} />
+      </div>
+
+      {data.totalClientesRiesgo === 0 ? (
+        <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-8 text-center">
+          <Users size={32} className="text-green-400 mx-auto mb-3" />
+          <p className="text-green-300 font-medium">No hay clientes en riesgo</p>
+          <p className="text-sm text-slate-500 mt-1">Todos los clientes mantienen su nivel de compras habitual</p>
+        </div>
+      ) : (
+        <>
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-semibold text-white">Clientes en riesgo</h3>
+              <div className="flex gap-1">
+                {([['variacion', 'Variación'], ['deuda', 'Deuda'], ['dias', 'Días sin compra']] as const).map(([key, label]) => (
+                  <button key={key} onClick={() => setSortBy(key)}
+                    className={clsx('px-3 py-1 text-xs rounded-lg transition-colors',
+                      sortBy === key ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-800')}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-800">
+                    <th className="text-left py-2 px-3 text-slate-500 font-medium">Cliente</th>
+                    <th className="text-right py-2 px-3 text-slate-500 font-medium">Ventas 3m</th>
+                    <th className="text-right py-2 px-3 text-slate-500 font-medium">Ant. 3m</th>
+                    <th className="text-right py-2 px-3 text-slate-500 font-medium">Variación</th>
+                    <th className="text-right py-2 px-3 text-slate-500 font-medium">Deuda</th>
+                    <th className="text-right py-2 px-3 text-slate-500 font-medium">Vencidas</th>
+                    <th className="text-right py-2 px-3 text-slate-500 font-medium">Últ. compra</th>
+                    <th className="text-center py-2 px-3 text-slate-500 font-medium">Riesgo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((c: any) => {
+                    const riesgoAlto = c.variacion < -70 || c.deudaPendiente > 5000 || c.diasSinCompra > 120;
+                    return (
+                      <tr key={c.clienteId} className={clsx('border-b border-slate-800/50 hover:bg-slate-800/30', riesgoAlto && 'bg-red-500/5')}>
+                        <td className="py-2.5 px-3">
+                          <p className="text-slate-200 font-medium">{c.nombre}</p>
+                          <p className="text-[10px] text-slate-600">{c.cifNif}</p>
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-slate-300">{fmt(c.ventasRecientes)}</td>
+                        <td className="py-2.5 px-3 text-right text-slate-500">{fmt(c.ventasAnteriores)}</td>
+                        <td className="py-2.5 px-3 text-right">
+                          <span className={clsx('font-bold', c.variacion < -50 ? 'text-red-400' : c.variacion < 0 ? 'text-orange-400' : 'text-green-400')}>
+                            {c.variacion > 0 ? '+' : ''}{c.variacion}%
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <span className={clsx('font-medium', c.deudaPendiente > 0 ? 'text-red-400' : 'text-slate-400')}>
+                            {fmt(c.deudaPendiente)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-slate-400">{c.facturasVencidas}</td>
+                        <td className="py-2.5 px-3 text-right text-slate-500 text-xs">
+                          {c.ultimaCompra || 'N/A'}
+                          {c.diasSinCompra > 60 && <span className="ml-1 text-orange-400">({c.diasSinCompra}d)</span>}
+                        </td>
+                        <td className="py-2.5 px-3 text-center">
+                          <span className={clsx('text-[10px] px-2 py-0.5 rounded-full font-semibold',
+                            riesgoAlto ? 'bg-red-500/20 text-red-400' : 'bg-orange-500/20 text-orange-400')}>
+                            {riesgoAlto ? 'ALTO' : 'MEDIO'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="bg-orange-500/10 border border-orange-500/20 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <AlertTriangle size={14} className="text-orange-400" />
+              <p className="text-xs font-medium text-orange-300">Criterios de riesgo</p>
+            </div>
+            <ul className="text-xs text-slate-400 space-y-1 list-disc list-inside">
+              <li>Variación &gt; -50% en ventas de los últimos 3 meses vs anteriores 3 meses</li>
+              <li>Facturas vencidas pendientes de cobro</li>
+              <li>Sin compras en los últimos 90 días</li>
+            </ul>
+          </div>
+        </>
+      )}
     </div>
   );
 }

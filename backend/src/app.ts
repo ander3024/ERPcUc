@@ -96,6 +96,7 @@ import schedulerRouter from './modules/scheduler/scheduler.router';
 import { initScheduler } from './modules/scheduler/scheduler.service';
 
 const app = express();
+app.set('trust proxy', 1);
 const httpServer = createServer(app);
 initSocket(httpServer);
 
