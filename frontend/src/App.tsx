@@ -264,6 +264,8 @@ export default function App() {
                   <Route path="/alertas" element={<AlertasPage />} />
                   <Route path="/informes/custom" element={<InformesCustomPage />} />
                   <Route path="/config/auditoria-avanzada" element={<AuditoriaAvanzadaPage />} />
+                  <Route path="/crm/clv" element={<CLVPage />} />
+                  <Route path="/compras/dashboard" element={<ComprasDashboardPage />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Route>
               </Route>

@@ -153,6 +153,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Captura de gastos', path: '/gastos/captura' },
       { label: 'Gestión gastos', path: '/gastos/gestion' },
       { label: 'Portal Proveedores', path: '/compras/portal-proveedores' },
+      { label: 'Dashboard Compras', path: '/compras/dashboard' },
     ],
   },
   {
@@ -196,6 +197,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Email', path: '/email' },
       { label: 'Recordatorios', path: '/crm/recordatorios' },
       { label: 'Satisfacción NPS', path: '/crm/satisfaccion' },
+      { label: 'Valor Cliente (CLV)', path: '/crm/clv' },
     ],
   },
   { label: 'Incidencias', icon: AlertTriangle, path: '/incidencias' },
