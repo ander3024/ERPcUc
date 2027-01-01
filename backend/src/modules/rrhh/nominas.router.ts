@@ -398,79 +398,6 @@ router.get('/periodo/:periodo', async (req: any, res: Response) => {
   }
 });
 
-// GET /nominas/:id - obtener detalle de una nomina
-router.get('/:id', async (req: any, res: Response) => {
-  try {
-    // Avoid matching routes like /empleados, /conceptos, etc
-    if (['empleados', 'conceptos', 'incidencias', 'periodo', 'resumen', 'calcular'].includes(req.params.id)) {
-      return (res as any).next?.() || res.status(404).json({ error: 'Ruta no encontrada' });
-    }
-
-    const nomina = await prisma.nomina.findUnique({
-      where: { id: req.params.id },
-      include: {
-        empleado: {
-          select: {
-            id: true, nombre: true, apellidos: true,
-            numeroEmpleado: true, nif: true, nSS: true,
-            cuentaBancaria: true, tipoContrato: true,
-            categoria: true, departamento: true, puesto: true,
-          },
-        },
-      },
-    });
-
-    if (!nomina) return res.status(404).json({ error: 'Nomina no encontrada' });
-    res.json(nomina);
-  } catch (e: any) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-// PUT /nominas/:id/aprobar
-router.put('/:id/aprobar', async (req: any, res: Response) => {
-  try {
-    const existing = await prisma.nomina.findUnique({ where: { id: req.params.id } });
-    if (!existing) return res.status(404).json({ error: 'No encontrada' });
-    if (existing.estado !== 'CALCULADA' && existing.estado !== 'BORRADOR') {
-      return res.status(400).json({ error: 'Solo se pueden aprobar nominas en estado BORRADOR o CALCULADA' });
-    }
-
-    const nomina = await prisma.nomina.update({
-      where: { id: req.params.id },
-      data: { estado: 'APROBADA' },
-      include: {
-        empleado: { select: { nombre: true, apellidos: true, numeroEmpleado: true } },
-      },
-    });
-    res.json(nomina);
-  } catch (e: any) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-// PUT /nominas/:id/pagar
-router.put('/:id/pagar', async (req: any, res: Response) => {
-  try {
-    const existing = await prisma.nomina.findUnique({ where: { id: req.params.id } });
-    if (!existing) return res.status(404).json({ error: 'No encontrada' });
-    if (existing.estado !== 'APROBADA') {
-      return res.status(400).json({ error: 'Solo se pueden pagar nominas en estado APROBADA' });
-    }
-
-    const nomina = await prisma.nomina.update({
-      where: { id: req.params.id },
-      data: { estado: 'PAGADA', fechaPago: new Date() },
-      include: {
-        empleado: { select: { nombre: true, apellidos: true, numeroEmpleado: true } },
-      },
-    });
-    res.json(nomina);
-  } catch (e: any) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
 // ============================================================
 // CONCEPTOS DE NOMINA
 // ============================================================
@@ -690,6 +617,78 @@ router.post('/incidencias', async (req: any, res: Response) => {
       },
     });
     res.status(201).json(incidencia);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ============================================================
+// DETALLE / APROBAR / PAGAR (wildcard :id - debe ir al final)
+// ============================================================
+
+// GET /nominas/:id - obtener detalle de una nomina
+router.get('/:id', async (req: any, res: Response) => {
+  try {
+    const nomina = await prisma.nomina.findUnique({
+      where: { id: req.params.id },
+      include: {
+        empleado: {
+          select: {
+            id: true, nombre: true, apellidos: true,
+            numeroEmpleado: true, nif: true, nSS: true,
+            cuentaBancaria: true, tipoContrato: true,
+            categoria: true, departamento: true, puesto: true,
+          },
+        },
+      },
+    });
+
+    if (!nomina) return res.status(404).json({ error: 'Nomina no encontrada' });
+    res.json(nomina);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PUT /nominas/:id/aprobar
+router.put('/:id/aprobar', async (req: any, res: Response) => {
+  try {
+    const existing = await prisma.nomina.findUnique({ where: { id: req.params.id } });
+    if (!existing) return res.status(404).json({ error: 'No encontrada' });
+    if (existing.estado !== 'CALCULADA' && existing.estado !== 'BORRADOR') {
+      return res.status(400).json({ error: 'Solo se pueden aprobar nominas en estado BORRADOR o CALCULADA' });
+    }
+
+    const nomina = await prisma.nomina.update({
+      where: { id: req.params.id },
+      data: { estado: 'APROBADA' },
+      include: {
+        empleado: { select: { nombre: true, apellidos: true, numeroEmpleado: true } },
+      },
+    });
+    res.json(nomina);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PUT /nominas/:id/pagar
+router.put('/:id/pagar', async (req: any, res: Response) => {
+  try {
+    const existing = await prisma.nomina.findUnique({ where: { id: req.params.id } });
+    if (!existing) return res.status(404).json({ error: 'No encontrada' });
+    if (existing.estado !== 'APROBADA') {
+      return res.status(400).json({ error: 'Solo se pueden pagar nominas en estado APROBADA' });
+    }
+
+    const nomina = await prisma.nomina.update({
+      where: { id: req.params.id },
+      data: { estado: 'PAGADA', fechaPago: new Date() },
+      include: {
+        empleado: { select: { nombre: true, apellidos: true, numeroEmpleado: true } },
+      },
+    });
+    res.json(nomina);
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
