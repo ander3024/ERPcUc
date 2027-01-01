@@ -1448,11 +1448,14 @@ model Empleado {
   fechaBaja       DateTime?
   puestoId        String?
   departamentoId  String?
-  tipoContrato    String?
+  tipoContrato    TipoContrato @default(INDEFINIDO)
   jornadaHoras    Float     @default(40)
   salarioBruto    Float     @default(0)
   nSS             String?
   ccc             String?
+  cuentaBancaria  String?
+  categoria       String?
+  retencionIRPF   Float     @default(15)
   activo          Boolean   @default(true)
 
   usuario         Usuario         @relation(fields: [usuarioId], references: [id])
@@ -1463,8 +1466,16 @@ model Empleado {
   fichajes        Fichaje[]
   gastos          GastoEmpleado[] @relation("GastoEmpleado")
   gastosAprobados GastoEmpleado[] @relation("GastoAprobador")
+  incidencias     IncidenciaNomina[]
 
   @@map("empleados")
+}
+
+enum TipoContrato {
+  INDEFINIDO
+  TEMPORAL
+  PRACTICAS
+  FORMACION
 }
 
 model Departamento {
@@ -1549,26 +1560,78 @@ enum EstadoAusencia {
 }
 
 model Nomina {
-  id              String   @id @default(cuid())
-  empleadoId      String
-  periodo         String
-  salarioBruto    Float
-  totalDeducciones Float
-  salarioNeto     Float
-  irpf            Float
-  seguridadSocial Float
-  estado          EstadoNomina @default(BORRADOR)
-  createdAt       DateTime @default(now())
+  id                String       @id @default(cuid())
+  empleadoId        String
+  periodo           String
+  salarioBruto      Float
+  complementos      Json?
+  deducciones       Json?
+  baseContribucion  Float        @default(0)
+  cuotaSS           Float        @default(0)
+  irpf              Float        @default(0)
+  retencionIRPF     Float        @default(0)
+  seguridadSocial   Float        @default(0)
+  totalDevengado    Float        @default(0)
+  totalDeducciones  Float        @default(0)
+  salarioNeto       Float        @default(0)
+  liquido           Float        @default(0)
+  estado            EstadoNomina @default(BORRADOR)
+  fechaPago         DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
-  empleado        Empleado @relation(fields: [empleadoId], references: [id])
+  empleado          Empleado     @relation(fields: [empleadoId], references: [id])
 
+  @@unique([empleadoId, periodo])
   @@map("nominas")
 }
 
 enum EstadoNomina {
   BORRADOR
+  CALCULADA
   APROBADA
   PAGADA
+}
+
+model ConceptoNomina {
+  id          String  @id @default(cuid())
+  codigo      String  @unique
+  nombre      String
+  tipo        TipoConcepto
+  porcentaje  Float?
+  cantidad    Float?
+  esDefault   Boolean @default(false)
+  activo      Boolean @default(true)
+  createdAt   DateTime @default(now())
+
+  @@map("conceptos_nomina")
+}
+
+enum TipoConcepto {
+  DEVENGO
+  DEDUCCION
+}
+
+model IncidenciaNomina {
+  id            String               @id @default(cuid())
+  empleadoId    String
+  tipo          TipoIncidenciaNomina
+  fechaInicio   DateTime
+  fechaFin      DateTime?
+  observaciones String?
+  createdAt     DateTime             @default(now())
+
+  empleado      Empleado             @relation(fields: [empleadoId], references: [id])
+
+  @@map("incidencias_nomina")
+}
+
+enum TipoIncidenciaNomina {
+  BAJA_IT
+  VACACIONES
+  PERMISO
+  HORAS_EXTRA
+  AUSENCIA
 }
 
 model Fichaje {
@@ -1810,7 +1873,8 @@ model Webhook {
   fallosConsecutivos  Int       @default(0)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
-
+  empresaId           String?
+  empresa             Empresa?  @relation(fields: [empresaId], references: [id])
   logs                WebhookLog[]
 
   @@map("Webhook")
@@ -2190,6 +2254,7 @@ model Empresa {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
   usuarios            EmpresaUsuario[]
+  webhooks            Webhook[]
 
   @@map("empresas")
 }
@@ -3021,3 +3086,24 @@ model SiiEnvio {
 
   @@map("sii_envios")
 }
+
+// ============================================
+// EMAIL LOGS
+// ============================================
+
+model EmailLog {
+  id           String   @id @default(cuid())
+  tipo         String
+  documentoId  String
+  destinatario String
+  asunto       String
+  estado       String   @default("ENVIADO")
+  error        String?
+  createdAt    DateTime @default(now())
+
+  @@index([documentoId])
+  @@index([tipo, documentoId])
+  @@map("email_logs")
+}
+
+// Webhooks (definidos arriba en Bloque 7: Integraciones)

@@ -2,6 +2,9 @@ import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { asientoFacturaCompra, asientoPago } from '../../services/contabilidad.service';
 import { solicitarAprobacion } from '../aprobaciones/aprobaciones.service';
+import { generarFacturaCompraPDF } from './factura-compra-pdf.generator';
+import { generarPedidoCompraPDF } from './pedido-compra-pdf.generator';
+import { generarAlbaranCompraPDF } from './albaran-compra-pdf.generator';
 
 const prisma = new PrismaClient();
 const router = Router();
@@ -695,6 +698,38 @@ router.delete('/pagos/:id', async (req, res) => {
     const totalPagado = pagos.reduce((s, p) => s + Number(p.importe), 0);
     await prisma.facturaCompra.update({ where: { id: pago.facturaId }, data: { estado: 'EMITIDA', totalPagado } });
     res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ─── PDF ENDPOINTS ───────────────────────────────────────────────────────────
+
+router.get('/facturas/:id/pdf', async (req, res) => {
+  try {
+    const buffer = await generarFacturaCompraPDF(req.params.id);
+    const factura = await prisma.facturaCompra.findUnique({ where: { id: req.params.id }, select: { numeroProveedor: true } });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="factura_compra_${factura?.numeroProveedor || req.params.id}.pdf"`);
+    res.send(buffer);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/pedidos/:id/pdf', async (req, res) => {
+  try {
+    const buffer = await generarPedidoCompraPDF(req.params.id);
+    const pedido = await prisma.pedidoCompra.findUnique({ where: { id: req.params.id }, select: { numero: true } });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="pedido_compra_${pedido?.numero || req.params.id}.pdf"`);
+    res.send(buffer);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get('/albaranes/:id/pdf', async (req, res) => {
+  try {
+    const buffer = await generarAlbaranCompraPDF(req.params.id);
+    const albaran = await prisma.albaranCompra.findUnique({ where: { id: req.params.id }, select: { numero: true } });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="albaran_compra_${albaran?.numero || req.params.id}.pdf"`);
+    res.send(buffer);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

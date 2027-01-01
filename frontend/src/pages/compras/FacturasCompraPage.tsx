@@ -800,6 +800,17 @@ function DetailPanel({ facturaId, onClose, onToast }: DetailPanelProps) {
                   </p>
                 </section>
               )}
+
+              {/* PDF */}
+              <section>
+                <button
+                  onClick={() => window.open(`/api/compras/facturas/${factura.id}/pdf`, '_blank')}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-red-700 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  Descargar PDF
+                </button>
+              </section>
             </>
           )}
         </div>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Search, Plus, RefreshCw, FileText, TrendingUp, CheckCircle, ChevronRight, X, Edit2, Trash2, ArrowRight, AlertTriangle, Printer, Mail, Send, Loader2, Eye, Copy } from 'lucide-react';
+import { Search, Plus, RefreshCw, FileText, TrendingUp, CheckCircle, ChevronRight, X, Edit2, Trash2, ArrowRight, AlertTriangle, Printer, Mail, Send, Loader2, Eye, Copy, Download } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -90,14 +90,14 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     if (!enviarEmail) { setMsg({ type: 'error', text: 'Escribe un email destino' }); return; }
     setEnviando(true); setMsg(null);
     try {
-      const r = await fetch(API + '/config/documentos/presupuesto/' + id + '/enviar', {
+      const r = await fetch(API + '/email/enviar-documento', {
         method: 'POST', headers: headers(),
-        body: JSON.stringify({ to: enviarEmail, subject: enviarAsunto, body: enviarMensaje }),
+        body: JSON.stringify({ tipo: 'presupuesto', documentoId: id, para: enviarEmail, asuntoCustom: enviarAsunto || undefined, cuerpoCustom: enviarMensaje || undefined }),
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Error al enviar');
-      setMsg({ type: 'ok', text: d.message || 'Presupuesto enviado por email' });
-      toast.success(d.message || 'Presupuesto enviado por email');
+      setMsg({ type: 'ok', text: d.mensaje || 'Presupuesto enviado por email con PDF adjunto' });
+      toast.success(d.mensaje || 'Presupuesto enviado por email');
       setShowEnviar(false);
       setTimeout(() => setMsg(null), 5000);
     } catch (e: any) { setMsg({ type: 'error', text: e.message }); }
@@ -258,9 +258,9 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
           <Copy className="w-4 h-4" />Duplicar presupuesto
         </button>
 
-        <button onClick={() => window.open('/api/config/documentos/preview/presupuesto/' + id + '?token=' + token(), '_blank')}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">
-          <Eye className="w-4 h-4"/>Vista previa
+        <button onClick={() => window.open('/api/ventas/presupuestos/' + id + '/pdf', '_blank')}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-700 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors">
+          <Download className="w-4 h-4"/>PDF
         </button>
 
         {!showEnviar && (

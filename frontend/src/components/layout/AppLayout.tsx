@@ -9,6 +9,7 @@ import {
   Wallet, FolderKanban, Factory, Zap, ShieldCheck, Mail, Check, Plus
 } from 'lucide-react';
 import AIAssistantDrawer from '../AIAssistant/AIAssistantDrawer';
+import CommandPalette from '../ui/CommandPalette';
 import { useAuth } from '../../hooks/useAuth';
 import { useAlerts } from '../../hooks/useAlerts';
 import { useTheme } from '../../hooks/useTheme';
@@ -193,6 +194,7 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['SUPERADMIN', 'ADMIN', 'RRHH'],
     children: [
       { label: 'General', path: '/rrhh' },
+      { label: 'Nominas', path: '/rrhh/nominas' },
       { label: 'Control Horario', path: '/rrhh/fichaje' },
     ],
   },
@@ -897,10 +899,13 @@ export function AppLayout() {
       {/* AI Assistant */}
       <AIAssistantDrawer />
 
+      {/* Command Palette (Cmd+K / Ctrl+K) */}
+      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+
       {/* ============================================
-          Global Search Modal (Ctrl+K)
+          Legacy Global Search Modal (Ctrl+K) - Replaced by CommandPalette
           ============================================ */}
-      {searchOpen && (
+      {false && searchOpen && (
         <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh]">
           {/* Backdrop */}
           <div

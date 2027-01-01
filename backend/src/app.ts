@@ -143,6 +143,7 @@ app.use('/contabilidad', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONT
 app.use('/tpv', authMiddleware, tpvRouter);
 app.use('/tpv', authMiddleware, cierresTPVRouter);
 app.use('/rrhh', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'RRHH'), rrhhRouter);
+app.use('/nominas', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'RRHH'), nominasRouter);
 // Para /config/documentos/preview, inyectar token de query string en header Authorization
 app.use('/config/documentos/preview', (req: any, _res, next) => {
   if (req.query.token && !req.headers.authorization) {
@@ -193,6 +194,9 @@ app.use('/objetivos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCI
 app.use('/aprobaciones', authMiddleware, aprobacionesRouter);
 app.use('/presupuestos-anuales', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONTABLE'), presupuestosAnualesRouter);
 app.use('/precios', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), preciosRouter);
+app.use('/search', authMiddleware, searchRouter);
+app.use('/webhooks', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), webhookRouter);
+app.use('/email-sender', authMiddleware, emailSenderRouter);
 app.use('/backup/descargar', (req: any, _res: any, next: any) => {
   if (req.query.token && !req.headers.authorization) {
     req.headers.authorization = 'Bearer ' + req.query.token;

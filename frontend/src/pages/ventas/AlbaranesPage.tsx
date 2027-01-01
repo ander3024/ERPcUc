@@ -81,14 +81,14 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
     if (!enviarEmail) return;
     setEnviando(true);
     try {
-      const r = await fetch(API + '/config/documentos/albaran/' + id + '/enviar', {
+      const r = await fetch(API + '/email/enviar-documento', {
         method: 'POST', headers: headers(),
-        body: JSON.stringify({ to: enviarEmail, subject: enviarAsunto, body: enviarMensaje }),
+        body: JSON.stringify({ tipo: 'albaran', documentoId: id, para: enviarEmail, asuntoCustom: enviarAsunto || undefined, cuerpoCustom: enviarMensaje || undefined }),
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Error');
-      toast.success(d.message || 'Albaran enviado por email');
-      setMsg({ type: 'ok', text: d.message || 'Albarán enviado' });
+      toast.success(d.mensaje || 'Albarán enviado por email con PDF adjunto');
+      setMsg({ type: 'ok', text: d.mensaje || 'Albarán enviado' });
       setShowEnviar(false);
       setTimeout(() => setMsg(null), 4000);
     } catch (e: any) { toast.error('Error al enviar email'); setMsg({ type: 'error', text: String(e.message) }); }
@@ -179,9 +179,9 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
             className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">
             <Copy className="w-4 h-4"/>Duplicar
           </button>
-          <button onClick={() => printDoc('albaran', doc)}
-            className="flex items-center justify-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">
-            <Eye className="w-4 h-4"/>Vista previa
+          <button onClick={() => window.open('/api/ventas/albaranes/' + id + '/pdf', '_blank')}
+            className="flex items-center justify-center gap-2 px-3 py-2 bg-red-700 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors">
+            <Download className="w-4 h-4"/>PDF
           </button>
         </div>
 

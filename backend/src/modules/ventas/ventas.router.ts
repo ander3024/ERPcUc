@@ -11,6 +11,7 @@ import { registrarFacturaVerifactu, generarQRImagen } from '../../services/verif
 import { checkVencimientos } from '../../services/alertas-vencimientos.service';
 import { generarAlbaranPDF } from './albaran-pdf.generator';
 import { generarPresupuestoPDF } from './presupuesto-pdf.generator';
+import { generarPedidoPDF } from './pedido-pdf.generator';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -105,6 +106,16 @@ router.put('/pedidos/:id', ped.updatePedido);
 router.delete('/pedidos/:id', ped.deletePedido);
 router.post('/pedidos/:id/convertir-albaran', ped.convertirAAlbaran);
 router.post('/pedidos/:id/convertir-factura', ped.convertirAFactura);
+router.get('/pedidos/:id/pdf', async (req: Request, res: Response) => {
+  try {
+    const buffer = await generarPedidoPDF(req.params.id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="Pedido_${req.params.id}.pdf"`);
+    res.send(buffer);
+  } catch (err: any) {
+    res.status(err.message.includes('no encontrado') ? 404 : 500).json({ error: err.message });
+  }
+});
 
 // ── ALBARANES VENTA ──
 router.get('/albaranes/stats', alb.getStats);

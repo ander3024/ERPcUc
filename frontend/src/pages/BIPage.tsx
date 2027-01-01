@@ -1,264 +1,737 @@
-import { useState, useEffect } from 'react';
-import { BarChart3, LineChart as LineIcon, PieChart as PieIcon, Table, Loader2, Save, Trash2, Play } from 'lucide-react';
-import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  DollarSign, Receipt, TrendingUp, Clock, Users, Package,
+  BarChart3, Calendar, RefreshCw, ChevronDown
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const API = '/api';
 const token = () => localStorage.getItem('accessToken') || '';
 const hdrs = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() });
 
-const COLORES = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316', '#84cc16', '#6366f1'];
-const CATEGORIA_COLORS: Record<string, string> = { ventas: 'text-green-400', tesoreria: 'text-blue-400', clientes: 'text-purple-400', compras: 'text-orange-400', almacen: 'text-yellow-400', proyectos: 'text-cyan-400', finanzas: 'text-red-400' };
+const COLORES = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#06b6d4','#f97316','#84cc16','#6366f1'];
 
-export default function BIPage() {
-  const [metricas, setMetricas] = useState<any[]>([]);
-  const [dimensiones, setDimensiones] = useState<any[]>([]);
-  const [metrica, setMetrica] = useState('');
-  const [dimension, setDimension] = useState('mes');
-  const [tipoGrafico, setTipoGrafico] = useState('barras');
-  const [fechaInicio, setFechaInicio] = useState('');
-  const [fechaFin, setFechaFin] = useState('');
-  const [resultado, setResultado] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [informes, setInformes] = useState<any[]>([]);
-  const [nombreInforme, setNombreInforme] = useState('');
+const fmt = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtK = (n: number) => {
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+  return n.toFixed(0);
+};
+const fmtEur = (n: number) => fmt(n) + ' €';
 
-  useEffect(() => {
-    Promise.all([
-      fetch(API + '/bi/metricas', { headers: hdrs() }).then(r => r.json()),
-      fetch(API + '/bi/dimensiones', { headers: hdrs() }).then(r => r.json()),
-      fetch(API + '/bi/informes', { headers: hdrs() }).then(r => r.json()),
-    ]).then(([m, d, i]) => {
-      setMetricas(m);
-      setDimensiones(d);
-      setInformes(i);
-      if (m.length > 0) setMetrica(m[0].id);
-    }).catch(() => {});
-  }, []);
+// ─── Interfaces ───
+interface KpiData { totalFacturado: number; totalCobrado: number; numFacturas: number; ticketMedio: number; margenPct: number; dso: number; conversionPresupuesto: number; numClientes: number; totalCompras: number; }
+interface MesMensual { mes: number; mesNombre: string; facturado: number; cobrado: number; }
+interface ClienteTop { nombre: string; total: number; numFacturas: number; }
+interface ArticuloTop { nombre: string; cantidad: number; total: number; }
+interface MesMargen { mes: number; mesNombre: string; ventas: number; compras: number; margen: number; }
+interface BucketCartera { rango: string; count: number; total: number; }
+interface MesComp { mes: number; mesNombre: string; total: number; }
+interface AgenteVentas { nombre: string; total: number; numFacturas: number; }
+interface AbcCliente { nombre: string; total: number; porcentaje: number; acumulado: number; clasificacion: string; }
+interface FamiliaVentas { nombre: string; total: number; }
 
-  const ejecutar = async () => {
-    if (!metrica) return;
-    setLoading(true);
-    try {
-      const r = await fetch(API + '/bi/ejecutar', {
-        method: 'POST', headers: hdrs(),
-        body: JSON.stringify({ metrica, dimension, fechaInicio: fechaInicio || undefined, fechaFin: fechaFin || undefined }),
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error);
-      setResultado(d);
-    } catch (e: any) {
-      toast.error(e.message || 'Error');
-    } finally { setLoading(false); }
-  };
+// ─── Skeleton ───
+function Skeleton({ className = '' }: { className?: string }) {
+  return <div className={`animate-pulse bg-slate-700 rounded-lg ${className}`} />;
+}
 
-  const guardarInforme = async () => {
-    if (!nombreInforme.trim()) return toast.error('Escribe un nombre');
-    try {
-      const r = await fetch(API + '/bi/informes', {
-        method: 'POST', headers: hdrs(),
-        body: JSON.stringify({ nombre: nombreInforme, config: { metrica, dimension, tipoGrafico, fechaInicio, fechaFin } }),
-      });
-      const d = await r.json();
-      setInformes([d, ...informes]);
-      setNombreInforme('');
-      toast.success('Informe guardado');
-    } catch { toast.error('Error al guardar'); }
-  };
+function CardSkeleton() {
+  return (
+    <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+      <Skeleton className="h-4 w-24 mb-3" />
+      <Skeleton className="h-8 w-32 mb-2" />
+      <Skeleton className="h-3 w-20" />
+    </div>
+  );
+}
 
-  const cargarInforme = (inf: any) => {
-    const c = inf.config;
-    setMetrica(c.metrica);
-    setDimension(c.dimension);
-    setTipoGrafico(c.tipoGrafico);
-    setFechaInicio(c.fechaInicio || '');
-    setFechaFin(c.fechaFin || '');
-  };
+function ChartSkeleton({ height = 'h-72' }: { height?: string }) {
+  return (
+    <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+      <Skeleton className="h-5 w-48 mb-4" />
+      <Skeleton className={`w-full ${height}`} />
+    </div>
+  );
+}
 
-  const eliminarInforme = async (id: string) => {
-    await fetch(API + `/bi/informes/${id}`, { method: 'DELETE', headers: hdrs() });
-    setInformes(informes.filter(i => i.id !== id));
-  };
-
-  const chartData = resultado ? resultado.labels.map((l: string, i: number) => ({ name: l, value: resultado.datos[i] })) : [];
-  const metricaInfo = metricas.find(m => m.id === metrica);
+// ─── SVG Bar Chart: Monthly Sales ───
+function BarChartMensual({ data }: { data: MesMensual[] }) {
+  const W = 800, H = 380, padL = 60, padR = 20, padT = 20, padB = 40;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+  const maxVal = Math.max(...data.map(d => Math.max(d.facturado, d.cobrado)), 1);
+  const niceMax = Math.ceil(maxVal / Math.pow(10, Math.floor(Math.log10(maxVal || 1)))) * Math.pow(10, Math.floor(Math.log10(maxVal || 1)));
+  const gridLines = 5;
+  const barGroupW = chartW / data.length;
+  const barW = barGroupW * 0.35;
+  const gap = barGroupW * 0.05;
 
   return (
-    <div className="flex gap-4 h-[calc(100vh-120px)]">
-      {/* Left panel */}
-      <div className="w-72 bg-slate-900 border border-slate-700 rounded-xl p-4 overflow-y-auto shrink-0">
-        <h3 className="text-sm font-semibold text-white mb-3">Metricas</h3>
-        <div className="space-y-1 mb-6">
-          {metricas.map(m => (
-            <button key={m.id} onClick={() => setMetrica(m.id)}
-              className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${metrica === m.id ? 'bg-blue-500/10 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:bg-slate-800'}`}>
-              <span className={CATEGORIA_COLORS[m.categoria] || 'text-slate-400'}>{m.nombre}</span>
-            </button>
-          ))}
-        </div>
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
+      <defs>
+        <linearGradient id="gradBlue" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#60a5fa" />
+          <stop offset="100%" stopColor="#3b82f6" />
+        </linearGradient>
+        <linearGradient id="gradEmerald" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#34d399" />
+          <stop offset="100%" stopColor="#10b981" />
+        </linearGradient>
+      </defs>
+      {/* Grid lines */}
+      {Array.from({ length: gridLines + 1 }, (_, i) => {
+        const y = padT + (chartH / gridLines) * i;
+        const val = niceMax - (niceMax / gridLines) * i;
+        return (
+          <g key={i}>
+            <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#1e293b" strokeDasharray="4" />
+            <text x={padL - 8} y={y + 4} textAnchor="end" fill="#94a3b8" fontSize="11">{fmtK(val)}</text>
+          </g>
+        );
+      })}
+      {/* Axis */}
+      <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="#334155" />
+      <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="#334155" />
+      {/* Bars */}
+      {data.map((d, i) => {
+        const x = padL + barGroupW * i;
+        const hFact = (d.facturado / niceMax) * chartH;
+        const hCob = (d.cobrado / niceMax) * chartH;
+        const cx = x + barGroupW / 2;
+        return (
+          <g key={i}>
+            <rect x={cx - barW - gap / 2} y={H - padB - hFact} width={barW} height={hFact} fill="url(#gradBlue)" rx="3">
+              <title>{d.mesNombre}: Facturado {fmt(d.facturado)} EUR</title>
+            </rect>
+            <rect x={cx + gap / 2} y={H - padB - hCob} width={barW} height={hCob} fill="url(#gradEmerald)" rx="3">
+              <title>{d.mesNombre}: Cobrado {fmt(d.cobrado)} EUR</title>
+            </rect>
+            <text x={cx} y={H - padB + 16} textAnchor="middle" fill="#94a3b8" fontSize="11">{d.mesNombre}</text>
+          </g>
+        );
+      })}
+      {/* Legend */}
+      <rect x={W - 200} y={6} width={12} height={12} fill="url(#gradBlue)" rx="2" />
+      <text x={W - 184} y={16} fill="#94a3b8" fontSize="11">Facturado</text>
+      <rect x={W - 110} y={6} width={12} height={12} fill="url(#gradEmerald)" rx="2" />
+      <text x={W - 94} y={16} fill="#94a3b8" fontSize="11">Cobrado</text>
+    </svg>
+  );
+}
 
-        <h3 className="text-sm font-semibold text-white mb-3">Agrupar por</h3>
-        <div className="flex flex-wrap gap-2 mb-6">
-          {dimensiones.map(d => (
-            <button key={d.id} onClick={() => setDimension(d.id)}
-              className={`px-3 py-1.5 rounded-full text-xs transition-colors ${dimension === d.id ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
-              {d.nombre}
-            </button>
-          ))}
-        </div>
+// ─── SVG Horizontal Bar Chart ───
+function HBarChart({ items, color = '#3b82f6', labelWidth = 130 }: { items: { nombre: string; total: number }[]; color?: string; labelWidth?: number }) {
+  const W = 500, barH = 26, gap = 6, padL = labelWidth, padR = 70, padT = 5;
+  const H = padT + items.length * (barH + gap);
+  const maxVal = Math.max(...items.map(d => d.total), 1);
+  const barArea = W - padL - padR;
 
-        <h3 className="text-sm font-semibold text-white mb-3">Rango</h3>
-        <div className="space-y-2 mb-6">
-          <input type="date" value={fechaInicio} onChange={e => setFechaInicio(e.target.value)}
-            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
-          <input type="date" value={fechaFin} onChange={e => setFechaFin(e.target.value)}
-            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
-        </div>
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
+      {items.map((d, i) => {
+        const y = padT + i * (barH + gap);
+        const bw = (d.total / maxVal) * barArea;
+        const label = d.nombre.length > 18 ? d.nombre.slice(0, 17) + '...' : d.nombre;
+        return (
+          <g key={i}>
+            <text x={padL - 8} y={y + barH / 2 + 4} textAnchor="end" fill="#cbd5e1" fontSize="11">{label}</text>
+            <rect x={padL} y={y} width={Math.max(bw, 2)} height={barH} fill={color} rx="4" opacity="0.85">
+              <title>{d.nombre}: {fmt(d.total)} EUR</title>
+            </rect>
+            <text x={padL + bw + 6} y={y + barH / 2 + 4} fill="#e2e8f0" fontSize="11" fontWeight="600">{fmtK(d.total)}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
-        <h3 className="text-sm font-semibold text-white mb-3">Grafico</h3>
-        <div className="flex gap-2 mb-6">
-          {[{ id: 'barras', icon: BarChart3 }, { id: 'lineas', icon: LineIcon }, { id: 'circular', icon: PieIcon }, { id: 'tabla', icon: Table }].map(t => {
-            const Icon = t.icon;
-            return (
-              <button key={t.id} onClick={() => setTipoGrafico(t.id)}
-                className={`p-2 rounded-lg transition-colors ${tipoGrafico === t.id ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
-                <Icon className="w-4 h-4" />
-              </button>
-            );
-          })}
-        </div>
+// ─── SVG Donut Chart ───
+function DonutChart({ data }: { data: FamiliaVentas[] }) {
+  const total = data.reduce((s, d) => s + d.total, 0) || 1;
+  const cx = 120, cy = 120, r = 90, strokeW = 35;
+  const circumference = 2 * Math.PI * r;
+  let offset = 0;
 
-        <button onClick={ejecutar} disabled={loading}
-          className="w-full px-4 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl inline-flex items-center justify-center gap-2 text-sm transition-colors">
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-          Generar informe
-        </button>
+  return (
+    <div className="flex flex-col items-center">
+      <svg viewBox="0 0 240 240" className="w-48 h-48">
+        {data.map((d, i) => {
+          const pct = d.total / total;
+          const dashLen = pct * circumference;
+          const dashOffset = -offset * circumference;
+          offset += pct;
+          return (
+            <circle
+              key={i}
+              cx={cx} cy={cy} r={r}
+              fill="none"
+              stroke={COLORES[i % COLORES.length]}
+              strokeWidth={strokeW}
+              strokeDasharray={`${dashLen} ${circumference - dashLen}`}
+              strokeDashoffset={dashOffset}
+              transform={`rotate(-90 ${cx} ${cy})`}
+            >
+              <title>{d.nombre}: {fmt(d.total)} EUR ({(pct * 100).toFixed(1)}%)</title>
+            </circle>
+          );
+        })}
+        <text x={cx} y={cy - 6} textAnchor="middle" fill="#e2e8f0" fontSize="16" fontWeight="700">{fmtK(total)}</text>
+        <text x={cx} y={cy + 12} textAnchor="middle" fill="#94a3b8" fontSize="10">Total</text>
+      </svg>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 justify-center">
+        {data.slice(0, 8).map((d, i) => (
+          <div key={i} className="flex items-center gap-1.5 text-xs text-slate-400">
+            <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: COLORES[i % COLORES.length] }} />
+            {d.nombre.length > 15 ? d.nombre.slice(0, 14) + '...' : d.nombre}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── SVG Line Chart: Margin ───
+function LineChartMargen({ data }: { data: MesMargen[] }) {
+  const W = 800, H = 350, padL = 60, padR = 20, padT = 20, padB = 40;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+  const allVals = data.flatMap(d => [d.ventas, d.compras, d.margen]);
+  const minVal = Math.min(...allVals, 0);
+  const maxVal = Math.max(...allVals, 1);
+  const range = maxVal - minVal || 1;
+  const niceRange = Math.ceil(range / Math.pow(10, Math.floor(Math.log10(range)))) * Math.pow(10, Math.floor(Math.log10(range)));
+  const niceMin = Math.floor(minVal / (niceRange / 5)) * (niceRange / 5);
+  const niceMax = niceMin + niceRange;
+  const gridLines = 5;
+
+  const toX = (i: number) => padL + (i / Math.max(data.length - 1, 1)) * chartW;
+  const toY = (v: number) => padT + chartH - ((v - niceMin) / (niceMax - niceMin || 1)) * chartH;
+
+  const buildPath = (key: 'ventas' | 'compras' | 'margen') =>
+    data.map((d, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(d[key]).toFixed(1)}`).join(' ');
+
+  const areaPath = (key: 'margen') => {
+    const line = data.map((d, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(d[key]).toFixed(1)}`).join(' ');
+    const baseline = toY(0);
+    return `${line} L${toX(data.length - 1).toFixed(1)},${baseline} L${toX(0).toFixed(1)},${baseline} Z`;
+  };
+
+  const series: { key: 'ventas' | 'compras' | 'margen'; color: string; label: string }[] = [
+    { key: 'ventas', color: '#3b82f6', label: 'Ventas' },
+    { key: 'compras', color: '#ef4444', label: 'Compras' },
+    { key: 'margen', color: '#10b981', label: 'Margen' },
+  ];
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
+      {/* Grid */}
+      {Array.from({ length: gridLines + 1 }, (_, i) => {
+        const y = padT + (chartH / gridLines) * i;
+        const val = niceMax - ((niceMax - niceMin) / gridLines) * i;
+        return (
+          <g key={i}>
+            <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#1e293b" strokeDasharray="4" />
+            <text x={padL - 8} y={y + 4} textAnchor="end" fill="#94a3b8" fontSize="11">{fmtK(val)}</text>
+          </g>
+        );
+      })}
+      <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="#334155" />
+      <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="#334155" />
+      {/* Zero line */}
+      {niceMin < 0 && <line x1={padL} y1={toY(0)} x2={W - padR} y2={toY(0)} stroke="#475569" strokeDasharray="6" />}
+      {/* Margin area fill */}
+      {data.length > 1 && <path d={areaPath('margen')} fill="#10b981" opacity="0.1" />}
+      {/* Lines */}
+      {series.map(s => (
+        data.length > 1 && <path key={s.key} d={buildPath(s.key)} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+      {/* Dots */}
+      {series.map(s => data.map((d, i) => (
+        <circle key={`${s.key}-${i}`} cx={toX(i)} cy={toY(d[s.key])} r="3.5" fill={s.color} stroke="#0f172a" strokeWidth="1.5">
+          <title>{d.mesNombre}: {s.label} {fmt(d[s.key])} EUR</title>
+        </circle>
+      )))}
+      {/* X labels */}
+      {data.map((d, i) => (
+        <text key={i} x={toX(i)} y={H - padB + 16} textAnchor="middle" fill="#94a3b8" fontSize="11">{d.mesNombre}</text>
+      ))}
+      {/* Legend */}
+      {series.map((s, i) => (
+        <g key={s.key}>
+          <line x1={W - 220 + i * 80} y1={10} x2={W - 208 + i * 80} y2={10} stroke={s.color} strokeWidth="3" strokeLinecap="round" />
+          <text x={W - 204 + i * 80} y={14} fill="#94a3b8" fontSize="11">{s.label}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+// ─── SVG Line Chart: YoY Comparison ───
+function LineChartYoY({ actual, anterior, yearActual, yearAnterior }: { actual: MesComp[]; anterior: MesComp[]; yearActual: number; yearAnterior: number }) {
+  const W = 800, H = 320, padL = 60, padR = 20, padT = 20, padB = 40;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+  const allVals = [...actual.map(d => d.total), ...anterior.map(d => d.total)];
+  const maxVal = Math.max(...allVals, 1);
+  const niceMax = Math.ceil(maxVal / Math.pow(10, Math.floor(Math.log10(maxVal || 1)))) * Math.pow(10, Math.floor(Math.log10(maxVal || 1)));
+  const gridLines = 5;
+
+  const toX = (i: number) => padL + (i / Math.max(actual.length - 1, 1)) * chartW;
+  const toY = (v: number) => padT + chartH - (v / niceMax) * chartH;
+  const buildPath = (arr: MesComp[]) =>
+    arr.map((d, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(d.total).toFixed(1)}`).join(' ');
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
+      {Array.from({ length: gridLines + 1 }, (_, i) => {
+        const y = padT + (chartH / gridLines) * i;
+        const val = niceMax - (niceMax / gridLines) * i;
+        return (
+          <g key={i}>
+            <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#1e293b" strokeDasharray="4" />
+            <text x={padL - 8} y={y + 4} textAnchor="end" fill="#94a3b8" fontSize="11">{fmtK(val)}</text>
+          </g>
+        );
+      })}
+      <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="#334155" />
+      <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="#334155" />
+      {/* Area fills */}
+      {actual.length > 1 && (
+        <path d={`${buildPath(actual)} L${toX(actual.length - 1).toFixed(1)},${H - padB} L${toX(0).toFixed(1)},${H - padB} Z`} fill="#3b82f6" opacity="0.08" />
+      )}
+      {anterior.length > 1 && (
+        <path d={`${buildPath(anterior)} L${toX(anterior.length - 1).toFixed(1)},${H - padB} L${toX(0).toFixed(1)},${H - padB} Z`} fill="#94a3b8" opacity="0.06" />
+      )}
+      {/* Lines */}
+      {anterior.length > 1 && <path d={buildPath(anterior)} fill="none" stroke="#64748b" strokeWidth="2" strokeDasharray="6" strokeLinecap="round" />}
+      {actual.length > 1 && <path d={buildPath(actual)} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+      {/* Dots */}
+      {anterior.map((d, i) => (
+        <circle key={`a-${i}`} cx={toX(i)} cy={toY(d.total)} r="3" fill="#64748b" stroke="#0f172a" strokeWidth="1.5">
+          <title>{d.mesNombre} {yearAnterior}: {fmt(d.total)} EUR</title>
+        </circle>
+      ))}
+      {actual.map((d, i) => (
+        <circle key={`c-${i}`} cx={toX(i)} cy={toY(d.total)} r="3.5" fill="#3b82f6" stroke="#0f172a" strokeWidth="1.5">
+          <title>{d.mesNombre} {yearActual}: {fmt(d.total)} EUR</title>
+        </circle>
+      ))}
+      {/* X labels */}
+      {actual.map((d, i) => (
+        <text key={i} x={toX(i)} y={H - padB + 16} textAnchor="middle" fill="#94a3b8" fontSize="11">{d.mesNombre}</text>
+      ))}
+      {/* Legend */}
+      <line x1={W - 180} y1={10} x2={W - 168} y2={10} stroke="#3b82f6" strokeWidth="3" strokeLinecap="round" />
+      <text x={W - 164} y={14} fill="#94a3b8" fontSize="11">{yearActual}</text>
+      <line x1={W - 110} y1={10} x2={W - 98} y2={10} stroke="#64748b" strokeWidth="2" strokeDasharray="4" strokeLinecap="round" />
+      <text x={W - 94} y={14} fill="#94a3b8" fontSize="11">{yearAnterior}</text>
+    </svg>
+  );
+}
+
+// ─── AR Aging Bars ───
+function AgingBars({ buckets, totalPendiente }: { buckets: BucketCartera[]; totalPendiente: number }) {
+  const maxVal = Math.max(...buckets.map(b => b.total), 1);
+  const agingColors = ['#10b981', '#f59e0b', '#f97316', '#ef4444'];
+
+  return (
+    <div>
+      <div className="flex items-baseline justify-between mb-4">
+        <span className="text-sm text-slate-400">Total pendiente</span>
+        <span className="text-xl font-bold text-white">{fmtEur(totalPendiente)}</span>
+      </div>
+      <div className="space-y-3">
+        {buckets.map((b, i) => {
+          const pct = (b.total / maxVal) * 100;
+          return (
+            <div key={i}>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-sm text-slate-300 font-medium">{b.rango}</span>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-slate-500">{b.count} fact.</span>
+                  <span className="text-sm font-semibold text-white">{fmtEur(b.total)}</span>
+                </div>
+              </div>
+              <div className="w-full h-5 bg-slate-700/50 rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{ width: `${Math.max(pct, 1)}%`, backgroundColor: agingColors[i] || '#ef4444' }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Component ───
+export default function BIPage() {
+  const currentYear = new Date().getFullYear();
+  const [year, setYear] = useState(currentYear);
+  const [loading, setLoading] = useState(true);
+
+  // Data state
+  const [kpis, setKpis] = useState<KpiData | null>(null);
+  const [ventasMensual, setVentasMensual] = useState<MesMensual[]>([]);
+  const [topClientes, setTopClientes] = useState<ClienteTop[]>([]);
+  const [topArticulos, setTopArticulos] = useState<ArticuloTop[]>([]);
+  const [margenBruto, setMargenBruto] = useState<MesMargen[]>([]);
+  const [cartera, setCartera] = useState<{ buckets: BucketCartera[]; totalPendiente: number }>({ buckets: [], totalPendiente: 0 });
+  const [comparativa, setComparativa] = useState<{ actual: MesComp[]; anterior: MesComp[]; yearActual: number; yearAnterior: number }>({ actual: [], anterior: [], yearActual: currentYear, yearAnterior: currentYear - 1 });
+  const [agentes, setAgentes] = useState<AgenteVentas[]>([]);
+  const [abcClientes, setAbcClientes] = useState<AbcCliente[]>([]);
+  const [familias, setFamilias] = useState<FamiliaVentas[]>([]);
+
+  const fetchAll = useCallback(async (y: number) => {
+    setLoading(true);
+    const h = { headers: hdrs() };
+    try {
+      const [
+        rKpi, rMensual, rClientes, rArticulos, rMargen,
+        rCartera, rComp, rAgentes, rAbc, rFamilias
+      ] = await Promise.all([
+        fetch(`${API}/bi/kpis?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/ventas-mensual?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/top-clientes?limit=10&year=${y}`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/top-articulos?limit=10&year=${y}`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/margen-bruto?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/evolucion-cartera`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/comparativa-periodos?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/ventas-por-agente?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/abc-clientes?year=${y}`, h).then(r => r.ok ? r.json() : null),
+        fetch(`${API}/bi/ventas-por-familia?year=${y}`, h).then(r => r.ok ? r.json() : null),
+      ]);
+      if (rKpi) setKpis(rKpi);
+      if (rMensual?.meses) setVentasMensual(rMensual.meses);
+      if (rClientes?.clientes) setTopClientes(rClientes.clientes);
+      if (rArticulos?.articulos) setTopArticulos(rArticulos.articulos);
+      if (rMargen?.meses) setMargenBruto(rMargen.meses);
+      if (rCartera) setCartera(rCartera);
+      if (rComp) setComparativa(rComp);
+      if (rAgentes?.agentes) setAgentes(rAgentes.agentes);
+      if (rAbc?.clientes) setAbcClientes(rAbc.clientes);
+      if (rFamilias?.familias) setFamilias(rFamilias.familias);
+    } catch (e: any) {
+      toast.error('Error cargando datos BI: ' + (e.message || 'Error desconocido'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchAll(year); }, [year, fetchAll]);
+
+  const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setYear(parseInt(e.target.value));
+  };
+
+  const yearOptions = Array.from({ length: currentYear - 2019 }, (_, i) => currentYear - i);
+
+  // ─── ABC classification colors ───
+  const abcColor = (c: string) => {
+    if (c === 'A') return 'text-emerald-400';
+    if (c === 'B') return 'text-yellow-400';
+    return 'text-red-400';
+  };
+  const abcBg = (c: string) => {
+    if (c === 'A') return 'bg-emerald-500/10';
+    if (c === 'B') return 'bg-yellow-500/10';
+    return 'bg-red-500/10';
+  };
+
+  return (
+    <div className="space-y-6 pb-8">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-white flex items-center gap-3">
+            <BarChart3 className="w-7 h-7 text-blue-400" />
+            Business Intelligence
+          </h1>
+          <p className="text-sm text-slate-400 mt-1">Panel de analisis y metricas del negocio</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <select
+              value={year}
+              onChange={handleYearChange}
+              className="appearance-none bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-8 py-2 text-sm text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+            >
+              {yearOptions.map(y => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
+            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
+          <button
+            onClick={() => fetchAll(year)}
+            className="p-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-400 hover:text-white hover:border-slate-600 transition-colors"
+            title="Actualizar datos"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
       </div>
 
-      {/* Center - Chart */}
-      <div className="flex-1 bg-slate-900 border border-slate-700 rounded-xl p-6 overflow-y-auto">
-        {!resultado ? (
-          <div className="flex items-center justify-center h-full text-slate-500">
-            <div className="text-center">
-              <BarChart3 className="w-16 h-16 mx-auto mb-3 opacity-20" />
-              <p className="text-sm">Configura tu informe en el panel izquierdo</p>
+      {/* Row 1: KPI Cards */}
+      {loading && !kpis ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1,2,3,4].map(i => <CardSkeleton key={i} />)}
+        </div>
+      ) : kpis && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="p-2 bg-blue-500/10 rounded-lg"><DollarSign className="w-4 h-4 text-blue-400" /></div>
+              <span className="text-sm text-slate-400">Facturacion Total</span>
             </div>
+            <p className="text-2xl font-bold text-white">{fmtEur(kpis.totalFacturado)}</p>
+            <p className="text-xs text-slate-500 mt-1">{kpis.numFacturas} facturas | Cobrado: {fmtEur(kpis.totalCobrado)}</p>
           </div>
+
+          <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="p-2 bg-emerald-500/10 rounded-lg"><Receipt className="w-4 h-4 text-emerald-400" /></div>
+              <span className="text-sm text-slate-400">Ticket Medio</span>
+            </div>
+            <p className="text-2xl font-bold text-white">{fmtEur(kpis.ticketMedio)}</p>
+            <p className="text-xs text-slate-500 mt-1">{kpis.numClientes} clientes activos</p>
+          </div>
+
+          <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="p-2 bg-purple-500/10 rounded-lg"><TrendingUp className="w-4 h-4 text-purple-400" /></div>
+              <span className="text-sm text-slate-400">Margen Bruto</span>
+            </div>
+            <p className={`text-2xl font-bold ${kpis.margenPct > 20 ? 'text-emerald-400' : kpis.margenPct > 10 ? 'text-yellow-400' : 'text-red-400'}`}>
+              {kpis.margenPct.toFixed(1)}%
+            </p>
+            <p className="text-xs text-slate-500 mt-1">Compras: {fmtEur(kpis.totalCompras)}</p>
+          </div>
+
+          <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="p-2 bg-orange-500/10 rounded-lg"><Clock className="w-4 h-4 text-orange-400" /></div>
+              <span className="text-sm text-slate-400">DSO (Dias de Cobro)</span>
+            </div>
+            <p className="text-2xl font-bold text-white">{kpis.dso} dias</p>
+            <p className="text-xs text-slate-500 mt-1">Conversion presup.: {kpis.conversionPresupuesto.toFixed(1)}%</p>
+          </div>
+        </div>
+      )}
+
+      {/* Row 2: Monthly Sales + Top Clients */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {loading && ventasMensual.length === 0 ? (
+          <>
+            <ChartSkeleton height="h-80" />
+            <ChartSkeleton height="h-80" />
+          </>
         ) : (
           <>
-            <h2 className="text-lg font-semibold text-white mb-1">{metricaInfo?.nombre || metrica}</h2>
-            <p className="text-sm text-slate-400 mb-4">{fechaInicio && fechaFin ? `${fechaInicio} - ${fechaFin}` : 'Todos los periodos'}</p>
+            <div className="lg:col-span-2 bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <h3 className="text-base font-semibold text-white mb-4">Ventas Mensuales {year}</h3>
+              {ventasMensual.length > 0 ? (
+                <BarChartMensual data={ventasMensual} />
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-16">Sin datos de ventas mensuales</p>
+              )}
+            </div>
 
-            {resultado.metadatos && (
-              <div className="grid grid-cols-4 gap-3 mb-6">
-                {[{ label: 'Total', value: resultado.metadatos.total }, { label: 'Promedio', value: resultado.metadatos.promedio }, { label: 'Max', value: resultado.metadatos.max }, { label: 'Min', value: resultado.metadatos.min }].map(m => (
-                  <div key={m.label} className="bg-slate-800 rounded-lg p-3 text-center">
-                    <p className="text-xs text-slate-500">{m.label}</p>
-                    <p className="text-lg font-semibold text-white">{typeof m.value === 'number' ? m.value.toLocaleString('es-ES', { maximumFractionDigits: 2 }) : m.value}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="h-80">
-              {tipoGrafico === 'barras' && (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                    <XAxis dataKey="name" stroke="#64748b" tick={{ fontSize: 12 }} />
-                    <YAxis stroke="#64748b" tick={{ fontSize: 12 }} />
-                    <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: 8 }} />
-                    <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-              {tipoGrafico === 'lineas' && (
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                    <XAxis dataKey="name" stroke="#64748b" tick={{ fontSize: 12 }} />
-                    <YAxis stroke="#64748b" tick={{ fontSize: 12 }} />
-                    <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: 8 }} />
-                    <Line type="monotone" dataKey="value" stroke="#3b82f6" strokeWidth={2} dot={{ fill: '#3b82f6' }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              )}
-              {tipoGrafico === 'circular' && (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={chartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={120} label>
-                      {chartData.map((_: any, i: number) => <Cell key={i} fill={COLORES[i % COLORES.length]} />)}
-                    </Pie>
-                    <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: 8 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              )}
-              {tipoGrafico === 'tabla' && (
-                <div className="overflow-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-700">
-                        <th className="text-left py-2 text-slate-400 font-medium">Periodo</th>
-                        <th className="text-right py-2 text-slate-400 font-medium">Valor</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {chartData.map((d: any, i: number) => (
-                        <tr key={i} className="border-b border-slate-800">
-                          <td className="py-2 text-slate-300">{d.name}</td>
-                          <td className="py-2 text-right text-white font-medium">{d.value.toLocaleString('es-ES', { maximumFractionDigits: 2 })}</td>
-                        </tr>
-                      ))}
-                      <tr className="font-semibold">
-                        <td className="py-2 text-white">Total</td>
-                        <td className="py-2 text-right text-blue-400">{chartData.reduce((s: number, d: any) => s + d.value, 0).toLocaleString('es-ES', { maximumFractionDigits: 2 })}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2">
+                <Users className="w-4 h-4 text-blue-400" />
+                Top 10 Clientes
+              </h3>
+              {topClientes.length > 0 ? (
+                <HBarChart items={topClientes} color="#3b82f6" labelWidth={120} />
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-16">Sin datos de clientes</p>
               )}
             </div>
           </>
         )}
       </div>
 
-      {/* Right - Saved reports */}
-      <div className="w-60 bg-slate-900 border border-slate-700 rounded-xl p-4 overflow-y-auto shrink-0">
-        <h3 className="text-sm font-semibold text-white mb-3">Informes guardados</h3>
-
-        {resultado && (
-          <div className="mb-4">
-            <input type="text" value={nombreInforme} onChange={e => setNombreInforme(e.target.value)}
-              placeholder="Nombre del informe"
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 mb-2" />
-            <button onClick={guardarInforme}
-              className="w-full px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg inline-flex items-center justify-center gap-2 text-xs transition-colors">
-              <Save className="w-3 h-3" /> Guardar informe
-            </button>
-          </div>
-        )}
-
-        {informes.length === 0 ? (
-          <p className="text-xs text-slate-500 text-center py-8">Guarda tus informes favoritos para acceder rapido</p>
+      {/* Row 3: Donut (Familias) + Margin Line Chart */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {loading && familias.length === 0 ? (
+          <>
+            <ChartSkeleton height="h-72" />
+            <ChartSkeleton height="h-72" />
+          </>
         ) : (
-          <div className="space-y-2">
-            {informes.map(inf => (
-              <div key={inf.id} className="bg-slate-800 rounded-lg p-3">
-                <button onClick={() => cargarInforme(inf)} className="text-sm text-white hover:text-blue-400 font-medium w-full text-left truncate">
-                  {inf.nombre}
-                </button>
-                <div className="flex items-center justify-between mt-1">
-                  <span className="text-xs text-slate-500">{new Date(inf.createdAt).toLocaleDateString()}</span>
-                  <button onClick={(e) => { e.stopPropagation(); eliminarInforme(inf.id); }}
-                    className="p-1 text-slate-600 hover:text-red-400 transition-colors">
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+          <>
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2">
+                <Package className="w-4 h-4 text-emerald-400" />
+                Ventas por Familia
+              </h3>
+              {familias.length > 0 ? (
+                <DonutChart data={familias} />
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-16">Sin datos de familias</p>
+              )}
+            </div>
+
+            <div className="lg:col-span-2 bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <h3 className="text-base font-semibold text-white mb-4">Evolucion del Margen Bruto {year}</h3>
+              {margenBruto.length > 0 ? (
+                <LineChartMargen data={margenBruto} />
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-16">Sin datos de margen</p>
+              )}
+            </div>
+          </>
         )}
       </div>
+
+      {/* Row 4: ABC Analysis + AR Aging */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {loading && abcClientes.length === 0 ? (
+          <>
+            <ChartSkeleton height="h-96" />
+            <ChartSkeleton height="h-96" />
+          </>
+        ) : (
+          <>
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <h3 className="text-base font-semibold text-white mb-4">Analisis ABC - Pareto Clientes</h3>
+              {abcClientes.length > 0 ? (
+                <div className="overflow-auto max-h-[420px]">
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-slate-800">
+                      <tr className="border-b border-slate-700">
+                        <th className="text-left py-2 px-2 text-slate-400 font-medium w-8">#</th>
+                        <th className="text-left py-2 px-2 text-slate-400 font-medium">Cliente</th>
+                        <th className="text-right py-2 px-2 text-slate-400 font-medium">Total</th>
+                        <th className="text-right py-2 px-2 text-slate-400 font-medium">%</th>
+                        <th className="text-right py-2 px-2 text-slate-400 font-medium">Acum.</th>
+                        <th className="text-center py-2 px-2 text-slate-400 font-medium">Clasif.</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {abcClientes.slice(0, 20).map((c, i) => (
+                        <tr key={i} className={`border-b border-slate-700/50 ${abcBg(c.clasificacion)}`}>
+                          <td className="py-2 px-2 text-slate-500 text-xs">{i + 1}</td>
+                          <td className="py-2 px-2 text-slate-300 truncate max-w-[200px]">{c.nombre}</td>
+                          <td className="py-2 px-2 text-right text-white font-medium">{fmtEur(c.total)}</td>
+                          <td className="py-2 px-2 text-right text-slate-400">{c.porcentaje.toFixed(1)}%</td>
+                          <td className="py-2 px-2 text-right text-slate-400">{c.acumulado.toFixed(1)}%</td>
+                          <td className="py-2 px-2 text-center">
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${abcColor(c.clasificacion)}`}>
+                              {c.clasificacion}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-16">Sin datos ABC</p>
+              )}
+            </div>
+
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-orange-400" />
+                Cartera - Antiguedad de Saldos
+              </h3>
+              {cartera.buckets.length > 0 ? (
+                <AgingBars buckets={cartera.buckets} totalPendiente={cartera.totalPendiente} />
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-16">Sin datos de cartera</p>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Row 5: YoY Comparison + Sales by Agent */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {loading && comparativa.actual.length === 0 ? (
+          <>
+            <ChartSkeleton height="h-72" />
+            <ChartSkeleton height="h-72" />
+          </>
+        ) : (
+          <>
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <h3 className="text-base font-semibold text-white mb-4">
+                Comparativa Interanual ({comparativa.yearAnterior} vs {comparativa.yearActual})
+              </h3>
+              {comparativa.actual.length > 0 ? (
+                <LineChartYoY
+                  actual={comparativa.actual}
+                  anterior={comparativa.anterior}
+                  yearActual={comparativa.yearActual}
+                  yearAnterior={comparativa.yearAnterior}
+                />
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-16">Sin datos comparativos</p>
+              )}
+            </div>
+
+            <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+              <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2">
+                <Users className="w-4 h-4 text-purple-400" />
+                Ventas por Agente Comercial
+              </h3>
+              {agentes.length > 0 ? (
+                <HBarChart items={agentes} color="#8b5cf6" labelWidth={120} />
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-16">Sin datos de agentes</p>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Row 6: Top Articles table */}
+      {!loading && topArticulos.length > 0 && (
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+          <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2">
+            <Package className="w-4 h-4 text-cyan-400" />
+            Top 10 Articulos
+          </h3>
+          <div className="overflow-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-700">
+                  <th className="text-left py-2 px-3 text-slate-400 font-medium w-8">#</th>
+                  <th className="text-left py-2 px-3 text-slate-400 font-medium">Articulo</th>
+                  <th className="text-right py-2 px-3 text-slate-400 font-medium">Cantidad</th>
+                  <th className="text-right py-2 px-3 text-slate-400 font-medium">Importe</th>
+                  <th className="text-left py-2 px-3 text-slate-400 font-medium w-48">Proporcion</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(() => {
+                  const maxArticuloTotal = Math.max(...topArticulos.map(a => a.total), 1);
+                  return topArticulos.map((a, i) => (
+                    <tr key={i} className="border-b border-slate-700/50 hover:bg-slate-700/30 transition-colors">
+                      <td className="py-2.5 px-3 text-slate-500 text-xs">{i + 1}</td>
+                      <td className="py-2.5 px-3 text-slate-300">{a.nombre}</td>
+                      <td className="py-2.5 px-3 text-right text-white font-medium">{a.cantidad.toLocaleString('es-ES')}</td>
+                      <td className="py-2.5 px-3 text-right text-white font-medium">{fmtEur(a.total)}</td>
+                      <td className="py-2.5 px-3">
+                        <div className="w-full h-3 bg-slate-700/50 rounded-full overflow-hidden">
+                          <div className="h-full rounded-full bg-cyan-500/70" style={{ width: `${(a.total / maxArticuloTotal) * 100}%` }} />
+                        </div>
+                      </td>
+                    </tr>
+                  ));
+                })()}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

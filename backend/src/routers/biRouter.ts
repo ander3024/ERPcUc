@@ -441,4 +441,553 @@ router.delete('/informes/:id', async (req: any, res: Response) => {
   res.json({ ok: true });
 });
 
+// ============================================
+// NEW BI DASHBOARD ANALYTICS ENDPOINTS
+// ============================================
+
+// 1. GET /ventas-mensual - Monthly sales: facturado vs cobrado
+router.get('/ventas-mensual', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+
+    const [facturado, cobrado] = await Promise.all([
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          EXTRACT(MONTH FROM fecha)::int AS mes,
+          COALESCE(SUM(total), 0) AS total,
+          COUNT(*)::int AS num
+        FROM facturas
+        WHERE estado != 'ANULADA'
+          AND "esAbono" = false
+          AND EXTRACT(YEAR FROM fecha) = $1
+        GROUP BY EXTRACT(MONTH FROM fecha)
+        ORDER BY mes
+      `, year),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          EXTRACT(MONTH FROM fecha)::int AS mes,
+          COALESCE(SUM(importe), 0) AS total
+        FROM cobros
+        WHERE estado = 'PAGADO'
+          AND EXTRACT(YEAR FROM fecha) = $1
+        GROUP BY EXTRACT(MONTH FROM fecha)
+        ORDER BY mes
+      `, year),
+    ]);
+
+    const mesesNombres = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const facturadoMap: Record<number, number> = {};
+    const cobradoMap: Record<number, number> = {};
+    facturado.forEach((r: any) => { facturadoMap[r.mes] = Number(r.total); });
+    cobrado.forEach((r: any) => { cobradoMap[r.mes] = Number(r.total); });
+
+    const meses = Array.from({ length: 12 }, (_, i) => ({
+      mes: i + 1,
+      nombre: mesesNombres[i],
+      facturado: Math.round((facturadoMap[i + 1] || 0) * 100) / 100,
+      cobrado: Math.round((cobradoMap[i + 1] || 0) * 100) / 100,
+    }));
+
+    res.json({ year, meses });
+  } catch (error: any) {
+    console.error('BI ventas-mensual error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 2. GET /top-clientes - Top clients by revenue
+router.get('/top-clientes', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const limit = Math.min(parseInt(req.query.limit as string) || 10, 50);
+
+    const rows = await prisma.$queryRawUnsafe<any[]>(`
+      SELECT
+        c.nombre,
+        COALESCE(SUM(f.total), 0) AS total,
+        COUNT(f.id)::int AS num_facturas
+      FROM facturas f
+      JOIN clientes c ON c.id = f."clienteId"
+      WHERE f.estado != 'ANULADA'
+        AND f."esAbono" = false
+        AND EXTRACT(YEAR FROM f.fecha) = $1
+      GROUP BY c.id, c.nombre
+      ORDER BY total DESC
+      LIMIT $2
+    `, year, limit);
+
+    res.json({
+      year,
+      clientes: rows.map((r: any) => ({
+        nombre: r.nombre,
+        total: Math.round(Number(r.total) * 100) / 100,
+        numFacturas: Number(r.num_facturas),
+      })),
+    });
+  } catch (error: any) {
+    console.error('BI top-clientes error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 3. GET /top-articulos - Top products by quantity and revenue
+router.get('/top-articulos', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const limit = Math.min(parseInt(req.query.limit as string) || 10, 50);
+
+    const rows = await prisma.$queryRawUnsafe<any[]>(`
+      SELECT
+        COALESCE(a.nombre, lf.descripcion) AS nombre,
+        COALESCE(a.referencia, '') AS referencia,
+        COALESCE(SUM(lf.cantidad), 0) AS cantidad,
+        COALESCE(SUM(lf."totalLinea"), 0) AS total
+      FROM lineas_factura lf
+      JOIN facturas f ON f.id = lf."facturaId"
+      LEFT JOIN articulos a ON a.id = lf."articuloId"
+      WHERE f.estado != 'ANULADA'
+        AND f."esAbono" = false
+        AND EXTRACT(YEAR FROM f.fecha) = $1
+      GROUP BY COALESCE(a.nombre, lf.descripcion), COALESCE(a.referencia, '')
+      ORDER BY total DESC
+      LIMIT $2
+    `, year, limit);
+
+    res.json({
+      year,
+      articulos: rows.map((r: any) => ({
+        nombre: r.nombre,
+        referencia: r.referencia,
+        cantidad: Math.round(Number(r.cantidad) * 100) / 100,
+        total: Math.round(Number(r.total) * 100) / 100,
+      })),
+    });
+  } catch (error: any) {
+    console.error('BI top-articulos error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 4. GET /margen-bruto - Monthly gross margin (ventas - compras)
+router.get('/margen-bruto', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+
+    const [ventas, compras] = await Promise.all([
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          EXTRACT(MONTH FROM fecha)::int AS mes,
+          COALESCE(SUM(total), 0) AS total
+        FROM facturas
+        WHERE estado != 'ANULADA'
+          AND "esAbono" = false
+          AND EXTRACT(YEAR FROM fecha) = $1
+        GROUP BY EXTRACT(MONTH FROM fecha)
+        ORDER BY mes
+      `, year),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          EXTRACT(MONTH FROM fecha)::int AS mes,
+          COALESCE(SUM(total), 0) AS total
+        FROM facturas_compra
+        WHERE EXTRACT(YEAR FROM fecha) = $1
+        GROUP BY EXTRACT(MONTH FROM fecha)
+        ORDER BY mes
+      `, year),
+    ]);
+
+    const ventasMap: Record<number, number> = {};
+    const comprasMap: Record<number, number> = {};
+    ventas.forEach((r: any) => { ventasMap[r.mes] = Number(r.total); });
+    compras.forEach((r: any) => { comprasMap[r.mes] = Number(r.total); });
+
+    const mesesNombres = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+    const meses = Array.from({ length: 12 }, (_, i) => {
+      const v = ventasMap[i + 1] || 0;
+      const c = comprasMap[i + 1] || 0;
+      const margen = v - c;
+      return {
+        mes: i + 1,
+        nombre: mesesNombres[i],
+        ventas: Math.round(v * 100) / 100,
+        compras: Math.round(c * 100) / 100,
+        margen: Math.round(margen * 100) / 100,
+        margenPct: v > 0 ? Math.round((margen / v) * 10000) / 100 : 0,
+      };
+    });
+
+    const totalVentas = meses.reduce((s, m) => s + m.ventas, 0);
+    const totalCompras = meses.reduce((s, m) => s + m.compras, 0);
+
+    res.json({
+      year,
+      meses,
+      resumen: {
+        totalVentas: Math.round(totalVentas * 100) / 100,
+        totalCompras: Math.round(totalCompras * 100) / 100,
+        margenBruto: Math.round((totalVentas - totalCompras) * 100) / 100,
+        margenPct: totalVentas > 0 ? Math.round(((totalVentas - totalCompras) / totalVentas) * 10000) / 100 : 0,
+      },
+    });
+  } catch (error: any) {
+    console.error('BI margen-bruto error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 5. GET /evolucion-cartera - AR aging buckets
+router.get('/evolucion-cartera', async (req: any, res: Response) => {
+  try {
+    const rows = await prisma.$queryRawUnsafe<any[]>(`
+      SELECT
+        CASE
+          WHEN (CURRENT_DATE - fecha::date) <= 30 THEN '0-30'
+          WHEN (CURRENT_DATE - fecha::date) <= 60 THEN '31-60'
+          WHEN (CURRENT_DATE - fecha::date) <= 90 THEN '61-90'
+          ELSE '90+'
+        END AS bucket,
+        COUNT(*)::int AS cantidad,
+        COALESCE(SUM(total - "totalPagado"), 0) AS pendiente
+      FROM facturas
+      WHERE estado NOT IN ('COBRADA', 'ANULADA')
+        AND "esAbono" = false
+        AND (total - "totalPagado") > 0
+      GROUP BY bucket
+      ORDER BY
+        CASE
+          WHEN (CURRENT_DATE - fecha::date) <= 30 THEN 1
+          WHEN (CURRENT_DATE - fecha::date) <= 60 THEN 2
+          WHEN (CURRENT_DATE - fecha::date) <= 90 THEN 3
+          ELSE 4
+        END
+    `);
+
+    // Ensure all buckets exist
+    const bucketOrder = ['0-30', '31-60', '61-90', '90+'];
+    const bucketLabels: Record<string, string> = {
+      '0-30': '0-30 dias',
+      '31-60': '31-60 dias',
+      '61-90': '61-90 dias',
+      '90+': 'Mas de 90 dias',
+    };
+    const rowMap: Record<string, any> = {};
+    rows.forEach((r: any) => { rowMap[r.bucket] = r; });
+
+    const buckets = bucketOrder.map(b => ({
+      bucket: b,
+      label: bucketLabels[b],
+      cantidad: Number(rowMap[b]?.cantidad || 0),
+      pendiente: Math.round(Number(rowMap[b]?.pendiente || 0) * 100) / 100,
+    }));
+
+    const totalPendiente = buckets.reduce((s, b) => s + b.pendiente, 0);
+
+    res.json({
+      buckets,
+      totalPendiente: Math.round(totalPendiente * 100) / 100,
+      totalFacturas: buckets.reduce((s, b) => s + b.cantidad, 0),
+    });
+  } catch (error: any) {
+    console.error('BI evolucion-cartera error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 6. GET /comparativa-periodos - YoY comparison monthly
+router.get('/comparativa-periodos', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const prevYear = year - 1;
+
+    const [current, previous] = await Promise.all([
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          EXTRACT(MONTH FROM fecha)::int AS mes,
+          COALESCE(SUM(total), 0) AS total,
+          COUNT(*)::int AS num
+        FROM facturas
+        WHERE estado != 'ANULADA'
+          AND "esAbono" = false
+          AND EXTRACT(YEAR FROM fecha) = $1
+        GROUP BY EXTRACT(MONTH FROM fecha)
+        ORDER BY mes
+      `, year),
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          EXTRACT(MONTH FROM fecha)::int AS mes,
+          COALESCE(SUM(total), 0) AS total,
+          COUNT(*)::int AS num
+        FROM facturas
+        WHERE estado != 'ANULADA'
+          AND "esAbono" = false
+          AND EXTRACT(YEAR FROM fecha) = $1
+        GROUP BY EXTRACT(MONTH FROM fecha)
+        ORDER BY mes
+      `, prevYear),
+    ]);
+
+    const currentMap: Record<number, { total: number; num: number }> = {};
+    const previousMap: Record<number, { total: number; num: number }> = {};
+    current.forEach((r: any) => { currentMap[r.mes] = { total: Number(r.total), num: Number(r.num) }; });
+    previous.forEach((r: any) => { previousMap[r.mes] = { total: Number(r.total), num: Number(r.num) }; });
+
+    const mesesNombres = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+    const meses = Array.from({ length: 12 }, (_, i) => {
+      const curr = currentMap[i + 1] || { total: 0, num: 0 };
+      const prev = previousMap[i + 1] || { total: 0, num: 0 };
+      return {
+        mes: i + 1,
+        nombre: mesesNombres[i],
+        actual: Math.round(curr.total * 100) / 100,
+        anterior: Math.round(prev.total * 100) / 100,
+        variacion: prev.total > 0 ? Math.round(((curr.total / prev.total) - 1) * 10000) / 100 : 0,
+        numActual: curr.num,
+        numAnterior: prev.num,
+      };
+    });
+
+    const totalActual = meses.reduce((s, m) => s + m.actual, 0);
+    const totalAnterior = meses.reduce((s, m) => s + m.anterior, 0);
+
+    res.json({
+      year,
+      prevYear,
+      meses,
+      resumen: {
+        totalActual: Math.round(totalActual * 100) / 100,
+        totalAnterior: Math.round(totalAnterior * 100) / 100,
+        variacion: totalAnterior > 0 ? Math.round(((totalActual / totalAnterior) - 1) * 10000) / 100 : 0,
+      },
+    });
+  } catch (error: any) {
+    console.error('BI comparativa-periodos error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 7. GET /kpis - Key business metrics
+router.get('/kpis', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+
+    const [facturaStats, cobrosStats, comprasStats, dsoData, presupuestoStats, clientesCount] = await Promise.all([
+      // Total facturado + count
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          COALESCE(SUM(total), 0) AS total,
+          COUNT(*)::int AS num
+        FROM facturas
+        WHERE estado != 'ANULADA'
+          AND "esAbono" = false
+          AND EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+      // Total cobrado
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COALESCE(SUM(importe), 0) AS total
+        FROM cobros
+        WHERE estado = 'PAGADO'
+          AND EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+      // Total compras
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COALESCE(SUM(total), 0) AS total
+        FROM facturas_compra
+        WHERE EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+      // DSO (days sales outstanding) - average days between invoice and payment
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COALESCE(AVG(co.fecha::date - f.fecha::date), 0) AS avg_days
+        FROM cobros co
+        JOIN facturas f ON f.id = co."facturaId"
+        WHERE co.estado = 'PAGADO'
+          AND EXTRACT(YEAR FROM co.fecha) = $1
+          AND co.fecha >= f.fecha
+      `, year),
+      // Presupuesto conversion rate
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE estado = 'ACEPTADO')::int AS aceptados
+        FROM presupuestos
+        WHERE EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+      // Distinct clients
+      prisma.$queryRawUnsafe<any[]>(`
+        SELECT COUNT(DISTINCT "clienteId")::int AS num
+        FROM facturas
+        WHERE estado != 'ANULADA'
+          AND "esAbono" = false
+          AND EXTRACT(YEAR FROM fecha) = $1
+      `, year),
+    ]);
+
+    const totalFacturado = Number(facturaStats[0]?.total || 0);
+    const numFacturas = Number(facturaStats[0]?.num || 0);
+    const totalCobrado = Number(cobrosStats[0]?.total || 0);
+    const totalCompras = Number(comprasStats[0]?.total || 0);
+    const avgDays = Number(dsoData[0]?.avg_days || 0);
+    const totalPresupuestos = Number(presupuestoStats[0]?.total || 0);
+    const aceptados = Number(presupuestoStats[0]?.aceptados || 0);
+    const numClientes = Number(clientesCount[0]?.num || 0);
+
+    res.json({
+      year,
+      totalFacturado: Math.round(totalFacturado * 100) / 100,
+      totalCobrado: Math.round(totalCobrado * 100) / 100,
+      numFacturas,
+      ticketMedio: numFacturas > 0 ? Math.round((totalFacturado / numFacturas) * 100) / 100 : 0,
+      margenPct: totalFacturado > 0 ? Math.round(((totalFacturado - totalCompras) / totalFacturado) * 10000) / 100 : 0,
+      dso: Math.round(avgDays * 10) / 10,
+      conversionPresupuesto: totalPresupuestos > 0 ? Math.round((aceptados / totalPresupuestos) * 10000) / 100 : 0,
+      numClientes,
+      totalCompras: Math.round(totalCompras * 100) / 100,
+    });
+  } catch (error: any) {
+    console.error('BI kpis error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 8. GET /ventas-por-agente - Sales by commercial agent
+router.get('/ventas-por-agente', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+
+    const rows = await prisma.$queryRawUnsafe<any[]>(`
+      SELECT
+        COALESCE(a.nombre, 'Sin agente') AS nombre,
+        COALESCE(SUM(f.total), 0) AS total,
+        COUNT(f.id)::int AS num_facturas
+      FROM facturas f
+      LEFT JOIN agentes a ON a.id = f."agenteId"
+      WHERE f.estado != 'ANULADA'
+        AND f."esAbono" = false
+        AND EXTRACT(YEAR FROM f.fecha) = $1
+      GROUP BY a.id, a.nombre
+      ORDER BY total DESC
+    `, year);
+
+    const totalGeneral = rows.reduce((s: number, r: any) => s + Number(r.total), 0);
+
+    res.json({
+      year,
+      agentes: rows.map((r: any) => ({
+        nombre: r.nombre,
+        total: Math.round(Number(r.total) * 100) / 100,
+        numFacturas: Number(r.num_facturas),
+        porcentaje: totalGeneral > 0 ? Math.round((Number(r.total) / totalGeneral) * 10000) / 100 : 0,
+      })),
+      totalGeneral: Math.round(totalGeneral * 100) / 100,
+    });
+  } catch (error: any) {
+    console.error('BI ventas-por-agente error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 9. GET /abc-clientes - ABC Pareto analysis
+router.get('/abc-clientes', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+
+    const rows = await prisma.$queryRawUnsafe<any[]>(`
+      SELECT
+        c.nombre,
+        c."cifNif" AS cif,
+        COALESCE(SUM(f.total), 0) AS total,
+        COUNT(f.id)::int AS num_facturas
+      FROM facturas f
+      JOIN clientes c ON c.id = f."clienteId"
+      WHERE f.estado != 'ANULADA'
+        AND f."esAbono" = false
+        AND EXTRACT(YEAR FROM f.fecha) = $1
+      GROUP BY c.id, c.nombre, c."cifNif"
+      ORDER BY total DESC
+    `, year);
+
+    const totalGeneral = rows.reduce((s: number, r: any) => s + Number(r.total), 0);
+
+    let acumulado = 0;
+    const clientes = rows.map((r: any) => {
+      const total = Number(r.total);
+      acumulado += total;
+      const pctAcumulado = totalGeneral > 0 ? (acumulado / totalGeneral) * 100 : 0;
+      let clasificacion: string;
+      if (pctAcumulado <= 80) clasificacion = 'A';
+      else if (pctAcumulado <= 95) clasificacion = 'B';
+      else clasificacion = 'C';
+
+      return {
+        nombre: r.nombre,
+        cif: r.cif || '',
+        total: Math.round(total * 100) / 100,
+        numFacturas: Number(r.num_facturas),
+        porcentaje: totalGeneral > 0 ? Math.round((total / totalGeneral) * 10000) / 100 : 0,
+        acumulado: Math.round(pctAcumulado * 100) / 100,
+        clasificacion,
+      };
+    });
+
+    const countA = clientes.filter(c => c.clasificacion === 'A').length;
+    const countB = clientes.filter(c => c.clasificacion === 'B').length;
+    const countC = clientes.filter(c => c.clasificacion === 'C').length;
+
+    res.json({
+      year,
+      clientes,
+      resumen: {
+        totalGeneral: Math.round(totalGeneral * 100) / 100,
+        totalClientes: clientes.length,
+        A: { count: countA, pct: clientes.length > 0 ? Math.round((countA / clientes.length) * 10000) / 100 : 0 },
+        B: { count: countB, pct: clientes.length > 0 ? Math.round((countB / clientes.length) * 10000) / 100 : 0 },
+        C: { count: countC, pct: clientes.length > 0 ? Math.round((countC / clientes.length) * 10000) / 100 : 0 },
+      },
+    });
+  } catch (error: any) {
+    console.error('BI abc-clientes error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 10. GET /ventas-por-familia - Sales by product family
+router.get('/ventas-por-familia', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+
+    const rows = await prisma.$queryRawUnsafe<any[]>(`
+      SELECT
+        COALESCE(fa.nombre, 'Sin familia') AS nombre,
+        COALESCE(SUM(lf."totalLinea"), 0) AS total,
+        COALESCE(SUM(lf.cantidad), 0) AS cantidad
+      FROM lineas_factura lf
+      JOIN facturas f ON f.id = lf."facturaId"
+      LEFT JOIN articulos a ON a.id = lf."articuloId"
+      LEFT JOIN familias_articulo fa ON fa.id = a."familiaId"
+      WHERE f.estado != 'ANULADA'
+        AND f."esAbono" = false
+        AND EXTRACT(YEAR FROM f.fecha) = $1
+      GROUP BY fa.id, fa.nombre
+      ORDER BY total DESC
+    `, year);
+
+    const totalGeneral = rows.reduce((s: number, r: any) => s + Number(r.total), 0);
+
+    res.json({
+      year,
+      familias: rows.map((r: any) => ({
+        nombre: r.nombre,
+        total: Math.round(Number(r.total) * 100) / 100,
+        cantidad: Math.round(Number(r.cantidad) * 100) / 100,
+        porcentaje: totalGeneral > 0 ? Math.round((Number(r.total) / totalGeneral) * 10000) / 100 : 0,
+      })),
+      totalGeneral: Math.round(totalGeneral * 100) / 100,
+    });
+  } catch (error: any) {
+    console.error('BI ventas-por-familia error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 export default router;

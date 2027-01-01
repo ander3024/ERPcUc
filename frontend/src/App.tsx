@@ -50,6 +50,7 @@ const SIIPage              = lazy(() => import('./pages/contabilidad/SIIPage'));
 const ModelosFiscalesPage  = lazy(() => import('./pages/contabilidad/ModelosFiscalesPage'));
 const TPVPage              = lazy(() => import('./pages/tpv/TPVPage'));
 const RRHHPage             = lazy(() => import('./pages/rrhh/RRHHPage'));
+const NominasPage          = lazy(() => import('./pages/rrhh/NominasPage'));
 const ConfigPage           = lazy(() => import('./pages/config/ConfigPage'));
 const UsuariosPage         = lazy(() => import('./pages/config/UsuariosPage'));
 const EmailConfigPage      = lazy(() => import('./pages/config/EmailConfigPage'));
@@ -93,6 +94,7 @@ const IncidenciasPage      = lazy(() => import('./pages/incidencias/IncidenciasP
 const ObjetivosPage        = lazy(() => import('./pages/objetivos/ObjetivosPage'));
 const BackupPage           = lazy(() => import('./pages/config/BackupPage'));
 const AprobacionesPage     = lazy(() => import('./pages/config/AprobacionesPage'));
+const APIPage              = lazy(() => import('./pages/config/APIPage'));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
 
@@ -161,6 +163,7 @@ export default function App() {
                   <Route path="/config/divisas" element={<DivisasPage />} />
                   <Route path="/config/backup" element={<BackupPage />} />
                   <Route path="/config/aprobaciones" element={<AprobacionesPage />} />
+                  <Route path="/config/api" element={<APIPage />} />
                   <Route path="/config/formas-pago" element={<FormasPagoPage />} />
                   <Route path="/config/series" element={<SeriesPage />} />
                   <Route path="/integraciones" element={<IntegracionesPage />} />
@@ -185,6 +188,7 @@ export default function App() {
                   <Route path="/calendario" element={<CalendarioPage />} />
                   <Route path="/documentos" element={<DocumentosPage />} />
                   <Route path="/crm/recordatorios" element={<RecordatoriosPage />} />
+                  <Route path="/rrhh/nominas" element={<NominasPage />} />
                   <Route path="/rrhh/fichaje" element={<FichajePage />} />
                   <Route path="/ventas/contratos" element={<ContratosPage />} />
                   <Route path="/dashboard/kpi" element={<DashboardKPIPage />} />
