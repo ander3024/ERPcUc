@@ -5,6 +5,7 @@ import { calcularModelo347 } from './modelo347.service';
 import { calcularModelo349 } from './modelo349.service';
 import { generarModelo303PDF } from './modelo303-pdf.generator';
 import { generarLibroFacturasEmitidasPDF, generarLibroFacturasRecibidasPDF } from './libro-facturas-pdf.generator';
+import { generarInformeEjecutivoPDF } from './informe-ejecutivo-pdf.generator';
 import nodemailer from 'nodemailer';
 // @ts-ignore
 import { redis } from '../../config/redis';
@@ -1356,6 +1357,21 @@ router.get('/impuestos', async (req: any, res: any) => {
       baseRepercutido: Object.values(repercutido).reduce((s, r) => s + r.base, 0),
       baseSoportado: Object.values(soportado).reduce((s, r) => s + r.base, 0)
     });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================
+// GET /informes/ejecutivo-pdf?anio=2027&mes=1
+// ============================================
+router.get('/ejecutivo-pdf', async (req: any, res: any) => {
+  try {
+    const anio = parseInt(req.query.anio as string) || new Date().getFullYear();
+    const mes = req.query.mes ? parseInt(req.query.mes as string) : undefined;
+    const buffer = await generarInformeEjecutivoPDF(anio, mes);
+    const filename = mes ? `informe-ejecutivo-${anio}-${String(mes).padStart(2, '0')}.pdf` : `informe-ejecutivo-${anio}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

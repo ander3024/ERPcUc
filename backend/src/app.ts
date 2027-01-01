@@ -102,6 +102,11 @@ import cuadroMandoRouter from './modules/cuadro-mando/cuadro-mando.router';
 import plantillasRouter from './modules/plantillas/plantillas.router';
 import satisfaccionRouter from './modules/satisfaccion/satisfaccion.router';
 import sistemaRouter from './modules/sistema/sistema.router';
+import portalProveedorRouter from './modules/portal-proveedor/portal-proveedor.router';
+import alertasRouter from './modules/alertas/alertas.router';
+import contratosAvanzadosRouter from './modules/contratos/contratos-avanzados.router';
+import mensajeriaRouter from './modules/mensajeria/mensajeria.router';
+import tareasRouter from './modules/tareas/tareas.router';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -129,6 +134,7 @@ app.get('/health', (_, res) => res.json({ status: 'ok', version: '2.0.0' }));
 app.use('/auth', authRouter);
 app.use('/auth/2fa', twoFactorRouter);
 app.use('/portal', portalRouter);
+app.use('/portal-proveedor', portalProveedorRouter);
 // Webhook Magento - sin auth (es llamado desde Magento)
 app.post('/magento/webhook/:conexionId', magentoWebhookHandler);
 app.post('/ecommerce/webhook/:plataforma/:integracionId', ecommerceWebhookHandler);
@@ -232,6 +238,10 @@ app.use('/cuadro-mando', authMiddleware, cuadroMandoRouter);
 app.use('/plantillas', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), plantillasRouter);
 app.use('/satisfaccion', authMiddleware, satisfaccionRouter);
 app.use('/sistema', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), sistemaRouter);
+app.use('/alertas', authMiddleware, alertasRouter);
+app.use('/contratos-avanzados', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), contratosAvanzadosRouter);
+app.use('/mensajeria', authMiddleware, mensajeriaRouter);
+app.use('/tareas', authMiddleware, tareasRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {

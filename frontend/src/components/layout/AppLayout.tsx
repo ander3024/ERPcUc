@@ -119,6 +119,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Recurrentes', path: '/ventas/recurrentes' },
       { label: 'Rappels', path: '/ventas/rappels' },
       { label: 'Contratos', path: '/ventas/contratos' },
+      { label: 'SLA y Renovaciones', path: '/ventas/contratos-avanzados' },
     ],
   },
   {
@@ -151,6 +152,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Notas de gasto', path: '/gastos' },
       { label: 'Captura de gastos', path: '/gastos/captura' },
       { label: 'Gestión gastos', path: '/gastos/gestion' },
+      { label: 'Portal Proveedores', path: '/compras/portal-proveedores' },
     ],
   },
   {
@@ -198,7 +200,10 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Objetivos', icon: Zap, path: '/objetivos', roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'] },
   { label: 'Insights', icon: Lightbulb, path: '/insights', roles: ['SUPERADMIN', 'ADMIN'] },
   { label: 'Forecasting', icon: TrendingUp, path: '/forecasting', roles: ['SUPERADMIN', 'ADMIN'] },
+  { label: 'Alertas', icon: Bell, path: '/alertas', roles: ['SUPERADMIN', 'ADMIN'] },
   { label: 'Calendario', icon: Calendar, path: '/calendario' },
+  { label: 'Mensajería', icon: Mail, path: '/mensajeria' },
+  { label: 'Tareas', icon: Check, path: '/tareas' },
   { label: 'TPV', icon: Monitor, path: '/tpv' },
   {
     label: 'RRHH', icon: UserCheck,

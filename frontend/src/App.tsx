@@ -12,6 +12,7 @@ import { Onboarding } from './components/ui/Onboarding';
 
 const LoginPage            = lazy(() => import('./pages/auth/LoginPage'));
 const PortalClientePage    = lazy(() => import('./pages/portal/PortalClientePage'));
+const PortalProveedorPage  = lazy(() => import('./pages/portal/PortalProveedorPage'));
 const FirmarPresupuestoPage = lazy(() => import('./pages/portal/FirmarPresupuestoPage'));
 const DashboardPage        = lazy(() => import('./pages/dashboard/DashboardPage'));
 const CuadroMandoPage      = lazy(() => import('./pages/dashboard/CuadroMandoPage'));
@@ -41,6 +42,7 @@ const FacturasPage         = lazy(() => import('./pages/facturas/FacturasPage'))
 const FacturaDetalleLegacy = lazy(() => import('./pages/facturas/FacturaDetallePage'));
 const ProveedoresPage      = lazy(() => import('./pages/compras/ProveedoresPage'));
 const ProveedorDetallePage = lazy(() => import('./pages/compras/ProveedorDetallePage'));
+const PortalProveedoresAdminPage = lazy(() => import('./pages/compras/PortalProveedoresAdminPage'));
 const PedidosCompraPage    = lazy(() => import('./pages/compras/PedidosCompraPage'));
 const AlbaranesCompraPage  = lazy(() => import('./pages/compras/AlbaranesCompraPage'));
 const FacturasCompraPage   = lazy(() => import('./pages/compras/FacturasCompraPage'));
@@ -93,6 +95,8 @@ const BIPage               = lazy(() => import('./pages/BIPage'));
 const AnalyticsPage        = lazy(() => import('./pages/AnalyticsPage'));
 const EmpresasPage         = lazy(() => import('./pages/config/EmpresasPage'));
 const CalendarioPage       = lazy(() => import('./pages/CalendarioPage'));
+const MensajeriaPage       = lazy(() => import('./pages/mensajeria/MensajeriaPage'));
+const TareasKanbanPage     = lazy(() => import('./pages/tareas/TareasKanbanPage'));
 const DocumentosPage       = lazy(() => import('./pages/DocumentosPage'));
 const RecordatoriosPage    = lazy(() => import('./pages/RecordatoriosPage'));
 const FichajePage          = lazy(() => import('./pages/FichajePage'));
@@ -112,6 +116,8 @@ const SchedulerPage        = lazy(() => import('./pages/config/SchedulerPage'));
 const EstadoSistemaPage    = lazy(() => import('./pages/config/EstadoSistemaPage'));
 const ForecastingPage      = lazy(() => import('./pages/forecasting/ForecastingPage'));
 const ControlCenterPage    = lazy(() => import('./pages/ControlCenterPage'));
+const AlertasPage          = lazy(() => import('./pages/alertas/AlertasPage'));
+const ContratosAvanzadosPage = lazy(() => import('./pages/ventas/ContratosAvanzadosPage'));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
 
@@ -126,6 +132,7 @@ export default function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/portal" element={<PortalClientePage />} />
               <Route path="/portal/:token" element={<PortalClientePage />} />
+              <Route path="/portal-proveedor" element={<PortalProveedorPage />} />
               <Route path="/firmar/:firmaToken" element={<FirmarPresupuestoPage />} />
               <Route element={<PrivateRoute />}>
                 <Route element={<EjercicioProvider><AppLayout /></EjercicioProvider>}>
@@ -161,6 +168,7 @@ export default function App() {
                   <Route path="/compras/nuevo/:tipo" element={<NuevoDocumentoCompraPage />} />
                   <Route path="/compras/proveedores" element={<ProveedoresPage />} />
                   <Route path="/compras/proveedores/:id" element={<ProveedorDetallePage />} />
+                  <Route path="/compras/portal-proveedores" element={<PortalProveedoresAdminPage />} />
                   <Route path="/compras/pedidos" element={<PedidosCompraPage />} />
                   <Route path="/compras/albaranes" element={<AlbaranesCompraPage />} />
                   <Route path="/compras/facturas" element={<FacturasCompraPage />} />
@@ -213,12 +221,15 @@ export default function App() {
                   <Route path="/informes/bi" element={<BIPage />} />
                   <Route path="/informes/analytics" element={<AnalyticsPage />} />
                   <Route path="/calendario" element={<CalendarioPage />} />
+                  <Route path="/mensajeria" element={<MensajeriaPage />} />
+                  <Route path="/tareas" element={<TareasKanbanPage />} />
                   <Route path="/documentos" element={<DocumentosPage />} />
                   <Route path="/crm/recordatorios" element={<RecordatoriosPage />} />
                   <Route path="/crm/satisfaccion" element={<SatisfaccionPage />} />
                   <Route path="/rrhh/nominas" element={<NominasPage />} />
                   <Route path="/rrhh/fichaje" element={<FichajePage />} />
                   <Route path="/ventas/contratos" element={<ContratosPage />} />
+                  <Route path="/ventas/contratos-avanzados" element={<ContratosAvanzadosPage />} />
                   <Route path="/dashboard/kpi" element={<DashboardKPIPage />} />
                   <Route path="/dashboard/control" element={<ControlCenterPage />} />
                   <Route path="/clientes/mapa" element={<MapaClientesPage />} />
@@ -231,6 +242,7 @@ export default function App() {
                   <Route path="/config/scheduler" element={<SchedulerPage />} />
                   <Route path="/config/sistema" element={<EstadoSistemaPage />} />
                   <Route path="/forecasting" element={<ForecastingPage />} />
+                  <Route path="/alertas" element={<AlertasPage />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Route>
               </Route>
