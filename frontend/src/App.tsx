@@ -81,6 +81,7 @@ const AutomatizacionesPage = lazy(() => import('./pages/config/AutomatizacionesP
 const AutopilotPage        = lazy(() => import('./pages/config/AutopilotPage'));
 const TwoFactorSetupPage  = lazy(() => import('./pages/config/TwoFactorSetupPage'));
 const ProyectosPage        = lazy(() => import('./pages/proyectos/ProyectosPage'));
+const ProyectoDetallePage  = lazy(() => import('./pages/proyectos/ProyectoDetallePage'));
 const FabricacionPage      = lazy(() => import('./pages/fabricacion/FabricacionPage'));
 const NotificacionesPage   = lazy(() => import('./pages/notificaciones/NotificacionesPage'));
 const CapturaGastoPage     = lazy(() => import('./pages/CapturaGastoPage'));
@@ -200,6 +201,7 @@ export default function App() {
                   <Route path="/config/2fa" element={<TwoFactorSetupPage />} />
                   <Route path="/config/empresas" element={<EmpresasPage />} />
                   <Route path="/proyectos" element={<ProyectosPage />} />
+                  <Route path="/proyectos/:id" element={<ProyectoDetallePage />} />
                   <Route path="/fabricacion" element={<FabricacionPage />} />
                   <Route path="/notificaciones" element={<NotificacionesPage />} />
                   <Route path="/gastos" element={<GastosPage />} />

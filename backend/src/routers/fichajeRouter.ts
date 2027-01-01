@@ -35,6 +35,161 @@ router.get('/estado', async (req: any, res: Response) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// GET /hoy - today's detailed status
+router.get('/hoy', async (req: any, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const fichajes = await prisma.fichajeDigital.findMany({
+      where: { usuarioId: userId, timestamp: { gte: hoy } },
+      orderBy: { timestamp: 'asc' }
+    });
+    const ultimo = fichajes.length > 0 ? fichajes[fichajes.length - 1] : null;
+    const primerEntrada = fichajes.find(f => f.tipo === 'entrada');
+    const ultimaSalida = [...fichajes].reverse().find(f => f.tipo === 'salida');
+    const estaFichado = ultimo && (ultimo.tipo === 'entrada' || ultimo.tipo === 'pausa_fin');
+    const enPausa = ultimo && ultimo.tipo === 'pausa_inicio';
+    const horasHoy = calcularHorasHoy([...fichajes]);
+
+    res.json({
+      estaFichado: !!estaFichado,
+      enPausa: !!enPausa,
+      horasHoy,
+      horaEntrada: primerEntrada ? primerEntrada.timestamp : null,
+      horaSalida: ultimaSalida ? ultimaSalida.timestamp : null,
+      fichajes,
+      ultimoFichaje: ultimo
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /resumen-semanal - current week's daily hours
+router.get('/resumen-semanal', async (req: any, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    const now = new Date();
+    // Monday of current week
+    const dayOfWeek = now.getDay();
+    const diffToMon = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    const lunes = new Date(now);
+    lunes.setDate(now.getDate() - diffToMon);
+    lunes.setHours(0, 0, 0, 0);
+    const domingo = new Date(lunes);
+    domingo.setDate(lunes.getDate() + 6);
+    domingo.setHours(23, 59, 59, 999);
+
+    const fichajes = await prisma.fichajeDigital.findMany({
+      where: { usuarioId: userId, timestamp: { gte: lunes, lte: domingo } },
+      orderBy: { timestamp: 'asc' }
+    });
+
+    const porDia: Record<string, any[]> = {};
+    fichajes.forEach(f => {
+      const dia = new Date(f.timestamp).toISOString().substring(0, 10);
+      if (!porDia[dia]) porDia[dia] = [];
+      porDia[dia].push(f);
+    });
+
+    // Build 7-day array (Mon-Sun)
+    const dias = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(lunes);
+      d.setDate(lunes.getDate() + i);
+      const key = d.toISOString().substring(0, 10);
+      const dayFichajes = porDia[key] || [];
+      const entrada = dayFichajes.find((f: any) => f.tipo === 'entrada');
+      const salida = [...dayFichajes].reverse().find((f: any) => f.tipo === 'salida');
+      dias.push({
+        fecha: key,
+        diaSemana: i,
+        horas: dayFichajes.length > 0 ? calcularHorasHoy([...dayFichajes]) : 0,
+        fichajes: dayFichajes,
+        horaEntrada: entrada ? entrada.timestamp : null,
+        horaSalida: salida ? salida.timestamp : null
+      });
+    }
+
+    const totalHoras = dias.reduce((s, d) => s + d.horas, 0);
+    const diasTrabajados = dias.filter(d => d.horas > 0).length;
+
+    res.json({ lunes: lunes.toISOString(), domingo: domingo.toISOString(), dias, totalHoras, diasTrabajados });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /resumen-mensual - monthly summary with overtime
+router.get('/resumen-mensual', async (req: any, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    const mes = (req.query.mes as string) || new Date().toISOString().substring(0, 7);
+    const [year, month] = mes.split('-').map(Number);
+    const desde = new Date(year, month - 1, 1);
+    const hasta = new Date(year, month, 0, 23, 59, 59);
+
+    const fichajes = await prisma.fichajeDigital.findMany({
+      where: { usuarioId: userId, timestamp: { gte: desde, lte: hasta } },
+      orderBy: { timestamp: 'asc' }
+    });
+
+    // Group by day
+    const porDia: Record<string, any[]> = {};
+    fichajes.forEach(f => {
+      const dia = new Date(f.timestamp).toISOString().substring(0, 10);
+      if (!porDia[dia]) porDia[dia] = [];
+      porDia[dia].push(f);
+    });
+
+    const diasData = Object.entries(porDia).map(([dia, fs]) => ({
+      dia,
+      horas: calcularHorasHoy([...fs])
+    })).sort((a, b) => a.dia.localeCompare(b.dia));
+
+    const totalHoras = diasData.reduce((s, d) => s + d.horas, 0);
+    const diasTrabajados = diasData.length;
+    const mediaHoras = diasTrabajados > 0 ? Math.round(totalHoras / diasTrabajados * 100) / 100 : 0;
+
+    // Calculate weekly overtime (>40h/week)
+    const porSemana: Record<number, number> = {};
+    diasData.forEach(d => {
+      const dt = new Date(d.dia);
+      // ISO week number
+      const onejan = new Date(dt.getFullYear(), 0, 1);
+      const weekNum = Math.ceil(((dt.getTime() - onejan.getTime()) / 86400000 + onejan.getDay() + 1) / 7);
+      porSemana[weekNum] = (porSemana[weekNum] || 0) + d.horas;
+    });
+
+    let horasExtra = 0;
+    const semanasData = Object.entries(porSemana).map(([semana, horas]) => {
+      const extra = Math.max(0, horas - 40);
+      horasExtra += extra;
+      return { semana: parseInt(semana), horas: Math.round(horas * 100) / 100, extra: Math.round(extra * 100) / 100 };
+    });
+
+    // Expected working hours (8h * working days)
+    let diasLaborables = 0;
+    const cursor = new Date(desde);
+    while (cursor <= hasta) {
+      const dow = cursor.getDay();
+      if (dow !== 0 && dow !== 6) diasLaborables++;
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    const horasEsperadas = diasLaborables * 8;
+    const balance = Math.round((totalHoras - horasEsperadas) * 100) / 100;
+
+    res.json({
+      mes,
+      totalHoras: Math.round(totalHoras * 100) / 100,
+      diasTrabajados,
+      diasLaborables,
+      mediaHoras,
+      horasEsperadas,
+      horasExtra: Math.round(horasExtra * 100) / 100,
+      balance,
+      semanas: semanasData,
+      dias: diasData
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 // POST /fichar
 router.post('/fichar', async (req: any, res: Response) => {
   try {
@@ -68,7 +223,7 @@ router.get('/mis-fichajes', async (req: any, res: Response) => {
   try {
     const userId = req.user?.id;
     const mes = req.query.mes || new Date().toISOString().substring(0, 7);
-    const [year, month] = mes.split('-').map(Number);
+    const [year, month] = (mes as string).split('-').map(Number);
     const desde = new Date(year, month - 1, 1);
     const hasta = new Date(year, month, 0, 23, 59, 59);
     const fichajes = await prisma.fichajeDigital.findMany({
@@ -83,8 +238,8 @@ router.get('/mis-fichajes', async (req: any, res: Response) => {
       porDia[dia].push(f);
     });
     const resultado = Object.entries(porDia).map(([dia, fs]) => ({
-      dia, fichajes: fs, horas: calcularHorasHoy(fs)
-    }));
+      dia, fichajes: fs, horas: calcularHorasHoy([...fs])
+    })).sort((a, b) => b.dia.localeCompare(a.dia));
     res.json(resultado);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
@@ -93,7 +248,7 @@ router.get('/mis-fichajes', async (req: any, res: Response) => {
 router.get('/informe/:usuarioId', async (req: any, res: Response) => {
   try {
     const mes = req.query.mes || new Date().toISOString().substring(0, 7);
-    const [year, month] = mes.split('-').map(Number);
+    const [year, month] = (mes as string).split('-').map(Number);
     const desde = new Date(year, month - 1, 1);
     const hasta = new Date(year, month, 0, 23, 59, 59);
     const fichajes = await prisma.fichajeDigital.findMany({
@@ -107,7 +262,7 @@ router.get('/informe/:usuarioId', async (req: any, res: Response) => {
       porDia[dia].push(f);
     });
     const resultado = Object.entries(porDia).map(([dia, fs]) => ({
-      dia, fichajes: fs, horas: calcularHorasHoy(fs)
+      dia, fichajes: fs, horas: calcularHorasHoy([...fs])
     }));
     res.json(resultado);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
@@ -117,7 +272,7 @@ router.get('/informe/:usuarioId', async (req: any, res: Response) => {
 router.get('/todos', async (req: any, res: Response) => {
   try {
     const mes = req.query.mes || new Date().toISOString().substring(0, 7);
-    const [year, month] = mes.split('-').map(Number);
+    const [year, month] = (mes as string).split('-').map(Number);
     const desde = new Date(year, month - 1, 1);
     const hasta = new Date(year, month, 0, 23, 59, 59);
     const usuarios = await prisma.usuario.findMany({ where: { activo: true }, select: { id: true, nombre: true, apellidos: true } });
@@ -132,7 +287,7 @@ router.get('/todos', async (req: any, res: Response) => {
         if (!porDia[dia]) porDia[dia] = [];
         porDia[dia].push(f);
       });
-      const dias = Object.entries(porDia).map(([dia, fs]) => ({ dia, horas: calcularHorasHoy(fs) }));
+      const dias = Object.entries(porDia).map(([dia, fs]) => ({ dia, horas: calcularHorasHoy([...fs]) }));
       const totalHoras = dias.reduce((s, d) => s + d.horas, 0);
       const ultimoFichaje = fichajes[fichajes.length - 1];
       const estaFichado = ultimoFichaje && (ultimoFichaje.tipo === 'entrada' || ultimoFichaje.tipo === 'pausa_fin');

@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Plus, FolderKanban, Clock, BarChart3, ChevronRight, ChevronLeft,
   ArrowRight, Edit2, Trash2, X, Search, Users, Calendar,
-  CheckCircle2, Pause, XCircle, PlayCircle,
+  CheckCircle2, Pause, XCircle, PlayCircle, ExternalLink,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -59,6 +60,7 @@ interface Hora {
 }
 
 export default function ProyectosPage() {
+  const nav = useNavigate();
   const [proyectos, setProyectos] = useState<Proyecto[]>([]);
   const [clientes, setClientes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -306,7 +308,7 @@ export default function ProyectosPage() {
               {filtrados.map(p => {
                 const progreso = getProgreso(p);
                 return (
-                  <tr key={p.id} className="hover:bg-slate-800/50 transition-colors cursor-pointer" onClick={() => selectProyecto(p.id)}>
+                  <tr key={p.id} className="hover:bg-slate-800/50 transition-colors cursor-pointer" onClick={() => selectProyecto(p.id)} onDoubleClick={() => nav(`/proyectos/${p.id}`)}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <FolderKanban size={16} className="text-blue-400 shrink-0" />
@@ -367,9 +369,14 @@ export default function ProyectosPage() {
                 {selected.estado}
               </span>
             </div>
-            <button onClick={() => setSelectedId(null)} className="p-1.5 text-slate-500 hover:text-white rounded transition-colors">
-              <X size={16} />
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={() => nav(`/proyectos/${selected.id}`)} className="px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 rounded-lg text-xs inline-flex items-center gap-1.5 transition-colors">
+                <ExternalLink size={12} />Vista completa
+              </button>
+              <button onClick={() => setSelectedId(null)} className="p-1.5 text-slate-500 hover:text-white rounded transition-colors">
+                <X size={16} />
+              </button>
+            </div>
           </div>
 
           {/* Tabs */}
