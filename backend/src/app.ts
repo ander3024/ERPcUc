@@ -116,6 +116,9 @@ import informesCustomRouter from './modules/informes-custom/informes-custom.rout
 import auditoriaAvanzadaRouter from './modules/auditoria/auditoria-avanzada.router';
 import monedasRouter from './modules/monedas/monedas.router';
 import wikiRouter from './modules/wiki/wiki.router';
+import whatsappGestionRouter from './modules/whatsapp/whatsapp-gestion.router';
+import clvRouter from './modules/clv/clv.router';
+import comprasDashboardRouter from './modules/compras-dashboard/compras-dashboard.router';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -259,6 +262,10 @@ app.use('/email-marketing', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'C
 app.use('/informes-custom', authMiddleware, informesCustomRouter);
 app.use('/auditoria-avanzada', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), auditoriaAvanzadaRouter);
 app.use('/monedas', authMiddleware, monedasRouter);
+app.use('/wiki', authMiddleware, wikiRouter);
+app.use('/whatsapp-gestion', authMiddleware, whatsappGestionRouter);
+app.use('/clv', authMiddleware, clvRouter);
+app.use('/compras-dashboard', authMiddleware, comprasDashboardRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {

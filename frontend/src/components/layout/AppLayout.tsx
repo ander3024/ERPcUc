@@ -6,7 +6,7 @@ import {
   ChevronDown, ChevronRight, LogOut, Bell, Menu,
   BarChart3, FileBarChart, Warehouse, Building2, Search, TruckIcon,
   Package, X, AlertTriangle, Info, Sun, Moon, Star, Keyboard, Plug, Calendar, Clock,
-  Wallet, FolderKanban, Factory, Zap, ShieldCheck, Mail, Check, Plus, Lightbulb, TrendingUp
+  Wallet, FolderKanban, Factory, Zap, ShieldCheck, Mail, Check, Plus, Lightbulb, TrendingUp, Phone
 } from 'lucide-react';
 import AIAssistantDrawer from '../AIAssistant/AIAssistantDrawer';
 import CommandPalette from '../ui/CommandPalette';
@@ -208,7 +208,9 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Tareas', icon: Check, path: '/tareas' },
   { label: 'Ranking', icon: Star, path: '/gamificacion' },
   { label: 'Firma Electrónica', icon: ShieldCheck, path: '/firma-electronica' },
+  { label: 'Wiki', icon: FileText, path: '/wiki' },
   { label: 'Email Marketing', icon: Target, path: '/marketing/email', roles: ['SUPERADMIN', 'ADMIN', 'COMERCIAL'] },
+  { label: 'WhatsApp', icon: Phone, path: '/whatsapp/gestion' },
   { label: 'TPV', icon: Monitor, path: '/tpv' },
   {
     label: 'RRHH', icon: UserCheck,
@@ -240,6 +242,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Copias de seguridad', path: '/config/backup' },
       { label: 'Aprobaciones', path: '/config/aprobaciones' },
       { label: 'Divisas', path: '/config/divisas' },
+      { label: 'Monedas / Tasas', path: '/config/monedas' },
       { label: 'Mis empresas', path: '/config/empresas' },
       { label: 'Importar datos', path: '/importacion' },
       { label: 'Notificaciones', path: '/notificaciones' },

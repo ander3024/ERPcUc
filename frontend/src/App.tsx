@@ -100,8 +100,11 @@ const MensajeriaPage       = lazy(() => import('./pages/mensajeria/MensajeriaPag
 const TareasKanbanPage     = lazy(() => import('./pages/tareas/TareasKanbanPage'));
 const GamificacionPage     = lazy(() => import('./pages/gamificacion/GamificacionPage'));
 const FirmaElectronicaPage = lazy(() => import('./pages/firma/FirmaElectronicaPage'));
+const WikiPage             = lazy(() => import('./pages/wiki/WikiPage'));
 const EmailMarketingPage   = lazy(() => import('./pages/marketing/EmailMarketingPage'));
 const PipelinePage         = lazy(() => import('./pages/crm/PipelinePage'));
+const WhatsAppGestionPage  = lazy(() => import('./pages/whatsapp/WhatsAppGestionPage'));
+const MonedasPage          = lazy(() => import('./pages/config/MonedasPage'));
 const DocumentosPage       = lazy(() => import('./pages/DocumentosPage'));
 const RecordatoriosPage    = lazy(() => import('./pages/RecordatoriosPage'));
 const FichajePage          = lazy(() => import('./pages/FichajePage'));
@@ -125,6 +128,8 @@ const AlertasPage          = lazy(() => import('./pages/alertas/AlertasPage'));
 const ContratosAvanzadosPage = lazy(() => import('./pages/ventas/ContratosAvanzadosPage'));
 const InformesCustomPage   = lazy(() => import('./pages/informes/InformesCustomPage'));
 const AuditoriaAvanzadaPage = lazy(() => import('./pages/config/AuditoriaAvanzadaPage'));
+const CLVPage              = lazy(() => import('./pages/crm/CLVPage'));
+const ComprasDashboardPage = lazy(() => import('./pages/compras/ComprasDashboardPage'));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
 
@@ -232,6 +237,8 @@ export default function App() {
                   <Route path="/tareas" element={<TareasKanbanPage />} />
                   <Route path="/gamificacion" element={<GamificacionPage />} />
                   <Route path="/firma-electronica" element={<FirmaElectronicaPage />} />
+                  <Route path="/whatsapp/gestion" element={<WhatsAppGestionPage />} />
+                  <Route path="/wiki" element={<WikiPage />} />
                   <Route path="/marketing/email" element={<EmailMarketingPage />} />
                   <Route path="/documentos" element={<DocumentosPage />} />
                   <Route path="/crm/recordatorios" element={<RecordatoriosPage />} />
@@ -247,6 +254,7 @@ export default function App() {
                   <Route path="/config/whatsapp" element={<WhatsAppConfigPage />} />
                   <Route path="/config/plantillas-email" element={<PlantillasEmailPage />} />
                   <Route path="/config/plantillas-documento" element={<PlantillasDocumentoPage />} />
+                  <Route path="/config/monedas" element={<MonedasPage />} />
                   <Route path="/incidencias" element={<IncidenciasPage />} />
                   <Route path="/objetivos" element={<ObjetivosPage />} />
                   <Route path="/insights" element={<InsightsPage />} />

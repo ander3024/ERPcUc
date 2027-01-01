@@ -18,16 +18,18 @@ datasource db {
 // ============================================
 
 model Moneda {
-  id          String  @id @default(cuid())
-  codigo      String  @unique
+  id          String   @id @default(cuid())
+  codigo      String   @unique
   nombre      String
   simbolo     String
-  tasaCambio  Float   @default(1)  // vs EUR
-  activa      Boolean @default(true)
-
+  tasaCambio  Float    @default(1)
+  decimales   Int      @default(2)
+  activa      Boolean  @default(true)
+  esPrincipal Boolean  @default(false)
   facturas      Factura[]
   presupuestos  Presupuesto[]
-
+  tasasCambio   TasaCambio[]
+  createdAt   DateTime @default(now())
   @@map("monedas")
 }
 
@@ -258,7 +260,7 @@ model Cliente {
   emailsEnviados   EmailEnviado[]
   recordatorios    RecordatorioCRM[]
   contratos        Contrato[]
-  mensajesWhatsApp MensajeWhatsApp[]
+  mensajesWALegacy MensajeWhatsAppLegacy[] @relation("MensajesWALegacy")
   recibosRemesa    ReciboRemesa[]
   incidencias      Incidencia[]
   reglasPrecio     ReglaPrecio[] @relation("ReglasCliente")
@@ -2638,13 +2640,13 @@ model FacturaContrato {
 }
 
 // ============================================
-// WHATSAPP BUSINESS
+// WHATSAPP BUSINESS (Legacy)
 // ============================================
 
-model MensajeWhatsApp {
+model MensajeWhatsAppLegacy {
   id          String   @id @default(cuid())
   clienteId   String?
-  cliente     Cliente? @relation(fields: [clienteId], references: [id])
+  cliente     Cliente? @relation("MensajesWALegacy", fields: [clienteId], references: [id])
   telefono    String
   tipo        String
   contenido   String
@@ -2655,7 +2657,7 @@ model MensajeWhatsApp {
   entidadId   String?
   createdAt   DateTime @default(now())
 
-  @@map("mensajes_whatsapp")
+  @@map("mensajes_whatsapp_legacy")
 }
 
 // ============================================
@@ -3686,21 +3688,8 @@ model EnvioEmail {
 }
 
 // ============================================
-// MULTI-MONEDA
+// MULTI-MONEDA (Tasas de cambio)
 // ============================================
-
-model Moneda {
-  id          String   @id @default(cuid())
-  codigo      String   @unique
-  nombre      String
-  simbolo     String
-  decimales   Int      @default(2)
-  activa      Boolean  @default(true)
-  esPrincipal Boolean  @default(false)
-  tasasCambio TasaCambio[]
-  createdAt   DateTime @default(now())
-  @@map("monedas")
-}
 
 model TasaCambio {
   id          String   @id @default(cuid())
