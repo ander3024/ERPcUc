@@ -3,7 +3,8 @@ import {
   Target, Plus, Search, X, Save, Trash2, Phone, Mail, Calendar, CheckCircle,
   Circle, Megaphone, Activity, ChevronRight, GripVertical, Eye, Edit3,
   TrendingUp, DollarSign, BarChart3, Clock, ArrowRight, MessageSquare,
-  User, Tag, Filter, List, LayoutGrid,
+  User, Tag, Filter, List, LayoutGrid, ArrowDown, Zap, Globe, Percent,
+  PieChart, PlayCircle, PauseCircle, StopCircle,
 } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -24,7 +25,7 @@ const ETAPAS = [
   { id: 'NUEVA', label: 'Nueva', color: 'bg-slate-500', border: 'border-slate-500', text: 'text-slate-400', bg: 'bg-slate-500/10' },
   { id: 'CONTACTO', label: 'Contacto', color: 'bg-blue-500', border: 'border-blue-500', text: 'text-blue-400', bg: 'bg-blue-500/10' },
   { id: 'PROPUESTA', label: 'Propuesta', color: 'bg-purple-500', border: 'border-purple-500', text: 'text-purple-400', bg: 'bg-purple-500/10' },
-  { id: 'NEGOCIACION', label: 'Negociación', color: 'bg-orange-500', border: 'border-orange-500', text: 'text-orange-400', bg: 'bg-orange-500/10' },
+  { id: 'NEGOCIACION', label: 'Negociacion', color: 'bg-orange-500', border: 'border-orange-500', text: 'text-orange-400', bg: 'bg-orange-500/10' },
   { id: 'GANADA', label: 'Ganada', color: 'bg-emerald-500', border: 'border-emerald-500', text: 'text-emerald-400', bg: 'bg-emerald-500/10' },
   { id: 'PERDIDA', label: 'Perdida', color: 'bg-red-500', border: 'border-red-500', text: 'text-red-400', bg: 'bg-red-500/10' },
 ];
@@ -36,6 +37,22 @@ const PRIORIDAD_CONFIG: Record<string, { label: string; color: string }> = {
 };
 
 const TIPOS_ACTIVIDAD = ['NOTA', 'LLAMADA', 'EMAIL', 'REUNION', 'TAREA', 'SEGUIMIENTO'];
+
+const TIPO_CAMPANA_CONFIG: Record<string, { label: string; icon: any; color: string }> = {
+  EMAIL: { label: 'Email', icon: Mail, color: 'bg-blue-500/20 text-blue-400 border-blue-500/30' },
+  TELEFONO: { label: 'Telefono', icon: Phone, color: 'bg-green-500/20 text-green-400 border-green-500/30' },
+  REDES_SOCIALES: { label: 'Redes', icon: Globe, color: 'bg-purple-500/20 text-purple-400 border-purple-500/30' },
+  EVENTO: { label: 'Evento', icon: Calendar, color: 'bg-orange-500/20 text-orange-400 border-orange-500/30' },
+  PUBLICIDAD: { label: 'Publicidad', icon: Megaphone, color: 'bg-pink-500/20 text-pink-400 border-pink-500/30' },
+  OTRO: { label: 'Otro', icon: Tag, color: 'bg-slate-500/20 text-slate-400 border-slate-500/30' },
+};
+
+const ESTADO_CAMPANA_CONFIG: Record<string, { label: string; icon: any; color: string }> = {
+  BORRADOR: { label: 'Borrador', icon: Edit3, color: 'bg-slate-500/20 text-slate-400 border-slate-500/30' },
+  ACTIVA: { label: 'Activa', icon: PlayCircle, color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' },
+  PAUSADA: { label: 'Pausada', icon: PauseCircle, color: 'bg-orange-500/20 text-orange-400 border-orange-500/30' },
+  FINALIZADA: { label: 'Finalizada', icon: StopCircle, color: 'bg-blue-500/20 text-blue-400 border-blue-500/30' },
+};
 
 // ---- TAB: KANBAN with Drag & Drop ----
 function TabKanban() {
@@ -200,7 +217,7 @@ function TabKanban() {
           <div className="bg-slate-800 border border-slate-700 rounded-lg px-4 py-2.5 flex items-center gap-2">
             <BarChart3 size={14} className="text-purple-400" />
             <div>
-              <span className="text-[10px] text-slate-500 uppercase block leading-none">Conversión</span>
+              <span className="text-[10px] text-slate-500 uppercase block leading-none">Conversion</span>
               <span className="text-purple-400 font-bold text-sm">{tasaConversion}%</span>
             </div>
           </div>
@@ -245,7 +262,7 @@ function TabKanban() {
                   )}>
                     {isOver && ops.length === 0 && (
                       <div className="border-2 border-dashed border-blue-500/30 rounded-lg p-6 text-center text-xs text-blue-400">
-                        Soltar aquí
+                        Soltar aqui
                       </div>
                     )}
                     {ops.map(op => {
@@ -317,7 +334,7 @@ function TabKanban() {
                   </div>
                   {ops.length === 0 ? (
                     <div className="text-slate-600 text-sm text-center py-2">
-                      {dragOverCol === et ? 'Soltar aquí' : 'Sin oportunidades'}
+                      {dragOverCol === et ? 'Soltar aqui' : 'Sin oportunidades'}
                     </div>
                   ) : (
                     <div className="space-y-1.5 max-h-48 overflow-y-auto">
@@ -495,7 +512,7 @@ function TabKanban() {
                     <div className="grid grid-cols-2 gap-2">
                       <input value={editForm.contactoEmail || ''} onChange={e => setEditForm({ ...editForm, contactoEmail: e.target.value })} placeholder="Email"
                         className="bg-slate-800 border border-slate-700 rounded px-3 py-1.5 text-sm text-white focus:outline-none" />
-                      <input value={editForm.contactoTelefono || ''} onChange={e => setEditForm({ ...editForm, contactoTelefono: e.target.value })} placeholder="Teléfono"
+                      <input value={editForm.contactoTelefono || ''} onChange={e => setEditForm({ ...editForm, contactoTelefono: e.target.value })} placeholder="Telefono"
                         className="bg-slate-800 border border-slate-700 rounded px-3 py-1.5 text-sm text-white focus:outline-none" />
                     </div>
                   </div>
@@ -745,12 +762,173 @@ function TabActividades() {
   );
 }
 
-// ---- TAB: CAMPANAS ----
+// ---- TAB: PIPELINE FUNNEL ----
+function TabPipeline() {
+  const [pipeline, setPipeline] = useState<any>(null);
+  const [conversion, setConversion] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const cargar = async () => {
+      setLoading(true);
+      try {
+        const [p, c] = await Promise.all([
+          fetch(API + '/crm/pipeline/resumen', { headers: H() }).then(r => r.json()),
+          fetch(API + '/crm/conversion-rate', { headers: H() }).then(r => r.json()),
+        ]);
+        setPipeline(p);
+        setConversion(c);
+      } catch {}
+      setLoading(false);
+    };
+    cargar();
+  }, []);
+
+  if (loading) return <div className="text-center py-12 text-slate-500">Cargando pipeline...</div>;
+  if (!pipeline || !conversion) return <div className="text-center py-12 text-slate-500">Sin datos</div>;
+
+  const etapasFunnel = (conversion.conversiones || []).filter((c: any) => c.etapa !== 'PERDIDA');
+  const maxCount = Math.max(...etapasFunnel.map((c: any) => c.alcanzaron || 0), 1);
+
+  const funnelColors = ['bg-slate-500', 'bg-blue-500', 'bg-purple-500', 'bg-orange-500', 'bg-emerald-500'];
+  const funnelTextColors = ['text-slate-400', 'text-blue-400', 'text-purple-400', 'text-orange-400', 'text-emerald-400'];
+
+  return (
+    <div className="space-y-6">
+      {/* Pipeline KPIs */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Target size={16} className="text-blue-400" />
+            <span className="text-xs text-slate-500 uppercase">Total oportunidades</span>
+          </div>
+          <p className="text-2xl font-bold text-white">{pipeline.numTotal || 0}</p>
+        </div>
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <DollarSign size={16} className="text-blue-400" />
+            <span className="text-xs text-slate-500 uppercase">Pipeline abierto</span>
+          </div>
+          <p className="text-2xl font-bold text-blue-400">{fmt(pipeline.totalImporte || 0)}</p>
+          <p className="text-xs text-slate-500 mt-1">Ponderado: {fmt(pipeline.totalPonderado || 0)}</p>
+        </div>
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <TrendingUp size={16} className="text-emerald-400" />
+            <span className="text-xs text-slate-500 uppercase">Ganadas</span>
+          </div>
+          <p className="text-2xl font-bold text-emerald-400">{pipeline.numGanadas || 0}</p>
+          <p className="text-xs text-slate-500 mt-1">{fmt(pipeline.totalGanado || 0)}</p>
+        </div>
+        <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Percent size={16} className="text-purple-400" />
+            <span className="text-xs text-slate-500 uppercase">Tasa global</span>
+          </div>
+          <p className="text-2xl font-bold text-purple-400">{conversion.tasaGlobal || 0}%</p>
+        </div>
+      </div>
+
+      {/* Funnel Visualization */}
+      <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
+        <h3 className="text-white font-semibold mb-6 flex items-center gap-2">
+          <BarChart3 size={18} className="text-blue-400" />
+          Embudo de conversion
+        </h3>
+        <div className="space-y-3">
+          {etapasFunnel.map((step: any, idx: number) => {
+            const widthPct = maxCount > 0 ? Math.max((step.alcanzaron / maxCount) * 100, 8) : 8;
+            const etapaConfig = ETAPAS.find(e => e.id === step.etapa);
+            const pipelineData = (pipeline.porEtapa || []).find((p: any) => p.etapa === step.etapa);
+            return (
+              <div key={step.etapa}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className={clsx('text-sm font-medium', funnelTextColors[idx] || 'text-slate-400')}>{etapaConfig?.label || step.etapa}</span>
+                    <span className="text-xs text-slate-500">{step.alcanzaron} oportunidades</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {pipelineData && <span className="text-xs text-slate-400">{fmt(pipelineData.importe)}</span>}
+                    <span className={clsx('text-xs font-semibold', funnelTextColors[idx] || 'text-slate-400')}>{step.tasaDesdeInicio}%</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-10 bg-slate-900/50 rounded-lg overflow-hidden relative">
+                    <div
+                      className={clsx('h-full rounded-lg transition-all duration-700 flex items-center justify-center', funnelColors[idx] || 'bg-slate-500')}
+                      style={{ width: `${widthPct}%`, opacity: 0.7 + (0.3 * (1 - idx / etapasFunnel.length)) }}
+                    >
+                      {widthPct > 20 && <span className="text-white text-xs font-semibold">{step.alcanzaron}</span>}
+                    </div>
+                  </div>
+                </div>
+                {idx < etapasFunnel.length - 1 && (
+                  <div className="flex items-center justify-center py-1">
+                    <ArrowDown size={14} className="text-slate-600" />
+                    <span className="text-[10px] text-slate-500 ml-1">
+                      {etapasFunnel[idx + 1]?.tasaDesdeAnterior || 0}% pasan a la siguiente
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Stage detail table */}
+      <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
+        <table className="w-full">
+          <thead>
+            <tr className="border-b border-slate-700 text-slate-400 text-xs uppercase">
+              <th className="text-left px-4 py-3">Etapa</th>
+              <th className="text-right px-4 py-3">Oportunidades</th>
+              <th className="text-right px-4 py-3">Importe</th>
+              <th className="text-right px-4 py-3">Ponderado</th>
+              <th className="text-right px-4 py-3">Conversion</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(pipeline.porEtapa || []).map((row: any) => {
+              const convRow = (conversion.conversiones || []).find((c: any) => c.etapa === row.etapa);
+              const etapaConfig = ETAPAS.find(e => e.id === row.etapa);
+              return (
+                <tr key={row.etapa} className="border-b border-slate-700/50 hover:bg-slate-700/20 transition-colors">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <div className={clsx('w-2.5 h-2.5 rounded-full', etapaConfig?.color || 'bg-slate-500')} />
+                      <span className="text-sm text-white font-medium">{etapaConfig?.label || row.etapa}</span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-right text-sm text-white">{row.count}</td>
+                  <td className="px-4 py-3 text-right text-sm text-emerald-400">{fmt(row.importe)}</td>
+                  <td className="px-4 py-3 text-right text-sm text-blue-400">{fmt(row.importePonderado)}</td>
+                  <td className="px-4 py-3 text-right">
+                    {convRow ? (
+                      <span className={clsx('text-sm font-semibold', convRow.tasaDesdeInicio >= 50 ? 'text-emerald-400' : convRow.tasaDesdeInicio >= 25 ? 'text-yellow-400' : 'text-red-400')}>
+                        {convRow.tasaDesdeInicio}%
+                      </span>
+                    ) : <span className="text-slate-500">-</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ---- TAB: CAMPANAS (enhanced) ----
 function TabCampanas() {
   const [campanas, setCampanas] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(false);
+  const [editModal, setEditModal] = useState<any>(null);
   const [form, setForm] = useState({ nombre: '', descripcion: '', tipo: 'EMAIL', presupuesto: 0, objetivo: '', fechaInicio: '', fechaFin: '' });
+  const [editForm, setEditForm] = useState<any>({});
+  const [filtroEstado, setFiltroEstado] = useState('');
 
   const cargar = async () => {
     setLoading(true);
@@ -769,6 +947,12 @@ function TabCampanas() {
     setForm({ nombre: '', descripcion: '', tipo: 'EMAIL', presupuesto: 0, objetivo: '', fechaInicio: '', fechaFin: '' });
   };
 
+  const guardarEdicion = async () => {
+    if (!editModal) return;
+    await fetch(API + '/crm/campanas/' + editModal.id, { method: 'PUT', headers: H(), body: JSON.stringify(editForm) });
+    setEditModal(null); cargar();
+  };
+
   const cambiarEstado = async (id: string, estado: string) => {
     await fetch(API + '/crm/campanas/' + id, { method: 'PUT', headers: H(), body: JSON.stringify({ estado }) });
     cargar();
@@ -779,55 +963,203 @@ function TabCampanas() {
     cargar();
   };
 
+  const openEdit = (c: any) => {
+    setEditModal(c);
+    setEditForm({
+      nombre: c.nombre,
+      descripcion: c.descripcion || '',
+      tipo: c.tipo,
+      presupuesto: c.presupuesto || 0,
+      objetivo: c.objetivo || '',
+      fechaInicio: c.fechaInicio ? new Date(c.fechaInicio).toISOString().slice(0, 10) : '',
+      fechaFin: c.fechaFin ? new Date(c.fechaFin).toISOString().slice(0, 10) : '',
+      resultados: c.resultados || { enviados: 0, abiertos: 0, clics: 0, conversiones: 0 },
+    });
+  };
+
   const ESTADOS_CAMP = ['BORRADOR', 'ACTIVA', 'PAUSADA', 'FINALIZADA'];
   const TIPOS_CAMP = ['EMAIL', 'TELEFONO', 'REDES_SOCIALES', 'EVENTO', 'PUBLICIDAD', 'OTRO'];
 
+  const filteredCampanas = filtroEstado
+    ? campanas.filter(c => c.estado === filtroEstado)
+    : campanas;
+
+  // Summary stats
+  const totalPresupuesto = campanas.reduce((s, c) => s + (c.presupuesto || 0), 0);
+  const activas = campanas.filter(c => c.estado === 'ACTIVA').length;
+  const totalOportunidades = campanas.reduce((s, c) => s + (c._count?.oportunidades || 0), 0);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-end">
-        <button onClick={() => setModal(true)} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm"><Plus size={16} />Nueva campaña</button>
+      {/* Campaign KPIs */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="bg-slate-800 border border-slate-700 rounded-lg px-4 py-2.5 flex items-center gap-2">
+          <Megaphone size={14} className="text-blue-400" />
+          <div>
+            <span className="text-[10px] text-slate-500 uppercase block leading-none">Total</span>
+            <span className="text-white font-bold text-sm">{campanas.length}</span>
+          </div>
+        </div>
+        <div className="bg-slate-800 border border-slate-700 rounded-lg px-4 py-2.5 flex items-center gap-2">
+          <Zap size={14} className="text-emerald-400" />
+          <div>
+            <span className="text-[10px] text-slate-500 uppercase block leading-none">Activas</span>
+            <span className="text-emerald-400 font-bold text-sm">{activas}</span>
+          </div>
+        </div>
+        <div className="bg-slate-800 border border-slate-700 rounded-lg px-4 py-2.5 flex items-center gap-2">
+          <DollarSign size={14} className="text-purple-400" />
+          <div>
+            <span className="text-[10px] text-slate-500 uppercase block leading-none">Presupuesto</span>
+            <span className="text-purple-400 font-bold text-sm">{fmt(totalPresupuesto)}</span>
+          </div>
+        </div>
+        <div className="bg-slate-800 border border-slate-700 rounded-lg px-4 py-2.5 flex items-center gap-2">
+          <Target size={14} className="text-orange-400" />
+          <div>
+            <span className="text-[10px] text-slate-500 uppercase block leading-none">Oportunidades</span>
+            <span className="text-orange-400 font-bold text-sm">{totalOportunidades}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters and action */}
+      <div className="flex items-center justify-between">
+        <div className="flex gap-2">
+          <button onClick={() => setFiltroEstado('')}
+            className={clsx('px-3 py-1.5 rounded-lg text-sm', !filtroEstado ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white')}>
+            Todas
+          </button>
+          {ESTADOS_CAMP.map(e => {
+            const cfg = ESTADO_CAMPANA_CONFIG[e];
+            return (
+              <button key={e} onClick={() => setFiltroEstado(e)}
+                className={clsx('px-3 py-1.5 rounded-lg text-sm', filtroEstado === e ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white')}>
+                {cfg?.label || e}
+              </button>
+            );
+          })}
+        </div>
+        <button onClick={() => setModal(true)} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm"><Plus size={16} />Nueva campana</button>
       </div>
 
       {loading ? <div className="text-center py-12 text-slate-500">Cargando...</div> :
-        campanas.length === 0 ? <div className="text-center py-16 text-slate-500"><Megaphone size={48} className="mx-auto mb-4 opacity-30" /><p>No hay campañas</p></div> : (
+        filteredCampanas.length === 0 ? <div className="text-center py-16 text-slate-500"><Megaphone size={48} className="mx-auto mb-4 opacity-30" /><p>No hay campanas</p></div> : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {campanas.map(c => (
-              <div key={c.id} className="bg-slate-800 border border-slate-700 rounded-xl p-5">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="text-white font-semibold">{c.nombre}</div>
-                    {c.descripcion && <div className="text-sm text-slate-400 mt-1">{c.descripcion}</div>}
+            {filteredCampanas.map(c => {
+              const tipoConfig = TIPO_CAMPANA_CONFIG[c.tipo] || TIPO_CAMPANA_CONFIG.OTRO;
+              const estadoConfig = ESTADO_CAMPANA_CONFIG[c.estado] || ESTADO_CAMPANA_CONFIG.BORRADOR;
+              const TipoIcon = tipoConfig.icon;
+              const EstadoIcon = estadoConfig.icon;
+              const res = c.resultados || {};
+              const hasResults = res.enviados || res.abiertos || res.clics || res.conversiones;
+              const diasActiva = c.fechaInicio ? Math.max(0, Math.floor((Date.now() - new Date(c.fechaInicio).getTime()) / 86400000)) : 0;
+
+              return (
+                <div key={c.id} className="bg-slate-800 border border-slate-700 rounded-xl p-5 hover:border-slate-600 transition-colors">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-start gap-3">
+                      <div className={clsx('w-10 h-10 rounded-lg flex items-center justify-center shrink-0', tipoConfig.color.split(' ')[0])}>
+                        <TipoIcon size={18} className={tipoConfig.color.split(' ')[1]} />
+                      </div>
+                      <div>
+                        <div className="text-white font-semibold">{c.nombre}</div>
+                        {c.descripcion && <div className="text-sm text-slate-400 mt-0.5 line-clamp-2">{c.descripcion}</div>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
+                      <button onClick={() => openEdit(c)} className="p-1.5 text-slate-500 hover:text-white" title="Editar"><Edit3 size={14} /></button>
+                      <button onClick={() => eliminar(c.id)} className="p-1.5 text-slate-500 hover:text-red-400" title="Eliminar"><Trash2 size={14} /></button>
+                    </div>
                   </div>
-                  <button onClick={() => eliminar(c.id)} className="text-slate-600 hover:text-red-400 p-1"><Trash2 size={14} /></button>
+
+                  {/* Badges */}
+                  <div className="flex items-center gap-2 mt-3">
+                    <span className={clsx('text-xs px-2 py-1 rounded-full border flex items-center gap-1', tipoConfig.color)}>
+                      <TipoIcon size={10} />{tipoConfig.label}
+                    </span>
+                    <span className={clsx('text-xs px-2 py-1 rounded-full border flex items-center gap-1', estadoConfig.color)}>
+                      <EstadoIcon size={10} />{estadoConfig.label}
+                    </span>
+                    {c.estado !== 'FINALIZADA' && c.estado !== 'BORRADOR' && (
+                      <div className="flex gap-1 ml-auto">
+                        {c.estado !== 'ACTIVA' && (
+                          <button onClick={() => cambiarEstado(c.id, 'ACTIVA')} className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition-colors">Activar</button>
+                        )}
+                        {c.estado === 'ACTIVA' && (
+                          <button onClick={() => cambiarEstado(c.id, 'PAUSADA')} className="text-[10px] px-2 py-0.5 rounded bg-orange-500/20 text-orange-400 hover:bg-orange-500/30 transition-colors">Pausar</button>
+                        )}
+                        <button onClick={() => cambiarEstado(c.id, 'FINALIZADA')} className="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 transition-colors">Finalizar</button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Budget and dates */}
+                  <div className="grid grid-cols-3 gap-3 mt-4">
+                    <div>
+                      <span className="text-[10px] text-slate-500 uppercase block">Presupuesto</span>
+                      <span className="text-sm text-white font-semibold">{fmt(c.presupuesto)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 uppercase block">Inicio</span>
+                      <span className="text-sm text-slate-300">{fmtDate(c.fechaInicio)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 uppercase block">Oportunidades</span>
+                      <span className="text-sm text-blue-400 font-semibold">{c._count?.oportunidades || 0}</span>
+                    </div>
+                  </div>
+
+                  {/* Budget progress bar */}
+                  {c.presupuesto > 0 && (
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between text-[10px] text-slate-500 mb-1">
+                        <span>Presupuesto utilizado</span>
+                        <span>{diasActiva}d activa</span>
+                      </div>
+                      <div className="h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                        <div className={clsx('h-full rounded-full transition-all', c.estado === 'FINALIZADA' ? 'bg-blue-500' : c.estado === 'ACTIVA' ? 'bg-emerald-500' : 'bg-slate-500')}
+                          style={{ width: `${Math.min(100, c.fechaFin ? Math.round(((Date.now() - new Date(c.fechaInicio).getTime()) / (new Date(c.fechaFin).getTime() - new Date(c.fechaInicio).getTime())) * 100) : 50)}%` }} />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Results metrics */}
+                  {hasResults && (
+                    <div className="grid grid-cols-4 gap-2 mt-3 p-2.5 bg-slate-900/50 rounded-lg">
+                      <div className="text-center">
+                        <span className="text-[10px] text-slate-500 block">Enviados</span>
+                        <span className="text-sm text-white font-semibold">{res.enviados || 0}</span>
+                      </div>
+                      <div className="text-center">
+                        <span className="text-[10px] text-slate-500 block">Abiertos</span>
+                        <span className="text-sm text-blue-400 font-semibold">{res.abiertos || 0}</span>
+                      </div>
+                      <div className="text-center">
+                        <span className="text-[10px] text-slate-500 block">Clics</span>
+                        <span className="text-sm text-purple-400 font-semibold">{res.clics || 0}</span>
+                      </div>
+                      <div className="text-center">
+                        <span className="text-[10px] text-slate-500 block">Conv.</span>
+                        <span className="text-sm text-emerald-400 font-semibold">{res.conversiones || 0}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {c.objetivo && <div className="text-xs text-slate-500 mt-3 flex items-center gap-1"><Target size={10} />Objetivo: {c.objetivo}</div>}
                 </div>
-                <div className="flex items-center gap-3 mt-3">
-                  <span className="text-xs px-2 py-1 rounded bg-slate-700 text-slate-300">{c.tipo}</span>
-                  <select value={c.estado} onChange={e => cambiarEstado(c.id, e.target.value)}
-                    className={clsx('text-xs px-2 py-1 rounded border-0 focus:outline-none',
-                      c.estado === 'ACTIVA' ? 'bg-emerald-500/20 text-emerald-400' :
-                        c.estado === 'PAUSADA' ? 'bg-orange-500/20 text-orange-400' :
-                          c.estado === 'FINALIZADA' ? 'bg-blue-500/20 text-blue-400' :
-                            'bg-slate-700 text-slate-300')}>
-                    {ESTADOS_CAMP.map(e => <option key={e} value={e}>{e}</option>)}
-                  </select>
-                </div>
-                <div className="grid grid-cols-3 gap-3 mt-3 text-xs">
-                  <div><span className="text-slate-500">Presupuesto:</span><span className="text-white ml-1">{fmt(c.presupuesto)}</span></div>
-                  <div><span className="text-slate-500">Inicio:</span><span className="text-slate-300 ml-1">{fmtDate(c.fechaInicio)}</span></div>
-                  <div><span className="text-slate-500">Oportunidades:</span><span className="text-blue-400 ml-1">{c._count?.oportunidades || 0}</span></div>
-                </div>
-                {c.objetivo && <div className="text-xs text-slate-500 mt-2">Objetivo: {c.objetivo}</div>}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
+      {/* New campaign modal */}
       {modal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="absolute inset-0 bg-black/60" onClick={() => setModal(false)} />
           <div className="relative bg-slate-900 border border-slate-700 rounded-xl p-6 w-full max-w-lg shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-white">Nueva Campaña</h2>
+              <h2 className="text-lg font-semibold text-white">Nueva Campana</h2>
               <button onClick={() => setModal(false)} className="text-slate-500 hover:text-white"><X size={18} /></button>
             </div>
             <div className="space-y-3">
@@ -836,7 +1168,7 @@ function TabCampanas() {
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="text-xs text-slate-400 mb-1 block">Tipo</label>
                   <select value={form.tipo} onChange={e => setForm({ ...form, tipo: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-                    {TIPOS_CAMP.map(t => <option key={t} value={t}>{t}</option>)}
+                    {TIPOS_CAMP.map(t => <option key={t} value={t}>{(TIPO_CAMPANA_CONFIG[t] || {}).label || t}</option>)}
                   </select>
                 </div>
                 <div><label className="text-xs text-slate-400 mb-1 block">Presupuesto</label><input type="number" value={form.presupuesto} onChange={e => setForm({ ...form, presupuesto: parseFloat(e.target.value) || 0 })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none text-right" /></div>
@@ -854,6 +1186,71 @@ function TabCampanas() {
           </div>
         </div>
       )}
+
+      {/* Edit campaign modal */}
+      {editModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setEditModal(null)} />
+          <div className="relative bg-slate-900 border border-slate-700 rounded-xl p-6 w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-white">Editar Campana</h2>
+              <button onClick={() => setEditModal(null)} className="text-slate-500 hover:text-white"><X size={18} /></button>
+            </div>
+            <div className="space-y-3">
+              <div><label className="text-xs text-slate-400 mb-1 block">Nombre *</label><input value={editForm.nombre} onChange={e => setEditForm({ ...editForm, nombre: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" /></div>
+              <div><label className="text-xs text-slate-400 mb-1 block">Descripcion</label><textarea value={editForm.descripcion} onChange={e => setEditForm({ ...editForm, descripcion: e.target.value })} rows={2} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 resize-none" /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="text-xs text-slate-400 mb-1 block">Tipo</label>
+                  <select value={editForm.tipo} onChange={e => setEditForm({ ...editForm, tipo: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
+                    {TIPOS_CAMP.map(t => <option key={t} value={t}>{(TIPO_CAMPANA_CONFIG[t] || {}).label || t}</option>)}
+                  </select>
+                </div>
+                <div><label className="text-xs text-slate-400 mb-1 block">Presupuesto</label><input type="number" value={editForm.presupuesto} onChange={e => setEditForm({ ...editForm, presupuesto: parseFloat(e.target.value) || 0 })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none text-right" /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="text-xs text-slate-400 mb-1 block">Fecha inicio</label><input type="date" value={editForm.fechaInicio} onChange={e => setEditForm({ ...editForm, fechaInicio: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none [color-scheme:dark]" /></div>
+                <div><label className="text-xs text-slate-400 mb-1 block">Fecha fin</label><input type="date" value={editForm.fechaFin} onChange={e => setEditForm({ ...editForm, fechaFin: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none [color-scheme:dark]" /></div>
+              </div>
+              <div><label className="text-xs text-slate-400 mb-1 block">Objetivo</label><input value={editForm.objetivo} onChange={e => setEditForm({ ...editForm, objetivo: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" /></div>
+
+              {/* Campaign results */}
+              <div className="border-t border-slate-700 pt-3 mt-3">
+                <label className="text-xs text-slate-400 mb-2 block uppercase tracking-wider">Resultados de la campana</label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[10px] text-slate-500 mb-1 block">Enviados</label>
+                    <input type="number" value={editForm.resultados?.enviados || 0}
+                      onChange={e => setEditForm({ ...editForm, resultados: { ...editForm.resultados, enviados: parseInt(e.target.value) || 0 } })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none text-right" />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 mb-1 block">Abiertos</label>
+                    <input type="number" value={editForm.resultados?.abiertos || 0}
+                      onChange={e => setEditForm({ ...editForm, resultados: { ...editForm.resultados, abiertos: parseInt(e.target.value) || 0 } })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none text-right" />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 mb-1 block">Clics</label>
+                    <input type="number" value={editForm.resultados?.clics || 0}
+                      onChange={e => setEditForm({ ...editForm, resultados: { ...editForm.resultados, clics: parseInt(e.target.value) || 0 } })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none text-right" />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 mb-1 block">Conversiones</label>
+                    <input type="number" value={editForm.resultados?.conversiones || 0}
+                      onChange={e => setEditForm({ ...editForm, resultados: { ...editForm.resultados, conversiones: parseInt(e.target.value) || 0 } })}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none text-right" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-6">
+              <button onClick={() => setEditModal(null)} className="px-4 py-2 text-slate-400 hover:text-white text-sm">Cancelar</button>
+              <button onClick={guardarEdicion} disabled={!editForm.nombre} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-medium"><Save size={14} />Guardar</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -861,8 +1258,9 @@ function TabCampanas() {
 // ---- PAGINA PRINCIPAL ----
 const TABS = [
   { id: 'kanban', label: 'Oportunidades', icon: Target },
+  { id: 'pipeline', label: 'Pipeline', icon: BarChart3 },
   { id: 'actividades', label: 'Actividades', icon: Activity },
-  { id: 'campanas', label: 'Campañas', icon: Megaphone },
+  { id: 'campanas', label: 'Campanas', icon: Megaphone },
 ];
 
 export default function CRMPage() {
@@ -872,7 +1270,7 @@ export default function CRMPage() {
     <div className="flex flex-col h-full p-6 gap-5">
       <div>
         <h1 className="text-2xl font-bold text-white flex items-center gap-3"><Target size={24} className="text-blue-400" /> CRM</h1>
-        <p className="text-slate-400 text-sm mt-1">Oportunidades, actividades y campañas comerciales</p>
+        <p className="text-slate-400 text-sm mt-1">Oportunidades, pipeline, actividades y campanas comerciales</p>
       </div>
 
       <div className="flex gap-1 bg-slate-800 rounded-xl p-1 border border-slate-700 w-fit">
@@ -887,6 +1285,7 @@ export default function CRMPage() {
 
       <div className="flex-1 overflow-auto">
         {tab === 'kanban' && <TabKanban />}
+        {tab === 'pipeline' && <TabPipeline />}
         {tab === 'actividades' && <TabActividades />}
         {tab === 'campanas' && <TabCampanas />}
       </div>

@@ -3108,4 +3108,39 @@ model EmailLog {
   @@map("email_logs")
 }
 
+// ============================================
+// TAREAS PROGRAMADAS (Scheduler)
+// ============================================
+
+model TareaProgramada {
+  id               String   @id @default(cuid())
+  nombre           String
+  descripcion      String?
+  tipo             String   // VENCIMIENTOS, RECORDATORIOS, FACTURACION_RECURRENTE, STOCK_MINIMO, RESUMEN_DIARIO
+  cronExpresion    String   @default("0 * * * *")
+  activa           Boolean  @default(true)
+  ultimaEjecucion  DateTime?
+  proximaEjecucion DateTime?
+  resultado        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  ejecuciones      EjecucionTarea[]
+
+  @@map("tareas_programadas")
+}
+
+model EjecucionTarea {
+  id        String   @id @default(cuid())
+  tareaId   String
+  inicio    DateTime @default(now())
+  fin       DateTime?
+  estado    String   @default("EJECUTANDO") // EJECUTANDO, COMPLETADA, ERROR
+  resultado Json?
+  error     String?
+  tarea     TareaProgramada @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+
+  @@index([tareaId])
+  @@map("ejecuciones_tareas")
+}
+
 // Webhooks (definidos arriba en Bloque 7: Integraciones)
