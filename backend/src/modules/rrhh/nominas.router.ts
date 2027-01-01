@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma } from '../../config/database';
 import { generarNominaPDF } from './nomina-pdf.generator';
+import { generarCertificadoRetencionesPDF } from './certificado-retenciones-pdf.generator';
 
 const router = Router();
 
@@ -701,6 +702,17 @@ router.get('/:id/pdf', async (req: any, res: Response) => {
     const pdf = await generarNominaPDF(req.params.id);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="nomina-${req.params.id.slice(-6)}.pdf"`);
+    res.send(pdf);
+  } catch (e: any) { res.status(404).json({ error: e.message }); }
+});
+
+// GET /nominas/certificado-retenciones/:empleadoId?year=2027
+router.get('/certificado-retenciones/:empleadoId', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+    const pdf = await generarCertificadoRetencionesPDF(req.params.empleadoId, year);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="certificado-retenciones-${year}.pdf"`);
     res.send(pdf);
   } catch (e: any) { res.status(404).json({ error: e.message }); }
 });
