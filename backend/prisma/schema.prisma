@@ -89,6 +89,7 @@ model Usuario {
   documentosFirmaCreados DocumentoFirma[]      @relation("DocumentosFirmaCreados")
   firmasDocumento        FirmanteDocumento[]   @relation("FirmasDocumento")
   campaniasCreadas       CampaniaEmail[]       @relation("CampaniasCreadas")
+  conversacionesWAAsignadas ConversacionWhatsApp[] @relation("ConversacionesWAAsignadas")
 
   @@map("usuarios")
 }
@@ -263,6 +264,7 @@ model Cliente {
   rappels          RappelConfig[] @relation("RappelCliente")
   encuestasSatisfaccion EncuestaSatisfaccion[]
   enviosEmail           EnvioEmail[]
+  conversacionesWhatsApp ConversacionWhatsApp[] @relation("ConversacionesWhatsApp")
 
   @@map("clientes")
 }
@@ -3680,6 +3682,85 @@ model EnvioEmail {
   @@index([campaniaId])
   @@index([clienteId])
   @@map("envios_email")
+}
+
+// ============================================
+// MULTI-MONEDA
+// ============================================
+
+model Moneda {
+  id          String   @id @default(cuid())
+  codigo      String   @unique
+  nombre      String
+  simbolo     String
+  decimales   Int      @default(2)
+  activa      Boolean  @default(true)
+  esPrincipal Boolean  @default(false)
+  tasasCambio TasaCambio[]
+  createdAt   DateTime @default(now())
+  @@map("monedas")
+}
+
+model TasaCambio {
+  id          String   @id @default(cuid())
+  monedaId    String
+  moneda      Moneda   @relation(fields: [monedaId], references: [id])
+  tasa        Decimal  @db.Decimal(12,6)
+  fecha       DateTime @default(now())
+  fuente      String   @default("MANUAL")
+  @@index([monedaId, fecha])
+  @@map("tasas_cambio")
+}
+
+// ============================================
+// WHATSAPP BUSINESS GESTIÓN
+// ============================================
+
+model PlantillaWhatsApp {
+  id          String   @id @default(cuid())
+  nombre      String
+  contenido   String   @db.Text
+  variables   String?
+  tipo        String   @default("TEXTO")
+  categoria   String   @default("GENERAL")
+  activo      Boolean  @default(true)
+  usosTotal   Int      @default(0)
+  createdAt   DateTime @default(now())
+  @@map("plantillas_whatsapp")
+}
+
+model ConversacionWhatsApp {
+  id             String   @id @default(cuid())
+  clienteId      String?
+  cliente        Cliente? @relation("ConversacionesWhatsApp", fields: [clienteId], references: [id])
+  telefono       String
+  nombreContacto String?
+  estado         String   @default("ACTIVA")
+  ultimoMensaje  String?
+  noLeidos       Int      @default(0)
+  asignadoAId    String?
+  asignadoA      Usuario? @relation("ConversacionesWAAsignadas", fields: [asignadoAId], references: [id])
+  mensajes       MensajeWhatsApp[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  @@index([clienteId])
+  @@index([telefono])
+  @@map("conversaciones_whatsapp")
+}
+
+model MensajeWhatsApp {
+  id              String   @id @default(cuid())
+  conversacionId  String
+  conversacion    ConversacionWhatsApp @relation(fields: [conversacionId], references: [id])
+  direccion       String
+  contenido       String   @db.Text
+  tipo            String   @default("TEXTO")
+  estado          String   @default("ENVIADO")
+  waMessageId     String?  @unique
+  mediaUrl        String?
+  createdAt       DateTime @default(now())
+  @@index([conversacionId, createdAt])
+  @@map("mensajes_whatsapp")
 }
 
 // Webhooks (definidos arriba en Bloque 7: Integraciones)
