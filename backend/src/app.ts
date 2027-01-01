@@ -86,6 +86,9 @@ import aprobacionesRouter from './modules/aprobaciones/aprobaciones.router';
 import presupuestosAnualesRouter from './routers/presupuestosAnualesRouter';
 import siiRouter from './modules/sii/sii.router';
 import preciosRouter from './modules/precios/precios.router';
+import searchRouter from './modules/search/search.router';
+import webhookRouter from './modules/webhooks/webhook.router';
+import emailSenderRouter from './modules/email/email-sender.router';
 
 const app = express();
 const httpServer = createServer(app);
@@ -143,7 +146,6 @@ app.use('/contabilidad', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'CONT
 app.use('/tpv', authMiddleware, tpvRouter);
 app.use('/tpv', authMiddleware, cierresTPVRouter);
 app.use('/rrhh', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'RRHH'), rrhhRouter);
-app.use('/nominas', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'RRHH'), nominasRouter);
 // Para /config/documentos/preview, inyectar token de query string en header Authorization
 app.use('/config/documentos/preview', (req: any, _res, next) => {
   if (req.query.token && !req.headers.authorization) {

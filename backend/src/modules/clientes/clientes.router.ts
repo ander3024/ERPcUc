@@ -6,7 +6,8 @@ import {
   getPresupuestosCliente, getAlbaranesCliente, getActividadCliente,
   getGrupos, getFormasPago, exportCSV,
   getResumenCliente, getVencimientosCliente, getEventosCliente,
-  createContactoCompleto, updateContacto, deleteContactoByCid, createNota
+  createContactoCompleto, updateContacto, deleteContactoByCid, createNota,
+  getScoringCliente
 } from './clientes.controller';
 
 const router = Router();
@@ -40,6 +41,7 @@ router.get('/:id/actividad', getActividadCliente);
 router.get('/:id/resumen', getResumenCliente);
 router.get('/:id/vencimientos', getVencimientosCliente);
 router.get('/:id/eventos', getEventosCliente);
+router.get('/:id/scoring', getScoringCliente);
 router.post('/:id/notas', createNota);
 
 export default router;

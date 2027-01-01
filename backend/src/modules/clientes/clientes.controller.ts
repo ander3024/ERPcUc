@@ -535,3 +535,100 @@ export const exportCSV = async (_req: Request, res: Response) => {
     res.send('\uFEFF' + csv);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 };
+
+// \u2500\u2500\u2500 SCORING / CREDIT HEALTH \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+export const getScoringCliente = async (req: Request, res: Response) => {
+  try {
+    const clienteId = req.params.id;
+    const cliente = await prisma.cliente.findUnique({ where: { id: clienteId } });
+    if (!cliente) return res.status(404).json({ error: 'Cliente no encontrado' });
+
+    const facturas = await prisma.factura.findMany({
+      where: { clienteId, estado: { not: 'ANULADA' } },
+      include: { cobros: { select: { importe: true, fecha: true } } },
+      orderBy: { fecha: 'desc' }
+    });
+
+    const vencidas = facturas.filter(f => f.estado === 'VENCIDA');
+    const cobradas = facturas.filter(f => f.estado === 'COBRADA');
+    const totalFacturas = facturas.length;
+
+    // DSO - Days Sales Outstanding (average days to collect)
+    let totalDiasCobro = 0;
+    let facturasConCobro = 0;
+    for (const f of facturas) {
+      if (f.cobros.length > 0) {
+        const ultimoCobro = f.cobros.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())[0];
+        const dias = Math.floor((new Date(ultimoCobro.fecha).getTime() - new Date(f.fecha).getTime()) / 86400000);
+        if (dias >= 0 && dias < 365) { totalDiasCobro += dias; facturasConCobro++; }
+      }
+    }
+    const dso = facturasConCobro > 0 ? Math.round(totalDiasCobro / facturasConCobro) : 0;
+
+    // Payment reliability (% facturas cobradas del total cerrable)
+    const cerrables = facturas.filter(f => ['COBRADA', 'VENCIDA', 'PARCIALMENTE_COBRADA'].includes(f.estado));
+    const fiabilidadPago = cerrables.length > 0 ? Math.round((cobradas.length / cerrables.length) * 100) : 100;
+
+    // Aging buckets
+    const hoy = new Date();
+    const aging = { corriente: 0, de1a30: 0, de31a60: 0, de61a90: 0, masde90: 0 };
+    for (const f of facturas.filter(f => ['EMITIDA', 'VENCIDA', 'PARCIALMENTE_COBRADA'].includes(f.estado))) {
+      const pendiente = Number(f.total) - Number(f.totalPagado);
+      if (pendiente <= 0) continue;
+      const vto = f.fechaVencimiento ? new Date(f.fechaVencimiento) : new Date(f.fecha);
+      const diasVencido = Math.floor((hoy.getTime() - vto.getTime()) / 86400000);
+      if (diasVencido <= 0) aging.corriente += pendiente;
+      else if (diasVencido <= 30) aging.de1a30 += pendiente;
+      else if (diasVencido <= 60) aging.de31a60 += pendiente;
+      else if (diasVencido <= 90) aging.de61a90 += pendiente;
+      else aging.masde90 += pendiente;
+    }
+
+    // Trend: compare last 6 months DSO vs previous 6 months
+    const hace6m = new Date(); hace6m.setMonth(hace6m.getMonth() - 6);
+    const hace12m = new Date(); hace12m.setMonth(hace12m.getMonth() - 12);
+    const recientes = facturas.filter(f => new Date(f.fecha) >= hace6m);
+    const anteriores = facturas.filter(f => new Date(f.fecha) >= hace12m && new Date(f.fecha) < hace6m);
+    const calcDSO = (fs: typeof facturas) => {
+      let d = 0, c = 0;
+      for (const f of fs) {
+        if (f.cobros.length > 0) {
+          const uc = f.cobros.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())[0];
+          const dias = Math.floor((new Date(uc.fecha).getTime() - new Date(f.fecha).getTime()) / 86400000);
+          if (dias >= 0 && dias < 365) { d += dias; c++; }
+        }
+      }
+      return c > 0 ? d / c : 0;
+    };
+    const dsoReciente = calcDSO(recientes);
+    const dsoAnterior = calcDSO(anteriores);
+    const tendencia = dsoAnterior === 0 ? 'estable' : dsoReciente < dsoAnterior - 5 ? 'mejorando' : dsoReciente > dsoAnterior + 5 ? 'empeorando' : 'estable';
+
+    // Score (0-100)
+    let score = 100;
+    if (dso > 90) score -= 30; else if (dso > 60) score -= 20; else if (dso > 30) score -= 10;
+    if (vencidas.length > 5) score -= 25; else if (vencidas.length > 2) score -= 15; else if (vencidas.length > 0) score -= 5;
+    if (fiabilidadPago < 50) score -= 20; else if (fiabilidadPago < 70) score -= 10; else if (fiabilidadPago < 85) score -= 5;
+    if (aging.masde90 > 0) score -= 15;
+    if (aging.de61a90 > 0) score -= 5;
+    if (tendencia === 'empeorando') score -= 5;
+    if (tendencia === 'mejorando') score += 5;
+    score = Math.max(0, Math.min(100, score));
+
+    const nivelRiesgo = score >= 80 ? 'BAJO' : score >= 60 ? 'MEDIO' : score >= 40 ? 'ALTO' : 'MUY_ALTO';
+
+    res.json({
+      score,
+      nivelRiesgo,
+      dso,
+      fiabilidadPago,
+      totalFacturas,
+      facturasVencidas: vencidas.length,
+      facturasCobradas: cobradas.length,
+      tendencia,
+      aging,
+      limiteCredito: cliente.limiteCredito || null,
+      riesgoActual: aging.corriente + aging.de1a30 + aging.de31a60 + aging.de61a90 + aging.masde90,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+};

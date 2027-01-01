@@ -483,7 +483,7 @@ router.get('/ventas-mensual', async (req: any, res: Response) => {
 
     const meses = Array.from({ length: 12 }, (_, i) => ({
       mes: i + 1,
-      nombre: mesesNombres[i],
+      mesNombre: mesesNombres[i],
       facturado: Math.round((facturadoMap[i + 1] || 0) * 100) / 100,
       cobrado: Math.round((cobradoMap[i + 1] || 0) * 100) / 100,
     }));
@@ -609,7 +609,7 @@ router.get('/margen-bruto', async (req: any, res: Response) => {
       const margen = v - c;
       return {
         mes: i + 1,
-        nombre: mesesNombres[i],
+        mesNombre: mesesNombres[i],
         ventas: Math.round(v * 100) / 100,
         compras: Math.round(c * 100) / 100,
         margen: Math.round(margen * 100) / 100,
@@ -675,18 +675,17 @@ router.get('/evolucion-cartera', async (req: any, res: Response) => {
     rows.forEach((r: any) => { rowMap[r.bucket] = r; });
 
     const buckets = bucketOrder.map(b => ({
-      bucket: b,
-      label: bucketLabels[b],
-      cantidad: Number(rowMap[b]?.cantidad || 0),
-      pendiente: Math.round(Number(rowMap[b]?.pendiente || 0) * 100) / 100,
+      rango: bucketLabels[b],
+      count: Number(rowMap[b]?.cantidad || 0),
+      total: Math.round(Number(rowMap[b]?.pendiente || 0) * 100) / 100,
     }));
 
-    const totalPendiente = buckets.reduce((s, b) => s + b.pendiente, 0);
+    const totalPendiente = buckets.reduce((s, b) => s + b.total, 0);
 
     res.json({
       buckets,
       totalPendiente: Math.round(totalPendiente * 100) / 100,
-      totalFacturas: buckets.reduce((s, b) => s + b.cantidad, 0),
+      totalFacturas: buckets.reduce((s, b) => s + b.count, 0),
     });
   } catch (error: any) {
     console.error('BI evolucion-cartera error:', error);
@@ -734,32 +733,29 @@ router.get('/comparativa-periodos', async (req: any, res: Response) => {
 
     const mesesNombres = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
-    const meses = Array.from({ length: 12 }, (_, i) => {
+    const actual = Array.from({ length: 12 }, (_, i) => {
       const curr = currentMap[i + 1] || { total: 0, num: 0 };
-      const prev = previousMap[i + 1] || { total: 0, num: 0 };
       return {
         mes: i + 1,
-        nombre: mesesNombres[i],
-        actual: Math.round(curr.total * 100) / 100,
-        anterior: Math.round(prev.total * 100) / 100,
-        variacion: prev.total > 0 ? Math.round(((curr.total / prev.total) - 1) * 10000) / 100 : 0,
-        numActual: curr.num,
-        numAnterior: prev.num,
+        mesNombre: mesesNombres[i],
+        total: Math.round(curr.total * 100) / 100,
       };
     });
 
-    const totalActual = meses.reduce((s, m) => s + m.actual, 0);
-    const totalAnterior = meses.reduce((s, m) => s + m.anterior, 0);
+    const anterior = Array.from({ length: 12 }, (_, i) => {
+      const prev = previousMap[i + 1] || { total: 0, num: 0 };
+      return {
+        mes: i + 1,
+        mesNombre: mesesNombres[i],
+        total: Math.round(prev.total * 100) / 100,
+      };
+    });
 
     res.json({
-      year,
-      prevYear,
-      meses,
-      resumen: {
-        totalActual: Math.round(totalActual * 100) / 100,
-        totalAnterior: Math.round(totalAnterior * 100) / 100,
-        variacion: totalAnterior > 0 ? Math.round(((totalActual / totalAnterior) - 1) * 10000) / 100 : 0,
-      },
+      yearActual: year,
+      yearAnterior: prevYear,
+      actual,
+      anterior,
     });
   } catch (error: any) {
     console.error('BI comparativa-periodos error:', error);
