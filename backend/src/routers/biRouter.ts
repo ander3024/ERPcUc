@@ -1343,4 +1343,130 @@ router.get('/health-check', async (req: any, res: Response) => {
   }
 });
 
+// ============================================
+// 25. Project profitability analytics
+// ============================================
+router.get('/rentabilidad-proyectos', async (req: any, res: Response) => {
+  try {
+    const proyectos: any[] = await prisma.$queryRawUnsafe(`
+      SELECT
+        p.id, p.nombre, p.estado, p.presupuesto,
+        p."fechaInicio", p."fechaFin",
+        cl.nombre as "clienteNombre",
+        COUNT(DISTINCT t.id) as "totalTareas",
+        COUNT(DISTINCT CASE WHEN t.estado = 'DONE' THEN t.id END) as "tareasCompletadas",
+        COALESCE(SUM(h.horas), 0) as "horasTotal",
+        COALESCE(SUM(CASE WHEN h.facturable THEN h.horas ELSE 0 END), 0) as "horasFacturables"
+      FROM proyectos p
+      LEFT JOIN clientes cl ON cl.id = p."clienteId"
+      LEFT JOIN tareas_proyecto t ON t."proyectoId" = p.id
+      LEFT JOIN horas_proyecto h ON h."proyectoId" = p.id
+      GROUP BY p.id, p.nombre, p.estado, p.presupuesto, p."fechaInicio", p."fechaFin", cl.nombre
+      ORDER BY p."createdAt" DESC
+    `);
+
+    const tarifaHora = 50;
+    const result = proyectos.map((p: any) => {
+      const horasTotal = Number(p.horasTotal) || 0;
+      const horasFacturables = Number(p.horasFacturables) || 0;
+      const costeReal = horasTotal * tarifaHora;
+      const ingresoEstimado = horasFacturables * tarifaHora;
+      const presupuesto = Number(p.presupuesto) || 0;
+      const margen = presupuesto > 0 ? ((presupuesto - costeReal) / presupuesto) * 100 : 0;
+      const totalTareas = Number(p.totalTareas) || 0;
+      const tareasCompletadas = Number(p.tareasCompletadas) || 0;
+      const progreso = totalTareas > 0 ? Math.round((tareasCompletadas / totalTareas) * 100) : 0;
+
+      return {
+        id: p.id,
+        nombre: p.nombre,
+        estado: p.estado,
+        cliente: p.clienteNombre,
+        presupuesto,
+        costeReal: Math.round(costeReal * 100) / 100,
+        ingresoEstimado: Math.round(ingresoEstimado * 100) / 100,
+        margen: Math.round(margen * 100) / 100,
+        horasTotal,
+        horasFacturables,
+        progreso,
+        totalTareas,
+        tareasCompletadas,
+        fechaInicio: p.fechaInicio,
+        fechaFin: p.fechaFin,
+      };
+    });
+
+    const totales = {
+      proyectos: result.length,
+      activos: result.filter(r => r.estado === 'ACTIVO').length,
+      presupuestoTotal: result.reduce((s, r) => s + r.presupuesto, 0),
+      costeTotal: result.reduce((s, r) => s + r.costeReal, 0),
+      horasTotal: result.reduce((s, r) => s + r.horasTotal, 0),
+      margenMedio: result.length > 0 ? result.reduce((s, r) => s + r.margen, 0) / result.length : 0,
+    };
+
+    res.json({ proyectos: result, totales });
+  } catch (error: any) {
+    console.error('BI rentabilidad-proyectos error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================
+// 26. Sales velocity and conversion timing
+// ============================================
+router.get('/velocidad-ventas', async (req: any, res: Response) => {
+  try {
+    const year = parseInt(req.query.year as string) || new Date().getFullYear();
+
+    const presupToFactura: any[] = await prisma.$queryRawUnsafe(`
+      SELECT
+        EXTRACT(MONTH FROM f.fecha) as mes,
+        COUNT(f.id) as facturas,
+        AVG(EXTRACT(DAY FROM (f.fecha - pr.fecha))) as "diasPromedio",
+        SUM(f.total) as "volumen"
+      FROM facturas f
+      JOIN facturas_albaranes fa ON fa."facturaId" = f.id
+      JOIN albaranes_venta av ON av.id = fa."albaranId"
+      JOIN pedidos_venta pv ON pv.id = av."pedidoId"
+      JOIN presupuestos pr ON pr.id = pv."presupuestoId"
+      WHERE EXTRACT(YEAR FROM f.fecha) = $1
+      GROUP BY EXTRACT(MONTH FROM f.fecha)
+      ORDER BY mes
+    `, year);
+
+    const pedidoToAlbaran: any[] = await prisma.$queryRawUnsafe(`
+      SELECT
+        EXTRACT(MONTH FROM av.fecha) as mes,
+        COUNT(av.id) as albaranes,
+        AVG(EXTRACT(DAY FROM (av.fecha - pv.fecha))) as "diasPromedio"
+      FROM albaranes_venta av
+      JOIN pedidos_venta pv ON pv.id = av."pedidoId"
+      WHERE EXTRACT(YEAR FROM av.fecha) = $1
+      GROUP BY EXTRACT(MONTH FROM av.fecha)
+      ORDER BY mes
+    `, year);
+
+    const meses = Array.from({ length: 12 }, (_, i) => {
+      const m = i + 1;
+      const pf = presupToFactura.find((r: any) => Number(r.mes) === m);
+      const pa = pedidoToAlbaran.find((r: any) => Number(r.mes) === m);
+      return {
+        mes: m,
+        mesNombre: new Date(year, i).toLocaleDateString('es-ES', { month: 'short' }),
+        diasPresupToFactura: pf ? Math.round(Number(pf.diasPromedio)) : null,
+        facturas: pf ? Number(pf.facturas) : 0,
+        volumen: pf ? Math.round(Number(pf.volumen) * 100) / 100 : 0,
+        diasPedidoToAlbaran: pa ? Math.round(Number(pa.diasPromedio)) : null,
+        albaranes: pa ? Number(pa.albaranes) : 0,
+      };
+    });
+
+    res.json({ year, meses });
+  } catch (error: any) {
+    console.error('BI velocidad-ventas error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 export default router;
