@@ -82,6 +82,8 @@ model Usuario {
   mensajesInternos       MensajeInterno[]
   tareasCreadas          TareaInterna[]    @relation("TareasCreadas")
   tareasAsignadas        TareaInterna[]    @relation("TareasAsignadas")
+  informesCreados        InformePersonalizado[] @relation("InformesCreados")
+  oportunidadesComercial Oportunidad[] @relation("OportunidadComercial")
 
   @@map("usuarios")
 }
@@ -255,6 +257,7 @@ model Cliente {
   reglasPrecio     ReglaPrecio[] @relation("ReglasCliente")
   rappels          RappelConfig[] @relation("RappelCliente")
   encuestasSatisfaccion EncuestaSatisfaccion[]
+  oportunidades Oportunidad[]
 
   @@map("clientes")
 }
@@ -3522,6 +3525,113 @@ model TareaInterna {
   @@index([asignadoAId, estado])
   @@index([creadorId])
   @@map("tareas_internas")
+}
+
+// ============================================
+// INFORMES PERSONALIZADOS
+// ============================================
+
+model InformePersonalizado {
+  id          String   @id @default(cuid())
+  nombre      String
+  tipo        String
+  filtros     Json?
+  columnas    Json?
+  ordenPor    String?
+  agrupacion  String?
+  creadorId   String
+  compartido  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  creador     Usuario  @relation("InformesCreados", fields: [creadorId], references: [id])
+  @@map("informes_personalizados")
+}
+
+// ============================================
+// CRM PIPELINE
+// ============================================
+
+enum EtapaOportunidad {
+  LEAD
+  CONTACTADO
+  PROPUESTA
+  NEGOCIACION
+  CERRADO_GANADO
+  CERRADO_PERDIDO
+}
+
+model Oportunidad {
+  id            String   @id @default(cuid())
+  nombre        String
+  clienteId     String
+  comercialId   String?
+  valor         Float    @default(0)
+  probabilidad  Int      @default(50)
+  etapa         EtapaOportunidad @default(LEAD)
+  fechaCierre   DateTime?
+  observaciones String?
+  ganada        Boolean?
+  motivoPerdida String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  cliente       Cliente  @relation(fields: [clienteId], references: [id])
+  comercial     Usuario? @relation("OportunidadComercial", fields: [comercialId], references: [id])
+  historial     HistorialOportunidad[]
+
+  @@index([etapa])
+  @@index([clienteId])
+  @@index([comercialId])
+  @@map("oportunidades")
+}
+
+model HistorialOportunidad {
+  id              String   @id @default(cuid())
+  oportunidadId   String
+  etapaAnterior   EtapaOportunidad?
+  etapaNueva      EtapaOportunidad
+  usuarioId       String?
+  observaciones   String?
+  createdAt       DateTime @default(now())
+
+  oportunidad     Oportunidad @relation(fields: [oportunidadId], references: [id], onDelete: Cascade)
+
+  @@index([oportunidadId])
+  @@map("historial_oportunidades")
+}
+
+// ============================================
+// GAMIFICACIÓN / LEADERBOARD
+// ============================================
+
+model LogroUsuario {
+  id            String   @id @default(cuid())
+  usuarioId     String
+  usuario       Usuario  @relation("LogrosUsuario", fields: [usuarioId], references: [id])
+  tipo          String   // VENTAS, COBROS, CLIENTES, PRODUCTIVIDAD, HITO
+  nombre        String
+  descripcion   String?
+  icono         String   @default("trophy")
+  puntos        Int      @default(10)
+  obtenidoAt    DateTime @default(now())
+  @@index([usuarioId])
+  @@map("logros_usuario")
+}
+
+model PuntuacionUsuario {
+  id                String   @id @default(cuid())
+  usuarioId         String   @unique
+  usuario           Usuario  @relation("PuntuacionUsuario", fields: [usuarioId], references: [id])
+  puntosTotal       Int      @default(0)
+  nivel             Int      @default(1)
+  rachaActual       Int      @default(0)
+  mejorRacha        Int      @default(0)
+  ventasMes         Decimal  @default(0) @db.Decimal(12,2)
+  facturasMes       Int      @default(0)
+  clientesNuevosMes Int      @default(0)
+  updatedAt         DateTime @updatedAt
+  @@map("puntuaciones_usuario")
 }
 
 // Webhooks (definidos arriba en Bloque 7: Integraciones)
