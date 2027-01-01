@@ -90,12 +90,13 @@ router.get('/info', async (_req: Request, res: Response) => {
 router.get('/estadisticas-bd', async (_req: Request, res: Response) => {
   try {
     const tablas = await prisma.$queryRaw<any[]>`
-      SELECT schemaname, tablename,
-        pg_size_pretty(pg_total_relation_size(schemaname || '.' || tablename)) as tamano,
-        pg_total_relation_size(schemaname || '.' || tablename) as bytes
-      FROM pg_tables
-      WHERE schemaname = 'public'
-      ORDER BY pg_total_relation_size(schemaname || '.' || tablename) DESC
+      SELECT c.relname as tablename,
+        pg_size_pretty(pg_total_relation_size(c.oid)) as tamano,
+        pg_total_relation_size(c.oid) as bytes
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind = 'r'
+      ORDER BY pg_total_relation_size(c.oid) DESC
       LIMIT 30
     `;
 
