@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { asientoFacturaCompra, asientoPago } from '../../services/contabilidad.service';
+import { solicitarAprobacion } from '../aprobaciones/aprobaciones.service';
 
 const prisma = new PrismaClient();
 const router = Router();
@@ -181,6 +182,27 @@ router.post('/pedidos', async (req, res) => {
 
 router.put('/pedidos/:id', async (req, res) => {
   try {
+    const pedido = await prisma.pedidoCompra.findUnique({ where: { id: req.params.id } });
+    if (!pedido) return res.status(404).json({ error: 'Pedido no encontrado' });
+
+    if (req.body.estado === 'ENVIADO' && pedido.estado === 'BORRADOR') {
+      const aprobacion = await solicitarAprobacion(
+        'COMPRA', pedido.id, 'Pedido compra', pedido.numero, pedido.total, (req as any).user?.id
+      );
+      if (aprobacion.aprobacionRequerida) {
+        const todasAprobadas = await prisma.solicitudAprobacion.findMany({
+          where: { referenciaId: pedido.id, estado: 'PENDIENTE' },
+        });
+        if (todasAprobadas.length > 0) {
+          return res.status(409).json({
+            error: 'Pedido requiere aprobación',
+            aprobacionRequerida: true,
+            solicitudesPendientes: todasAprobadas.length,
+          });
+        }
+      }
+    }
+
     const updated = await prisma.pedidoCompra.update({
       where: { id: req.params.id },
       data: { estado: req.body.estado, observaciones: req.body.observaciones }

@@ -5,7 +5,7 @@ import { api } from '../../services/api';
 import { formatCurrency } from '../../utils/format';
 import {
   Search, Plus, Package, RefreshCw, ChevronRight, AlertTriangle, X,
-  FolderTree, ArrowUpDown, Download, Trash2, Edit2, Check, BarChart3, DollarSign,
+  FolderTree, ArrowUpDown, Download, Trash2, Edit2, Check, BarChart3, DollarSign, Tag, Loader2, Printer,
 } from 'lucide-react';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
@@ -104,6 +104,28 @@ function ArticulosTab() {
   const [familia, setFamilia] = useState('');
   const [filterBajoMinimos, setFilterBajoMinimos] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [showEtiquetas, setShowEtiquetas] = useState(false);
+  const [etqFormato, setEtqFormato] = useState<'grande' | 'mediana' | 'pequena'>('grande');
+  const [etqCantidad, setEtqCantidad] = useState(1);
+  const [etqPrecio, setEtqPrecio] = useState(true);
+  const [etqRef, setEtqRef] = useState(true);
+  const [etqBarcode, setEtqBarcode] = useState(true);
+  const [etqLoading, setEtqLoading] = useState(false);
+
+  const generarEtiquetas = async (ids: string[]) => {
+    if (!ids.length) { toast.error('No hay artículos'); return; }
+    setEtqLoading(true);
+    try {
+      const res = await api.post('/articulos/etiquetas', {
+        articuloIds: ids, formato: etqFormato, cantidad: etqCantidad,
+        mostrarPrecio: etqPrecio, mostrarReferencia: etqRef, mostrarCodigoBarras: etqBarcode,
+      }, { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      window.open(url, '_blank');
+      setShowEtiquetas(false);
+    } catch { toast.error('Error generando etiquetas'); }
+    setEtqLoading(false);
+  };
 
   const emptyForm = {
     referencia: '', nombre: '', descripcion: '', precioCoste: '', precioVenta: '',
@@ -186,6 +208,9 @@ function ArticulosTab() {
         </select>
         <button onClick={handleExport} className="flex items-center gap-2 px-3 py-2.5 text-sm text-slate-400 bg-slate-900 border border-slate-800 rounded-xl hover:border-slate-700" title="Exportar CSV">
           <Download size={15} />CSV
+        </button>
+        <button onClick={() => setShowEtiquetas(true)} className="flex items-center gap-2 px-3 py-2.5 text-sm text-purple-400 bg-slate-900 border border-purple-500/30 rounded-xl hover:bg-purple-600/10" title="Imprimir etiquetas">
+          <Tag size={15} />Etiquetas
         </button>
         <button onClick={() => refetch()} className="p-2.5 text-slate-400 bg-slate-900 border border-slate-800 rounded-xl hover:border-slate-700">
           <RefreshCw size={15} />
@@ -271,6 +296,62 @@ function ArticulosTab() {
           )}
         </div>
       </div>
+
+      {/* Modal Etiquetas */}
+      {showEtiquetas && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl">
+            <div className="flex items-center justify-between p-5 border-b border-slate-800">
+              <h2 className="font-semibold text-white flex items-center gap-2"><Tag size={18} className="text-purple-400" />Imprimir Etiquetas</h2>
+              <button onClick={() => setShowEtiquetas(false)} className="text-slate-500 hover:text-white"><X size={18} /></button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs text-slate-500 mb-2">Formato de etiqueta</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {([['grande', '100x70mm', '8/pág'], ['mediana', '70x40mm', '21/pág'], ['pequena', '40x25mm', '50/pág']] as const).map(([key, size, per]) => (
+                    <button key={key} onClick={() => setEtqFormato(key)}
+                      className={`p-3 rounded-lg border text-center transition-all ${etqFormato === key ? 'border-purple-500 bg-purple-500/10' : 'border-slate-700 hover:border-slate-600'}`}>
+                      <p className="text-sm font-medium text-white capitalize">{key === 'pequena' ? 'Pequeña' : key.charAt(0).toUpperCase() + key.slice(1)}</p>
+                      <p className="text-[10px] text-slate-500">{size}</p>
+                      <p className="text-[10px] text-slate-500">{per}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs text-slate-500 mb-1">Cantidad por artículo</label>
+                <input type="number" min={1} max={100} value={etqCantidad} onChange={e => setEtqCantidad(Math.max(1, parseInt(e.target.value) || 1))}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500" />
+              </div>
+              <div className="space-y-2">
+                <label className="block text-xs text-slate-500 mb-1">Mostrar en etiqueta</label>
+                {[
+                  { label: 'Precio de venta', val: etqPrecio, set: setEtqPrecio },
+                  { label: 'Referencia', val: etqRef, set: setEtqRef },
+                  { label: 'Código de barras', val: etqBarcode, set: setEtqBarcode },
+                ].map(o => (
+                  <label key={o.label} className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={o.val} onChange={e => o.set(e.target.checked)} className="w-4 h-4 accent-purple-500 rounded" />
+                    <span className="text-sm text-slate-300">{o.label}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="bg-slate-800 rounded-lg p-3 text-sm text-slate-400">
+                Se generarán etiquetas para los <span className="text-white font-medium">{articulos.length}</span> artículos visibles ({etqCantidad} copia{etqCantidad > 1 ? 's' : ''} cada uno)
+              </div>
+            </div>
+            <div className="flex gap-3 p-5 border-t border-slate-800">
+              <button onClick={() => setShowEtiquetas(false)} className="flex-1 py-2.5 rounded-xl text-sm text-slate-400 border border-slate-700">Cancelar</button>
+              <button onClick={() => generarEtiquetas(articulos.map((a: any) => a.id))} disabled={etqLoading}
+                className="flex-1 py-2.5 rounded-xl text-sm font-medium bg-purple-600 hover:bg-purple-500 disabled:bg-purple-800 text-white flex items-center justify-center gap-2">
+                {etqLoading ? <Loader2 size={14} className="animate-spin" /> : <Printer size={14} />}
+                {etqLoading ? 'Generando...' : 'Generar PDF'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Crear */}
       {showModal && (

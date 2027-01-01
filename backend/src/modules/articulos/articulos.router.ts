@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { generarEtiquetasPDF } from '../../services/etiquetas.service';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -227,6 +228,23 @@ router.get('/familias/lista', async (req: any, res: Response) => {
     res.json(familias);
   } catch (e: any) {
     res.status(500).json({ error: e.message });
+  }
+});
+
+// POST /articulos/etiquetas - Generate label PDF
+router.post('/etiquetas', async (req: any, res: Response) => {
+  try {
+    const { articuloIds, formato = 'grande', cantidad = 1, mostrarPrecio = true, mostrarReferencia = true, mostrarCodigoBarras = true } = req.body;
+    if (!articuloIds?.length) return res.status(400).json({ error: 'Se requieren articuloIds' });
+    const pdf = await generarEtiquetasPDF(articuloIds, {
+      formato, cantidad: Math.min(Math.max(1, cantidad), 100),
+      mostrarPrecio, mostrarReferencia, mostrarCodigoBarras,
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="etiquetas_${Date.now()}.pdf"`);
+    res.end(pdf);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
   }
 });
 

@@ -88,6 +88,7 @@ const PlantillasEmailPage  = lazy(() => import('./pages/config/PlantillasEmailPa
 const IncidenciasPage      = lazy(() => import('./pages/incidencias/IncidenciasPage'));
 const ObjetivosPage        = lazy(() => import('./pages/objetivos/ObjetivosPage'));
 const BackupPage           = lazy(() => import('./pages/config/BackupPage'));
+const AprobacionesPage     = lazy(() => import('./pages/config/AprobacionesPage'));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
 
@@ -150,6 +151,7 @@ export default function App() {
                   <Route path="/config/audit" element={<AuditLogPage />} />
                   <Route path="/config/divisas" element={<DivisasPage />} />
                   <Route path="/config/backup" element={<BackupPage />} />
+                  <Route path="/config/aprobaciones" element={<AprobacionesPage />} />
                   <Route path="/config/formas-pago" element={<FormasPagoPage />} />
                   <Route path="/config/series" element={<SeriesPage />} />
                   <Route path="/integraciones" element={<IntegracionesPage />} />

@@ -75,6 +75,9 @@ model Usuario {
   incidenciasAsignadas Incidencia[]    @relation("IncidenciaAsignado")
   notasIncidencia     NotaIncidencia[] @relation("NotaIncidenciaAutor")
   objetivosComerciales ObjetivoComercial[] @relation("ObjetivosUsuario")
+  reglasAprobacion     ReglasAprobacion[]  @relation("Aprobador")
+  solicitudesSolicitante SolicitudAprobacion[] @relation("Solicitante")
+  solicitudesAprobador   SolicitudAprobacion[] @relation("AprobadorSolicitud")
 
   @@map("usuarios")
 }
@@ -2825,4 +2828,52 @@ model ObjetivoComercial {
 
   @@unique([agenteId, anio, mes])
   @@map("objetivos_comerciales")
+}
+
+// ============================================
+// APROBACIONES
+// ============================================
+
+model ReglasAprobacion {
+  id          String         @id @default(cuid())
+  nombre      String
+  tipo        TipoAprobacion
+  umbral      Float
+  aprobadorId String
+  aprobador   Usuario        @relation("Aprobador", fields: [aprobadorId], references: [id])
+  activa      Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  @@map("reglas_aprobacion")
+}
+
+model SolicitudAprobacion {
+  id              String           @id @default(cuid())
+  tipo            TipoAprobacion
+  referenciaId    String
+  referenciaTipo  String
+  referenciaNumero String
+  importe         Float
+  solicitanteId   String
+  solicitante     Usuario          @relation("Solicitante", fields: [solicitanteId], references: [id])
+  aprobadorId     String
+  aprobador       Usuario          @relation("AprobadorSolicitud", fields: [aprobadorId], references: [id])
+  estado          EstadoAprobacion @default(PENDIENTE)
+  comentario      String?
+  fechaRespuesta  DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  @@map("solicitudes_aprobacion")
+}
+
+enum TipoAprobacion {
+  COMPRA
+  GASTO
+  DESCUENTO
+}
+
+enum EstadoAprobacion {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
 }

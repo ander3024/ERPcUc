@@ -96,6 +96,98 @@ router.post('/:token/presupuestos/:id/aceptar', resolveCliente, async (req: Requ
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// GET /portal/:token/facturas/:id/pdf
+router.get('/:token/facturas/:id/pdf', resolveCliente, async (req: Request, res: Response) => {
+  try {
+    const cliente = (req as any).portalCliente;
+    const factura = await prisma.factura.findUnique({ where: { id: req.params.id } });
+    if (!factura || factura.clienteId !== cliente.id) return res.status(404).json({ error: 'Factura no encontrada' });
+    const { generarFacturaPDF } = await import('../facturas/pdf.generator');
+    const buffer = await generarFacturaPDF(req.params.id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="factura-${factura.numeroCompleto}.pdf"`);
+    res.send(buffer);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /portal/:token/albaranes
+router.get('/:token/albaranes', resolveCliente, async (req: Request, res: Response) => {
+  try {
+    const cliente = (req as any).portalCliente;
+    const albaranes = await prisma.albaranVenta.findMany({
+      where: { clienteId: cliente.id },
+      orderBy: { fecha: 'desc' },
+      select: { id: true, numero: true, fecha: true, baseImponible: true, totalIva: true, total: true, estado: true },
+    });
+    res.json(albaranes);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /portal/:token/cuenta — account summary
+router.get('/:token/cuenta', resolveCliente, async (req: Request, res: Response) => {
+  try {
+    const cliente = (req as any).portalCliente;
+    const facturas = await prisma.factura.findMany({
+      where: { clienteId: cliente.id },
+      include: { cobros: { select: { importe: true, estado: true } } },
+    });
+    let totalFacturado = 0, totalCobrado = 0, facturasCount = 0;
+    for (const f of facturas) {
+      totalFacturado += Number(f.total);
+      totalCobrado += f.cobros.filter(c => c.estado === 'PAGADO').reduce((s, c) => s + Number(c.importe), 0);
+      facturasCount++;
+    }
+    const ultimoCobro = await prisma.cobro.findFirst({
+      where: { clienteId: cliente.id, estado: 'PAGADO' },
+      orderBy: { fecha: 'desc' },
+      select: { fecha: true, importe: true },
+    });
+    res.json({
+      nombre: cliente.nombre, cifNif: cliente.cifNif, email: cliente.email,
+      totalFacturado: Math.round(totalFacturado * 100) / 100,
+      totalCobrado: Math.round(totalCobrado * 100) / 100,
+      saldoPendiente: Math.round((totalFacturado - totalCobrado) * 100) / 100,
+      facturasCount,
+      ultimoCobro,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /portal/:token/soporte — create support ticket
+router.post('/:token/soporte', resolveCliente, async (req: Request, res: Response) => {
+  try {
+    const cliente = (req as any).portalCliente;
+    const { asunto, descripcion, prioridad } = req.body;
+    if (!asunto) return res.status(400).json({ error: 'Asunto requerido' });
+    const count = await prisma.incidencia.count();
+    const admin = await prisma.usuario.findFirst({ where: { rol: 'SUPERADMIN', activo: true } });
+    const incidencia = await prisma.incidencia.create({
+      data: {
+        numero: `INC-PORTAL-${String(count + 1).padStart(5, '0')}`,
+        clienteId: cliente.id,
+        asunto,
+        descripcion: descripcion || '',
+        prioridad: prioridad || 'MEDIA',
+        creadoPorId: admin?.id || '',
+      },
+    });
+    res.status(201).json(incidencia);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /portal/:token/soporte — list support tickets
+router.get('/:token/soporte', resolveCliente, async (req: Request, res: Response) => {
+  try {
+    const cliente = (req as any).portalCliente;
+    const incidencias = await prisma.incidencia.findMany({
+      where: { clienteId: cliente.id },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, numero: true, asunto: true, estado: true, prioridad: true, createdAt: true },
+    });
+    res.json(incidencias);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 // ── CATALOGO B2B ──
 
 // GET /portal/:token/catalogo - list articulos for sale

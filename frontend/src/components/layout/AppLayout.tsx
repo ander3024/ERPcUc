@@ -208,6 +208,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Seguridad 2FA', path: '/config/2fa' },
       { label: 'Auditoría', path: '/config/audit' },
       { label: 'Copias de seguridad', path: '/config/backup' },
+      { label: 'Aprobaciones', path: '/config/aprobaciones' },
       { label: 'Divisas', path: '/config/divisas' },
       { label: 'Mis empresas', path: '/config/empresas' },
       { label: 'Importar datos', path: '/importacion' },

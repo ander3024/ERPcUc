@@ -282,10 +282,19 @@ function DetailPanel({
     if (!pedido || !newEstado) return
     setSavingEstado(true)
     try {
-      await apiFetch(`/api/compras/pedidos/${pedido.id}`, {
+      const token = localStorage.getItem('accessToken')
+      const res = await fetch(`/api/compras/pedidos/${pedido.id}`, {
         method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ estado: newEstado }),
       })
+      const body = await res.json().catch(() => ({}))
+      if (res.status === 409 && body.aprobacionRequerida) {
+        toast.error(`Este pedido requiere aprobación (${body.solicitudesPendientes} pendiente${body.solicitudesPendientes > 1 ? 's' : ''})`)
+        addToast('error', 'Pedido enviado a aprobación. Revisa en Configuración → Aprobaciones.')
+        return
+      }
+      if (!res.ok) throw new Error(body?.error ?? body?.message ?? `Error ${res.status}`)
       addToast('success', `Estado cambiado a ${ESTADO_META[newEstado as Estado]?.label ?? newEstado}`)
       toast.success(`Estado cambiado a ${ESTADO_META[newEstado as Estado]?.label ?? newEstado}`)
       onUpdated()

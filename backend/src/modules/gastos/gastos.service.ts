@@ -1,4 +1,5 @@
 import { prisma } from '../../config/database';
+import { solicitarAprobacion } from '../aprobaciones/aprobaciones.service';
 
 async function nextNumero(): Promise<string> {
   const year = new Date().getFullYear();
@@ -148,6 +149,8 @@ export async function enviarAprobacion(notaId: string) {
   if (!nota) throw new Error('Nota no encontrada');
   if (nota.estado !== 'BORRADOR') throw new Error('Solo se pueden enviar notas en borrador');
   if (nota._count.lineas === 0) throw new Error('La nota no tiene líneas');
+
+  await solicitarAprobacion('GASTO', nota.id, 'Nota de gasto', nota.numero, nota.totalImporte || 0, nota.empleadoId);
 
   return prisma.notaGasto.update({
     where: { id: notaId },

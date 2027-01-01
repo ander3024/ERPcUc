@@ -1,410 +1,304 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
+import { FileText, Download, Truck, ClipboardList, User, HelpCircle, CheckCircle, Send } from 'lucide-react';
+import toast, { Toaster } from 'react-hot-toast';
 
-const API = '/api/portal';
-const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
-const fmtMoney = (n: number) => Number(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' EUR';
+const API = import.meta.env.VITE_API_URL || '/api';
 
-const ESTADO_COLORS: Record<string, string> = {
-  EMITIDA: 'bg-blue-500/20 text-blue-300',
-  COBRADA: 'bg-green-500/20 text-green-300',
-  VENCIDA: 'bg-red-500/20 text-red-300',
-  PARCIALMENTE_COBRADA: 'bg-yellow-500/20 text-yellow-300',
-  PENDIENTE: 'bg-orange-500/20 text-orange-300',
-  PAGADO: 'bg-green-500/20 text-green-300',
-  ENVIADO: 'bg-blue-500/20 text-blue-300',
-  ACEPTADO: 'bg-green-500/20 text-green-300',
-  PROCESANDO: 'bg-yellow-500/20 text-yellow-300',
-  COMPLETADO: 'bg-green-500/20 text-green-300',
-  CANCELADO: 'bg-red-500/20 text-red-300',
+interface Factura { id: string; numeroCompleto: string; fecha: string; fechaVencimiento: string | null; total: number; estado: string; pendiente: number }
+interface Albaran { id: string; numero: string; fecha: string; total: number; estado: string }
+interface Presupuesto { id: string; numero: string; fecha: string; fechaValidez: string | null; total: number; estado: string }
+interface Cuenta { nombre: string; cifNif: string; email: string; totalFacturado: number; totalCobrado: number; saldoPendiente: number; facturasCount: number; ultimoCobro: { fecha: string; importe: number } | null }
+interface Ticket { id: string; numero: string; asunto: string; estado: string; prioridad: string; createdAt: string }
+
+const COLORS: Record<string, string> = {
+  EMITIDA: 'bg-blue-100 text-blue-700', COBRADA: 'bg-green-100 text-green-700', PARCIAL: 'bg-yellow-100 text-yellow-700',
+  VENCIDA: 'bg-red-100 text-red-700', ANULADA: 'bg-gray-100 text-gray-500', PENDIENTE: 'bg-yellow-100 text-yellow-700',
+  ENVIADO: 'bg-blue-100 text-blue-700', ACEPTADO: 'bg-green-100 text-green-700', RECHAZADO: 'bg-red-100 text-red-700',
+  ABIERTA: 'bg-blue-100 text-blue-700', CERRADA: 'bg-gray-100 text-gray-500', EN_CURSO: 'bg-yellow-100 text-yellow-700',
+  ALTA: 'bg-red-100 text-red-700', MEDIA: 'bg-yellow-100 text-yellow-700', BAJA: 'bg-green-100 text-green-700',
 };
 
-type Tab = 'facturas' | 'cobros' | 'presupuestos' | 'catalogo' | 'carrito' | 'pedidos';
-
-interface CartItem {
-  articuloId: string;
-  nombre: string;
-  referencia: string;
-  precio: number;
-  cantidad: number;
-}
-
 export default function PortalClientePage() {
-  const { token } = useParams<{ token: string }>();
-  const [cliente, setCliente] = useState<any>(null);
-  const [tab, setTab] = useState<Tab>('facturas');
-  const [facturas, setFacturas] = useState<any[]>([]);
-  const [cobros, setCobros] = useState<any[]>([]);
-  const [presupuestos, setPresupuestos] = useState<any[]>([]);
-  const [catalogo, setCatalogo] = useState<any[]>([]);
-  const [pedidos, setPedidos] = useState<any[]>([]);
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const { token: urlToken } = useParams<{ token: string }>();
+  const portalToken = urlToken || new URLSearchParams(window.location.search).get('token') || '';
+
+  const [tab, setTab] = useState<'cuenta' | 'facturas' | 'albaranes' | 'presupuestos' | 'soporte'>('cuenta');
+  const [cuenta, setCuenta] = useState<Cuenta | null>(null);
+  const [facturas, setFacturas] = useState<Factura[]>([]);
+  const [albaranes, setAlbaranes] = useState<Albaran[]>([]);
+  const [presupuestos, setPresupuestos] = useState<Presupuesto[]>([]);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [showTicketForm, setShowTicketForm] = useState(false);
+  const [ticketForm, setTicketForm] = useState({ asunto: '', descripcion: '', prioridad: 'MEDIA' });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [toastMsg, setToastMsg] = useState('');
-  const [loadingPedido, setLoadingPedido] = useState(false);
+
+  const api = (path: string) => `${API}/portal/${portalToken}${path}`;
+  const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString('es-ES') : '-';
+  const fmtMoney = (n: number) => n.toFixed(2) + ' €';
+  const badge = (s: string) => <span className={`px-2 py-0.5 rounded text-xs font-medium ${COLORS[s] || 'bg-gray-100 text-gray-600'}`}>{s}</span>;
 
   useEffect(() => {
-    fetch(`${API}/${token}`)
-      .then(r => r.ok ? r.json() : Promise.reject('Portal no encontrado'))
-      .then(setCliente)
-      .catch(() => setError('Portal no encontrado o enlace invalido'))
-      .finally(() => setLoading(false));
-  }, [token]);
+    setLoading(true);
+    const f = async () => {
+      try {
+        if (tab === 'cuenta') { const r = await fetch(api('/cuenta')); if (r.ok) setCuenta(await r.json()); }
+        if (tab === 'facturas') { const r = await fetch(api('/facturas')); if (r.ok) setFacturas(await r.json()); }
+        if (tab === 'albaranes') { const r = await fetch(api('/albaranes')); if (r.ok) setAlbaranes(await r.json()); }
+        if (tab === 'presupuestos') { const r = await fetch(api('/presupuestos')); if (r.ok) setPresupuestos(await r.json()); }
+        if (tab === 'soporte') { const r = await fetch(api('/soporte')); if (r.ok) setTickets(await r.json()); }
+      } catch { toast.error('Error cargando datos'); }
+      setLoading(false);
+    };
+    f();
+  }, [tab, portalToken]);
 
-  useEffect(() => {
-    if (!cliente) return;
-    fetch(`${API}/${token}/facturas`).then(r => r.json()).then(setFacturas).catch(() => {});
-    fetch(`${API}/${token}/cobros`).then(r => r.json()).then(setCobros).catch(() => {});
-    fetch(`${API}/${token}/presupuestos`).then(r => r.json()).then(setPresupuestos).catch(() => {});
-    fetch(`${API}/${token}/catalogo`).then(r => r.json()).then(d => setCatalogo(Array.isArray(d) ? d : [])).catch(() => {});
-    fetch(`${API}/${token}/pedidos`).then(r => r.json()).then(d => setPedidos(Array.isArray(d) ? d : [])).catch(() => {});
-  }, [cliente, token]);
-
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(''), 3000);
-  };
-
-  const handleAceptar = async (id: string) => {
-    if (!confirm('Aceptar este presupuesto?')) return;
-    const res = await fetch(`${API}/${token}/presupuestos/${id}/aceptar`, { method: 'POST' });
-    if (res.ok) {
-      setPresupuestos(prev => prev.map(p => p.id === id ? { ...p, estado: 'ACEPTADO' } : p));
-    }
-  };
-
-  const addToCart = (art: any) => {
-    setCart(prev => {
-      const existing = prev.find(c => c.articuloId === art.id);
-      if (existing) {
-        return prev.map(c => c.articuloId === art.id ? { ...c, cantidad: c.cantidad + 1 } : c);
-      }
-      return [...prev, { articuloId: art.id, nombre: art.nombre, referencia: art.referencia || '', precio: art.precioVenta || 0, cantidad: 1 }];
-    });
-    showToast(`${art.nombre} agregado al carrito`);
-  };
-
-  const updateCartQty = (articuloId: string, cantidad: number) => {
-    if (cantidad <= 0) {
-      setCart(prev => prev.filter(c => c.articuloId !== articuloId));
-    } else {
-      setCart(prev => prev.map(c => c.articuloId === articuloId ? { ...c, cantidad } : c));
-    }
-  };
-
-  const removeFromCart = (articuloId: string) => {
-    setCart(prev => prev.filter(c => c.articuloId !== articuloId));
-  };
-
-  const cartTotal = cart.reduce((s, c) => s + c.precio * c.cantidad, 0);
-
-  const confirmarPedido = async () => {
-    if (cart.length === 0) return;
-    setLoadingPedido(true);
+  const aceptarPresupuesto = async (id: string) => {
     try {
-      const res = await fetch(`${API}/${token}/pedido`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lineas: cart.map(c => ({ articuloId: c.articuloId, cantidad: c.cantidad })) }),
-      });
-      if (!res.ok) throw new Error('Error al crear pedido');
-      setCart([]);
-      showToast('Pedido confirmado correctamente');
-      // Refresh pedidos
-      fetch(`${API}/${token}/pedidos`).then(r => r.json()).then(d => setPedidos(Array.isArray(d) ? d : [])).catch(() => {});
-      setTab('pedidos');
-    } catch {
-      showToast('Error al confirmar el pedido');
-    }
-    setLoadingPedido(false);
+      const r = await fetch(api(`/presupuestos/${id}/aceptar`), { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      if (!r.ok) throw new Error((await r.json()).error);
+      toast.success('Presupuesto aceptado');
+      const res = await fetch(api('/presupuestos')); if (res.ok) setPresupuestos(await res.json());
+    } catch (e: any) { toast.error(e.message); }
   };
 
-  if (loading) return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-      <div className="text-slate-400">Cargando portal...</div>
-    </div>
-  );
+  const crearTicket = async () => {
+    if (!ticketForm.asunto) { toast.error('Escribe un asunto'); return; }
+    try {
+      const r = await fetch(api('/soporte'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ticketForm) });
+      if (!r.ok) throw new Error((await r.json()).error);
+      toast.success('Consulta enviada');
+      setShowTicketForm(false); setTicketForm({ asunto: '', descripcion: '', prioridad: 'MEDIA' });
+      const res = await fetch(api('/soporte')); if (res.ok) setTickets(await res.json());
+    } catch (e: any) { toast.error(e.message); }
+  };
 
-  if (error) return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center max-w-md">
-        <div className="text-4xl mb-4">🔒</div>
-        <h1 className="text-xl font-bold text-white mb-2">Acceso denegado</h1>
-        <p className="text-slate-400">{error}</p>
+  if (!portalToken) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white shadow-lg rounded-2xl p-8 max-w-sm text-center">
+          <User size={48} className="mx-auto mb-4 text-gray-400" />
+          <h2 className="text-xl font-bold text-gray-800 mb-2">Portal del Cliente</h2>
+          <p className="text-gray-500 text-sm">Acceso no autorizado. Solicita tu enlace de acceso.</p>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
 
-  const tabs: { key: Tab; label: string; count?: number }[] = [
-    { key: 'facturas', label: 'Facturas', count: facturas.length },
-    { key: 'cobros', label: 'Pagos', count: cobros.length },
-    { key: 'presupuestos', label: 'Presupuestos', count: presupuestos.length },
-    { key: 'catalogo', label: 'Catalogo', count: catalogo.length },
-    { key: 'carrito', label: 'Carrito', count: cart.length },
-    { key: 'pedidos', label: 'Mis pedidos', count: pedidos.length },
+  const tabs = [
+    { key: 'cuenta' as const, label: 'Mi Cuenta', icon: User },
+    { key: 'facturas' as const, label: 'Facturas', icon: FileText },
+    { key: 'albaranes' as const, label: 'Albaranes', icon: Truck },
+    { key: 'presupuestos' as const, label: 'Presupuestos', icon: ClipboardList },
+    { key: 'soporte' as const, label: 'Soporte', icon: HelpCircle },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950">
-      {/* Toast */}
-      {toastMsg && (
-        <div className="fixed top-4 right-4 z-50 bg-green-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg animate-pulse">
-          {toastMsg}
-        </div>
-      )}
-
-      <header className="bg-slate-900 border-b border-slate-800 px-6 py-4">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
+    <div className="min-h-screen bg-gray-50">
+      <Toaster position="top-right" />
+      <header className="bg-white border-b border-gray-200 px-6 py-4">
+        <div className="max-w-6xl mx-auto flex items-center gap-3">
+          <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">N</div>
           <div>
-            <h1 className="text-lg font-bold text-white">Portal del Cliente</h1>
-            <p className="text-sm text-slate-400">{cliente.nombre} {cliente.cifNif ? `\u00b7 ${cliente.cifNif}` : ''}</p>
+            <h1 className="text-lg font-bold text-gray-800">Portal del Cliente</h1>
+            {cuenta && <p className="text-sm text-gray-500">{cuenta.nombre}</p>}
           </div>
-          <div className="text-xs text-slate-500">{cliente.email}</div>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-6 py-6 space-y-6">
-        {/* Tabs */}
-        <div className="flex gap-1 bg-slate-900 border border-slate-800 rounded-xl p-1 overflow-x-auto">
+      <div className="max-w-6xl mx-auto px-6 py-6">
+        <div className="flex gap-1 mb-6 bg-gray-100 p-1 rounded-lg w-fit">
           {tabs.map(t => (
             <button key={t.key} onClick={() => setTab(t.key)}
-              className={`flex-1 px-4 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
-                tab === t.key ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                tab === t.key ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}>
-              {t.label}{t.count !== undefined ? ` (${t.count})` : ''}
+              <t.icon size={16} /> {t.label}
             </button>
           ))}
         </div>
 
-        {/* Content */}
-        {tab === 'facturas' && (
-          <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-slate-800">
-                  {['Numero', 'Fecha', 'Vencimiento', 'Total', 'Cobrado', 'Pendiente', 'Estado'].map(h => (
-                    <th key={h} className="text-left px-4 py-3 text-xs font-medium text-slate-500 uppercase">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {facturas.length === 0 ? (
-                  <tr><td colSpan={7} className="py-12 text-center text-slate-500">No hay facturas</td></tr>
-                ) : facturas.map(f => (
-                  <tr key={f.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
-                    <td className="px-4 py-3 text-sm font-medium text-white">{f.numeroCompleto}</td>
-                    <td className="px-4 py-3 text-sm text-slate-400">{fmtDate(f.fecha)}</td>
-                    <td className="px-4 py-3 text-sm text-slate-400">{fmtDate(f.fechaVencimiento)}</td>
-                    <td className="px-4 py-3 text-sm text-white font-medium">{fmtMoney(f.total)}</td>
-                    <td className="px-4 py-3 text-sm text-green-400">{fmtMoney(f.cobrado)}</td>
-                    <td className="px-4 py-3 text-sm text-orange-400">{fmtMoney(f.pendiente)}</td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-1 rounded-full ${ESTADO_COLORS[f.estado] || 'bg-slate-700 text-slate-300'}`}>
-                        {f.estado}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {tab === 'cobros' && (
-          <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-slate-800">
-                  {['Factura', 'Fecha', 'Importe', 'Forma pago', 'Estado'].map(h => (
-                    <th key={h} className="text-left px-4 py-3 text-xs font-medium text-slate-500 uppercase">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {cobros.length === 0 ? (
-                  <tr><td colSpan={5} className="py-12 text-center text-slate-500">No hay pagos registrados</td></tr>
-                ) : cobros.map(c => (
-                  <tr key={c.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
-                    <td className="px-4 py-3 text-sm text-white">{c.factura?.numeroCompleto || '-'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-400">{fmtDate(c.fecha)}</td>
-                    <td className="px-4 py-3 text-sm text-white font-medium">{fmtMoney(c.importe)}</td>
-                    <td className="px-4 py-3 text-sm text-slate-400">{c.formaPago}</td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-1 rounded-full ${ESTADO_COLORS[c.estado] || 'bg-slate-700 text-slate-300'}`}>
-                        {c.estado}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {tab === 'presupuestos' && (
-          <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-slate-800">
-                  {['Numero', 'Fecha', 'Valido hasta', 'Total', 'Estado', 'Acciones'].map(h => (
-                    <th key={h} className="text-left px-4 py-3 text-xs font-medium text-slate-500 uppercase">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {presupuestos.length === 0 ? (
-                  <tr><td colSpan={6} className="py-12 text-center text-slate-500">No hay presupuestos pendientes</td></tr>
-                ) : presupuestos.map(p => (
-                  <tr key={p.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
-                    <td className="px-4 py-3 text-sm font-medium text-white">{p.numero}</td>
-                    <td className="px-4 py-3 text-sm text-slate-400">{fmtDate(p.fecha)}</td>
-                    <td className="px-4 py-3 text-sm text-slate-400">{fmtDate(p.fechaValidez)}</td>
-                    <td className="px-4 py-3 text-sm text-white font-medium">{fmtMoney(p.total)}</td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-1 rounded-full ${ESTADO_COLORS[p.estado] || 'bg-slate-700 text-slate-300'}`}>
-                        {p.estado}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      {p.estado !== 'ACEPTADO' && (
-                        <button onClick={() => handleAceptar(p.id)}
-                          className="px-3 py-1.5 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
-                          Aceptar presupuesto
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {tab === 'catalogo' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {catalogo.length === 0 ? (
-              <div className="col-span-full py-12 text-center text-slate-500">No hay articulos en el catalogo</div>
-            ) : catalogo.map(art => {
-              const disponible = art.stockActual > 0;
-              return (
-                <div key={art.id} className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col gap-3 hover:border-slate-700 transition-colors">
-                  <div>
-                    <h3 className="text-sm font-semibold text-white">{art.nombre}</h3>
-                    {art.referencia && <p className="text-xs text-slate-500 font-mono mt-0.5">{art.referencia}</p>}
+        {loading ? <div className="text-center py-12 text-gray-400">Cargando...</div> : (
+          <>
+            {tab === 'cuenta' && cuenta && (
+              <div className="space-y-6">
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="bg-white rounded-xl border border-gray-200 p-5">
+                    <p className="text-sm text-gray-500 mb-1">Total facturado</p>
+                    <p className="text-2xl font-bold text-gray-800">{fmtMoney(cuenta.totalFacturado)}</p>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-lg font-bold text-blue-400">{fmtMoney(art.precioVenta || 0)}</span>
-                    <span className={`text-xs px-2 py-1 rounded-full font-medium ${disponible ? 'bg-green-500/20 text-green-300' : 'bg-red-500/20 text-red-300'}`}>
-                      {disponible ? 'Disponible' : 'Agotado'}
-                    </span>
+                  <div className="bg-white rounded-xl border border-gray-200 p-5">
+                    <p className="text-sm text-gray-500 mb-1">Total cobrado</p>
+                    <p className="text-2xl font-bold text-green-600">{fmtMoney(cuenta.totalCobrado)}</p>
                   </div>
-                  <button
-                    onClick={() => addToCart(art)}
-                    disabled={!disponible}
-                    className="mt-auto w-full py-2 text-sm font-medium rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-blue-600 hover:bg-blue-500 text-white"
-                  >
-                    Anadir
-                  </button>
+                  <div className="bg-white rounded-xl border border-gray-200 p-5">
+                    <p className="text-sm text-gray-500 mb-1">Saldo pendiente</p>
+                    <p className={`text-2xl font-bold ${cuenta.saldoPendiente > 0 ? 'text-red-600' : 'text-green-600'}`}>{fmtMoney(cuenta.saldoPendiente)}</p>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-
-        {tab === 'carrito' && (
-          <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-            {cart.length === 0 ? (
-              <div className="py-12 text-center text-slate-500">
-                <p className="mb-2">El carrito esta vacio</p>
-                <button onClick={() => setTab('catalogo')} className="text-blue-400 hover:text-blue-300 text-sm">Ver catalogo</button>
+                <div className="bg-white rounded-xl border border-gray-200 p-6">
+                  <h3 className="font-semibold text-gray-800 mb-4">Datos de la cuenta</h3>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div><span className="text-gray-500">Nombre:</span> <span className="font-medium ml-2">{cuenta.nombre}</span></div>
+                    <div><span className="text-gray-500">CIF/NIF:</span> <span className="font-medium ml-2">{cuenta.cifNif}</span></div>
+                    <div><span className="text-gray-500">Email:</span> <span className="font-medium ml-2">{cuenta.email}</span></div>
+                    <div><span className="text-gray-500">Facturas:</span> <span className="font-medium ml-2">{cuenta.facturasCount}</span></div>
+                    {cuenta.ultimoCobro && (
+                      <div><span className="text-gray-500">Último pago:</span> <span className="font-medium ml-2">{fmtDate(cuenta.ultimoCobro.fecha)} — {fmtMoney(cuenta.ultimoCobro.importe)}</span></div>
+                    )}
+                  </div>
+                </div>
               </div>
-            ) : (
-              <>
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-slate-800">
-                      {['Articulo', 'Precio', 'Cantidad', 'Subtotal', ''].map(h => (
-                        <th key={h} className="text-left px-4 py-3 text-xs font-medium text-slate-500 uppercase">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
+            )}
+
+            {tab === 'facturas' && (
+              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead><tr className="border-b border-gray-200 bg-gray-50 text-gray-500 text-xs uppercase">
+                    <th className="text-left px-4 py-3">Número</th><th className="text-left px-4 py-3">Fecha</th>
+                    <th className="text-left px-4 py-3">Vencimiento</th><th className="text-right px-4 py-3">Total</th>
+                    <th className="text-right px-4 py-3">Pendiente</th><th className="text-center px-4 py-3">Estado</th>
+                    <th className="text-center px-4 py-3">PDF</th>
+                  </tr></thead>
                   <tbody>
-                    {cart.map(item => (
-                      <tr key={item.articuloId} className="border-b border-slate-800/50">
-                        <td className="px-4 py-3">
-                          <div className="text-sm text-white font-medium">{item.nombre}</div>
-                          {item.referencia && <div className="text-xs text-slate-500 font-mono">{item.referencia}</div>}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-slate-300">{fmtMoney(item.precio)}</td>
-                        <td className="px-4 py-3">
-                          <input
-                            type="number"
-                            min="1"
-                            value={item.cantidad}
-                            onChange={e => updateCartQty(item.articuloId, parseInt(e.target.value) || 0)}
-                            className="w-20 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-white text-center focus:outline-none focus:border-blue-500"
-                          />
-                        </td>
-                        <td className="px-4 py-3 text-sm text-white font-medium">{fmtMoney(item.precio * item.cantidad)}</td>
-                        <td className="px-4 py-3">
-                          <button onClick={() => removeFromCart(item.articuloId)} className="text-red-400 hover:text-red-300 text-xs">
-                            Eliminar
-                          </button>
+                    {facturas.map(f => (
+                      <tr key={f.id} className="border-b border-gray-100 hover:bg-gray-50">
+                        <td className="px-4 py-3 font-medium text-blue-600">{f.numeroCompleto}</td>
+                        <td className="px-4 py-3 text-gray-600">{fmtDate(f.fecha)}</td>
+                        <td className="px-4 py-3 text-gray-600">{fmtDate(f.fechaVencimiento)}</td>
+                        <td className="px-4 py-3 text-right font-medium">{fmtMoney(f.total)}</td>
+                        <td className={`px-4 py-3 text-right font-medium ${f.pendiente > 0 ? 'text-red-600' : 'text-green-600'}`}>{fmtMoney(f.pendiente)}</td>
+                        <td className="px-4 py-3 text-center">{badge(f.estado)}</td>
+                        <td className="px-4 py-3 text-center">
+                          <button onClick={() => window.open(`${API}/portal/${portalToken}/facturas/${f.id}/pdf`, '_blank')} className="text-blue-600 hover:text-blue-800"><Download size={16} /></button>
                         </td>
                       </tr>
                     ))}
+                    {facturas.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">Sin facturas</td></tr>}
                   </tbody>
                 </table>
-                <div className="p-4 border-t border-slate-800 flex items-center justify-between">
-                  <div className="text-lg font-bold text-white">Total: {fmtMoney(cartTotal)}</div>
-                  <button
-                    onClick={confirmarPedido}
-                    disabled={loadingPedido || cart.length === 0}
-                    className="px-6 py-2.5 bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white rounded-xl text-sm font-medium transition-colors"
-                  >
-                    {loadingPedido ? 'Procesando...' : 'Confirmar pedido'}
+              </div>
+            )}
+
+            {tab === 'albaranes' && (
+              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead><tr className="border-b border-gray-200 bg-gray-50 text-gray-500 text-xs uppercase">
+                    <th className="text-left px-4 py-3">Número</th><th className="text-left px-4 py-3">Fecha</th>
+                    <th className="text-right px-4 py-3">Total</th><th className="text-center px-4 py-3">Estado</th>
+                  </tr></thead>
+                  <tbody>
+                    {albaranes.map(a => (
+                      <tr key={a.id} className="border-b border-gray-100 hover:bg-gray-50">
+                        <td className="px-4 py-3 font-medium">{a.numero}</td>
+                        <td className="px-4 py-3 text-gray-600">{fmtDate(a.fecha)}</td>
+                        <td className="px-4 py-3 text-right font-medium">{fmtMoney(a.total)}</td>
+                        <td className="px-4 py-3 text-center">{badge(a.estado)}</td>
+                      </tr>
+                    ))}
+                    {albaranes.length === 0 && <tr><td colSpan={4} className="px-4 py-8 text-center text-gray-400">Sin albaranes</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {tab === 'presupuestos' && (
+              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead><tr className="border-b border-gray-200 bg-gray-50 text-gray-500 text-xs uppercase">
+                    <th className="text-left px-4 py-3">Número</th><th className="text-left px-4 py-3">Fecha</th>
+                    <th className="text-left px-4 py-3">Validez</th><th className="text-right px-4 py-3">Total</th>
+                    <th className="text-center px-4 py-3">Estado</th><th className="text-center px-4 py-3">Acción</th>
+                  </tr></thead>
+                  <tbody>
+                    {presupuestos.map(p => (
+                      <tr key={p.id} className="border-b border-gray-100 hover:bg-gray-50">
+                        <td className="px-4 py-3 font-medium">{p.numero}</td>
+                        <td className="px-4 py-3 text-gray-600">{fmtDate(p.fecha)}</td>
+                        <td className="px-4 py-3 text-gray-600">{fmtDate(p.fechaValidez)}</td>
+                        <td className="px-4 py-3 text-right font-medium">{fmtMoney(p.total)}</td>
+                        <td className="px-4 py-3 text-center">{badge(p.estado)}</td>
+                        <td className="px-4 py-3 text-center">
+                          {p.estado === 'ENVIADO' && (
+                            <button onClick={() => aceptarPresupuesto(p.id)}
+                              className="px-3 py-1 bg-green-600 text-white text-xs rounded-lg hover:bg-green-500 inline-flex items-center gap-1">
+                              <CheckCircle size={12} /> Aceptar
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {presupuestos.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">Sin presupuestos</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {tab === 'soporte' && (
+              <div className="space-y-4">
+                <div className="flex justify-end">
+                  <button onClick={() => setShowTicketForm(true)}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-500">
+                    <Send size={14} /> Nueva consulta
                   </button>
                 </div>
-              </>
+                <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead><tr className="border-b border-gray-200 bg-gray-50 text-gray-500 text-xs uppercase">
+                      <th className="text-left px-4 py-3">Número</th><th className="text-left px-4 py-3">Asunto</th>
+                      <th className="text-center px-4 py-3">Prioridad</th><th className="text-center px-4 py-3">Estado</th>
+                      <th className="text-left px-4 py-3">Fecha</th>
+                    </tr></thead>
+                    <tbody>
+                      {tickets.map(t => (
+                        <tr key={t.id} className="border-b border-gray-100 hover:bg-gray-50">
+                          <td className="px-4 py-3 font-mono text-xs text-blue-600">{t.numero}</td>
+                          <td className="px-4 py-3">{t.asunto}</td>
+                          <td className="px-4 py-3 text-center">{badge(t.prioridad)}</td>
+                          <td className="px-4 py-3 text-center">{badge(t.estado)}</td>
+                          <td className="px-4 py-3 text-gray-500 text-xs">{fmtDate(t.createdAt)}</td>
+                        </tr>
+                      ))}
+                      {tickets.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-400">Sin consultas</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+
+                {showTicketForm && (
+                  <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={() => setShowTicketForm(false)}>
+                    <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl" onClick={e => e.stopPropagation()}>
+                      <h3 className="text-lg font-bold text-gray-800 mb-4">Nueva consulta</h3>
+                      <div className="space-y-4">
+                        <div>
+                          <label className="text-sm text-gray-500 mb-1 block">Asunto</label>
+                          <input value={ticketForm.asunto} onChange={e => setTicketForm({ ...ticketForm, asunto: e.target.value })}
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2" />
+                        </div>
+                        <div>
+                          <label className="text-sm text-gray-500 mb-1 block">Descripción</label>
+                          <textarea value={ticketForm.descripcion} onChange={e => setTicketForm({ ...ticketForm, descripcion: e.target.value })}
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 h-24 resize-none" />
+                        </div>
+                        <div>
+                          <label className="text-sm text-gray-500 mb-1 block">Prioridad</label>
+                          <select value={ticketForm.prioridad} onChange={e => setTicketForm({ ...ticketForm, prioridad: e.target.value })}
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2">
+                            <option value="BAJA">Baja</option><option value="MEDIA">Media</option><option value="ALTA">Alta</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-3 mt-6">
+                        <button onClick={() => setShowTicketForm(false)} className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-600">Cancelar</button>
+                        <button onClick={crearTicket} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-500">Enviar</button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
-          </div>
+          </>
         )}
-
-        {tab === 'pedidos' && (
-          <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-slate-800">
-                  {['Numero', 'Fecha', 'Total', 'Estado'].map(h => (
-                    <th key={h} className="text-left px-4 py-3 text-xs font-medium text-slate-500 uppercase">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {pedidos.length === 0 ? (
-                  <tr><td colSpan={4} className="py-12 text-center text-slate-500">No hay pedidos</td></tr>
-                ) : pedidos.map(p => (
-                  <tr key={p.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
-                    <td className="px-4 py-3 text-sm font-medium text-white">{p.numero || p.id?.slice(0, 8)}</td>
-                    <td className="px-4 py-3 text-sm text-slate-400">{fmtDate(p.fecha || p.createdAt)}</td>
-                    <td className="px-4 py-3 text-sm text-white font-medium">{fmtMoney(p.total || 0)}</td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-1 rounded-full ${ESTADO_COLORS[p.estado] || 'bg-slate-700 text-slate-300'}`}>
-                        {p.estado || 'PENDIENTE'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </main>
-
-      <footer className="border-t border-slate-800 px-6 py-4 mt-8">
-        <p className="text-center text-xs text-slate-600">Portal del cliente - NEXO</p>
-      </footer>
+      </div>
     </div>
   );
 }

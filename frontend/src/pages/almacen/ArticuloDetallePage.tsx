@@ -52,28 +52,13 @@ export default function ArticuloDetallePage() {
   const margen = articulo.precioCoste > 0 ? ((articulo.precioVenta - articulo.precioCoste) / articulo.precioCoste * 100).toFixed(1) : null;
 
   function imprimirEtiqueta(art: any) {
-    const fmtCur = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n);
-    const win = window.open('', '_blank', 'width=320,height=160');
-    if (!win) return;
-    win.document.write(`
-      <html><head>
-      <style>
-        body { font-family: Arial; width: 8cm; padding: 0.5cm; }
-        h2 { font-size: 14px; margin: 0 0 4px; }
-        .ref { font-size: 11px; color: #666; }
-        .precio { font-size: 18px; font-weight: bold; margin-top: 4px; }
-        .barcode { font-size: 10px; margin-top: 8px; letter-spacing: 3px; font-family: monospace; }
-        @media print { @page { size: 8cm 4cm; margin: 0; } }
-      </style>
-      </head><body>
-      <h2>${art.nombre}</h2>
-      <div class="ref">Ref: ${art.referencia || '-'}</div>
-      <div class="precio">${fmtCur(art.precioVenta)}</div>
-      ${art.codigoBarras ? `<div class="barcode">||||| ${art.codigoBarras} |||||</div>` : ''}
-      </body></html>
-    `);
-    win.document.close();
-    win.print();
+    api.post('/articulos/etiquetas', {
+      articuloIds: [art.id], formato: 'grande', cantidad: 1,
+      mostrarPrecio: true, mostrarReferencia: true, mostrarCodigoBarras: true,
+    }, { responseType: 'blob' }).then(res => {
+      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      window.open(url, '_blank');
+    }).catch(() => toast.error('Error generando etiqueta'));
   }
 
   return (
