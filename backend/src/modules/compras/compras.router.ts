@@ -5,6 +5,7 @@ import { solicitarAprobacion } from '../aprobaciones/aprobaciones.service';
 import { generarFacturaCompraPDF } from './factura-compra-pdf.generator';
 import { generarPedidoCompraPDF } from './pedido-compra-pdf.generator';
 import { generarAlbaranCompraPDF } from './albaran-compra-pdf.generator';
+import { parseFacturaeXML } from '../facturas/facturae.parser';
 
 const prisma = new PrismaClient();
 const router = Router();
@@ -877,6 +878,91 @@ router.get('/albaranes/:id/pdf', async (req, res) => {
     res.setHeader('Content-Disposition', `inline; filename="albaran_compra_${albaran?.numero || req.params.id}.pdf"`);
     res.send(buffer);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /compras/importar-facturae — Import purchase invoice from Facturae XML
+router.post('/importar-facturae', async (req, res) => {
+  try {
+    const { xml } = req.body;
+    if (!xml) return res.status(400).json({ error: 'XML content required' });
+
+    const parsed = parseFacturaeXML(xml);
+
+    let proveedor = await prisma.proveedor.findFirst({
+      where: { cifNif: parsed.proveedor.cifNif },
+    });
+
+    if (!proveedor && parsed.proveedor.cifNif) {
+      const count = await prisma.proveedor.count();
+      const codigo = `PROV-${String(count + 1).padStart(4, '0')}`;
+      proveedor = await prisma.proveedor.create({
+        data: {
+          codigo,
+          nombre: parsed.proveedor.nombre,
+          cifNif: parsed.proveedor.cifNif,
+          direccion: parsed.proveedor.direccion || undefined,
+          codigoPostal: parsed.proveedor.codigoPostal || undefined,
+          ciudad: parsed.proveedor.ciudad || undefined,
+          provincia: parsed.proveedor.provincia || undefined,
+        },
+      });
+    }
+
+    if (!proveedor) return res.status(400).json({ error: 'No se pudo identificar al proveedor' });
+
+    const existing = await prisma.facturaCompra.findFirst({
+      where: { proveedorId: proveedor.id, numeroProveedor: parsed.factura.numero },
+    });
+    if (existing) return res.status(409).json({ error: 'Esta factura ya existe en el sistema', facturaId: existing.id });
+
+    const factura = await prisma.facturaCompra.create({
+      data: {
+        proveedorId: proveedor.id,
+        numeroProveedor: parsed.factura.numero,
+        fecha: parsed.factura.fecha ? new Date(parsed.factura.fecha) : new Date(),
+        fechaVencimiento: parsed.factura.fechaVencimiento ? new Date(parsed.factura.fechaVencimiento) : undefined,
+        baseImponible: parsed.totales.baseImponible,
+        totalIva: parsed.totales.totalIVA,
+        total: parsed.totales.total,
+        observaciones: parsed.factura.observaciones || `Importado desde Facturae XML`,
+        lineas: {
+          create: parsed.lineas.map((l, i) => ({
+            orden: i + 1,
+            descripcion: l.descripcion,
+            cantidad: l.cantidad,
+            precioUnitario: l.precioUnitario,
+            descuento: l.descuento,
+            tipoIva: l.tipoIva,
+            baseLinea: l.cantidad * l.precioUnitario * (1 - l.descuento / 100),
+            ivaLinea: l.cantidad * l.precioUnitario * (1 - l.descuento / 100) * l.tipoIva / 100,
+            totalLinea: l.total,
+          })),
+        },
+      },
+      include: { proveedor: true, lineas: true },
+    });
+
+    res.status(201).json({
+      factura,
+      proveedorCreado: !existing,
+      mensaje: `Factura ${parsed.factura.numero} de ${proveedor.nombre} importada correctamente`,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /compras/preview-facturae — Preview Facturae XML without creating
+router.post('/preview-facturae', async (req, res) => {
+  try {
+    const { xml } = req.body;
+    if (!xml) return res.status(400).json({ error: 'XML content required' });
+    const parsed = parseFacturaeXML(xml);
+
+    const proveedorExiste = parsed.proveedor.cifNif
+      ? await prisma.proveedor.findFirst({ where: { cifNif: parsed.proveedor.cifNif }, select: { id: true, nombre: true } })
+      : null;
+
+    res.json({ ...parsed, proveedorExistente: proveedorExiste });
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 
 export default router;

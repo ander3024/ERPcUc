@@ -983,10 +983,34 @@ export default function FacturasCompraPage() {
             <h1 className="text-2xl font-bold text-white">Facturas de compra</h1>
             <p className="text-sm text-slate-400 mt-1">Gestión de facturas recibidas de proveedores</p>
           </div>
-          <button onClick={() => navigate('/compras/nuevo/factura')}
-            className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors">
-            + Nueva factura
-          </button>
+          <div className="flex items-center gap-2">
+            <input type="file" accept=".xml,.xsig" className="hidden" id="importar-facturae"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const xml = await file.text();
+                try {
+                  const r = await fetch('/api/compras/importar-facturae', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('accessToken')}` },
+                    body: JSON.stringify({ xml }),
+                  });
+                  const data = await r.json();
+                  if (r.ok) { toast.success(data.mensaje); window.location.reload(); }
+                  else toast.error(data.error);
+                } catch { toast.error('Error al importar'); }
+                e.target.value = '';
+              }}
+            />
+            <button onClick={() => document.getElementById('importar-facturae')?.click()}
+              className="px-4 py-2 text-sm font-semibold text-white bg-violet-600 rounded-xl hover:bg-violet-700 transition-colors flex items-center gap-2">
+              <Download className="w-4 h-4 rotate-180" />Importar Facturae XML
+            </button>
+            <button onClick={() => navigate('/compras/nuevo/factura')}
+              className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors">
+              + Nueva factura
+            </button>
+          </div>
         </div>
 
         {/* Stats */}
