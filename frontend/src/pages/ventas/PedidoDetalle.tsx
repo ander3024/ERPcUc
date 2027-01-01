@@ -26,6 +26,7 @@ export default function PedidoDetalle({ pedidoId, onClose, onUpdated }: Props) {
   const [working, setWorking]       = useState('');
   const [toast, setToast]           = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
+  const [cadena, setCadena]         = useState<any[]>([]);
 
   const token   = localStorage.getItem('accessToken');
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
@@ -34,7 +35,11 @@ export default function PedidoDetalle({ pedidoId, onClose, onUpdated }: Props) {
   const cargar = async () => {
     if (!pedidoId) return;
     setLoading(true);
-    try { setDoc(await fetch(`${API}/pedidos/${pedidoId}`, { headers }).then(r => r.json())); }
+    try {
+      setDoc(await fetch(`${API}/pedidos/${pedidoId}`, { headers }).then(r => r.json()));
+      fetch(`${API}/workflow/cadena/pedido/${pedidoId}`, { headers })
+        .then(r => r.json()).then(d => setCadena(d.cadena || [])).catch(() => {});
+    }
     catch { showToast('Error al cargar'); } finally { setLoading(false); }
   };
 
@@ -152,6 +157,28 @@ export default function PedidoDetalle({ pedidoId, onClose, onUpdated }: Props) {
                 </div>
               )}
             </div>
+
+            {cadena.length > 1 && (
+              <div className="p-5 border-b border-slate-800">
+                <h3 className="text-[10px] text-slate-500 uppercase tracking-wider mb-3">Cadena documental</h3>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {cadena.map((c: any, i: number) => (
+                    <div key={c.id} className="flex items-center gap-1">
+                      <div className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border ${
+                        c.tipo === 'presupuesto' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                        c.tipo === 'pedido' ? 'bg-purple-500/10 text-purple-400 border-purple-500/20' :
+                        c.tipo === 'albaran' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
+                        'bg-green-500/10 text-green-400 border-green-500/20'
+                      } ${c.id === pedidoId ? 'ring-1 ring-white/30' : ''}`}>
+                        <span className="opacity-60">{c.tipo === 'presupuesto' ? 'PRES' : c.tipo === 'pedido' ? 'PED' : c.tipo === 'albaran' ? 'ALB' : 'FAC'}</span>{' '}
+                        {c.numero}
+                      </div>
+                      {i < cadena.length - 1 && <span className="text-slate-600 text-xs">→</span>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {doc.observaciones && (
               <div className="p-5">

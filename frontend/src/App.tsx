@@ -35,6 +35,7 @@ const CobrosPage           = lazy(() => import('./pages/ventas/CobrosPage'));
 const RecurrentesPage      = lazy(() => import('./pages/ventas/RecurrentesPage'));
 const RappelsPage          = lazy(() => import('./pages/ventas/RappelsPage'));
 const NuevaRecurrentePage  = lazy(() => import('./pages/ventas/NuevaRecurrentePage'));
+const FacturaDesdeAlbaranesPage = lazy(() => import('./pages/ventas/FacturaDesdeAlbaranesPage'));
 const FacturasPage         = lazy(() => import('./pages/facturas/FacturasPage'));
 const FacturaDetalleLegacy = lazy(() => import('./pages/facturas/FacturaDetallePage'));
 const ProveedoresPage      = lazy(() => import('./pages/compras/ProveedoresPage'));
@@ -141,6 +142,7 @@ export default function App() {
                   <Route path="/ventas/recurrentes" element={<RecurrentesPage />} />
                   <Route path="/ventas/recurrentes/nuevo" element={<NuevaRecurrentePage />} />
                   <Route path="/ventas/rappels" element={<RappelsPage />} />
+                  <Route path="/ventas/factura-agrupada" element={<FacturaDesdeAlbaranesPage />} />
                   <Route path="/facturas" element={<Navigate to="/ventas/facturas" replace />} />
                   <Route path="/facturas/:id" element={<FacturaDetalleLegacy />} />
                   <Route path="/compras" element={<Navigate to="/compras/pedidos" replace />} />
