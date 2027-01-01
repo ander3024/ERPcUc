@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../../config/database';
 import { AuthRequest } from '../../middleware/auth';
 import { generarFacturaPDF } from './pdf.generator';
+import { generarFacturaeXML } from './facturae.generator';
 
 
 const router = Router();
@@ -217,6 +218,24 @@ router.get('/:id/pdf', async (req: AuthRequest, res: Response) => {
     res.end(pdfBuffer);
   } catch (error: any) {
     if (!res.headersSent) res.status(500).json({ error: 'Error generando PDF' });
+  }
+});
+
+// GET /facturas/:id/facturae - Facturae 3.2.2 XML export
+router.get('/:id/facturae', async (req: AuthRequest, res: Response) => {
+  try {
+    const factura = await prisma.factura.findUnique({
+      where: { id: req.params.id },
+      select: { numeroCompleto: true },
+    });
+    if (!factura) return res.status(404).json({ error: 'Factura no encontrada' });
+
+    const xml = await generarFacturaeXML(req.params.id);
+    res.setHeader('Content-Type', 'application/xml');
+    res.setHeader('Content-Disposition', `attachment; filename="Facturae_${factura.numeroCompleto.replace(/\//g, '-')}.xsig"`);
+    res.send(xml);
+  } catch (error: any) {
+    if (!res.headersSent) res.status(500).json({ error: error.message || 'Error generando Facturae' });
   }
 });
 

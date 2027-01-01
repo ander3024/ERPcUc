@@ -580,10 +580,16 @@ function PanelDetalle({ id, onClose, onRefresh }: { id: string; onClose: () => v
             <FileText className="w-4 h-4"/>Imprimir
           </button>
 
-          <button onClick={() => window.open('/api/facturas/' + id + '/pdf', '_blank')}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-700 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors">
-            <Download className="w-4 h-4"/>PDF
-          </button>
+          <div className="flex gap-2">
+            <button onClick={() => window.open('/api/facturas/' + id + '/pdf', '_blank')}
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-red-700 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors">
+              <Download className="w-4 h-4"/>PDF
+            </button>
+            <button onClick={() => window.open('/api/facturas/' + id + '/facturae', '_blank')}
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-blue-700 hover:bg-blue-600 text-white rounded-lg text-sm font-medium transition-colors">
+              <FileText className="w-4 h-4"/>Facturae
+            </button>
+          </div>
 
           {/* Editar factura - reglas por estado */}
           {doc.estado !== 'ANULADA' && (() => {
