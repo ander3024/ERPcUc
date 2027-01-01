@@ -75,6 +75,9 @@ import conciliacionRouter from './modules/banco/conciliacion.router';
 import auditRouter from './modules/audit/audit.router';
 import divisasRouter from './modules/divisas/divisas.router';
 import { checkVencimientos } from './services/alertas-vencimientos.service';
+import { checkStockMinimos } from './services/auto-reposicion.service';
+import backupRouter from './routers/backupRouter';
+import { crearBackup } from './services/backup.service';
 import documentosAdjuntosRouter from './modules/documentos/documentos-adjuntos.router';
 import plantillasEmailRouter from './modules/email/plantillas.router';
 import incidenciasRouter from './modules/incidencias/incidencias.router';
@@ -182,6 +185,13 @@ app.use('/documentos-adjuntos', authMiddleware, documentosAdjuntosRouter);
 app.use('/plantillas-email', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), plantillasEmailRouter);
 app.use('/incidencias', authMiddleware, incidenciasRouter);
 app.use('/objetivos', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), objetivosRouter);
+app.use('/backup/descargar', (req: any, _res: any, next: any) => {
+  if (req.query.token && !req.headers.authorization) {
+    req.headers.authorization = 'Bearer ' + req.query.token;
+  }
+  next();
+});
+app.use('/backup', authMiddleware, requireRol('SUPERADMIN'), backupRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {
@@ -330,6 +340,26 @@ setTimeout(async () => {
   facturarContratos();
   setInterval(facturarContratos, 24 * 60 * 60 * 1000);
 }, 30000);
+
+// Backup automático: diario a las 3:00
+cron.schedule('0 3 * * *', async () => {
+  try {
+    const result = await crearBackup('auto');
+    logger.info(`[Backup Auto] ${result.filename} (${result.sizeFormatted})`);
+  } catch (err: any) {
+    logger.error(`[Backup Auto] Error: ${err.message}`);
+  }
+});
+
+// Stock mínimos: diario a las 7:00
+cron.schedule('0 7 * * *', async () => {
+  try {
+    const result = await checkStockMinimos();
+    logger.info(`[Auto-reposición] ${result.alertas} artículos bajo mínimo`);
+  } catch (err: any) {
+    logger.error(`[Auto-reposición] Error: ${err.message}`);
+  }
+});
 
 // Alertas de vencimientos: diario a las 8:00
 cron.schedule('0 8 * * *', async () => {

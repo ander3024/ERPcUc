@@ -55,6 +55,7 @@ services:
       CORS_ORIGIN: ${FRONTEND_URL:-http://localhost}
     volumes:
       - uploads_data:/app/uploads
+      - backups_data:/app/backups
       - ./backend/logs:/app/logs
     depends_on:
       postgres:
@@ -97,6 +98,7 @@ volumes:
   postgres_data:
   redis_data:
   uploads_data:
+  backups_data:
   nginx_logs:
 
 networks:
