@@ -114,6 +114,8 @@ import gamificacionRouter from './modules/gamificacion/gamificacion.router';
 import emailMarketingRouter from './modules/email-marketing/email-marketing.router';
 import informesCustomRouter from './modules/informes-custom/informes-custom.router';
 import auditoriaAvanzadaRouter from './modules/auditoria/auditoria-avanzada.router';
+import monedasRouter from './modules/monedas/monedas.router';
+import wikiRouter from './modules/wiki/wiki.router';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -256,6 +258,7 @@ app.use('/gamificacion', authMiddleware, gamificacionRouter);
 app.use('/email-marketing', authMiddleware, requireRol('SUPERADMIN', 'ADMIN', 'COMERCIAL'), emailMarketingRouter);
 app.use('/informes-custom', authMiddleware, informesCustomRouter);
 app.use('/auditoria-avanzada', authMiddleware, requireRol('SUPERADMIN', 'ADMIN'), auditoriaAvanzadaRouter);
+app.use('/monedas', authMiddleware, monedasRouter);
 
 // Catch-all 404 para rutas API no encontradas (evita devolver HTML)
 app.use((_req, res) => {

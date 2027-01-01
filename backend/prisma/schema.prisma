@@ -90,6 +90,7 @@ model Usuario {
   firmasDocumento        FirmanteDocumento[]   @relation("FirmasDocumento")
   campaniasCreadas       CampaniaEmail[]       @relation("CampaniasCreadas")
   conversacionesWAAsignadas ConversacionWhatsApp[] @relation("ConversacionesWAAsignadas")
+  articulosWiki            ArticuloWiki[]        @relation("ArticulosWiki")
 
   @@map("usuarios")
 }
@@ -3761,6 +3762,26 @@ model MensajeWhatsApp {
   createdAt       DateTime @default(now())
   @@index([conversacionId, createdAt])
   @@map("mensajes_whatsapp")
+}
+
+// ============================================
+// WIKI / BASE DE CONOCIMIENTO
+// ============================================
+
+model ArticuloWiki {
+  id          String   @id @default(cuid())
+  titulo      String
+  contenido   String   @db.Text
+  categoria   String   @default("General")
+  etiquetas   String?
+  fijado      Boolean  @default(false)
+  visitas     Int      @default(0)
+  autorId     String
+  autor       Usuario  @relation("ArticulosWiki", fields: [autorId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([autorId])
+  @@map("articulos_wiki")
 }
 
 // Webhooks (definidos arriba en Bloque 7: Integraciones)
